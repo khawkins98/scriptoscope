@@ -7,6 +7,13 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+### Added
+
+- **Additional first-party schemes** in `authoring/schemes/`: Castle,
+  Brickworks, Bonn and Midnight 2027. Each uses the authoring toolkit and ships
+  source art, a concept brief, browser previews and native compatibility records.
+  They are separate from the bundled community corpus (#626).
+
 ## [0.12.0] — 2026-12-28
 
 ### Added
