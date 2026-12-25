@@ -81,6 +81,11 @@ jobs:
       - name: Install dependencies (no browsers)
         run: npm ci
 
+      - name: Check documentation coverage, records and internal links
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: node scripts/docs-audit.mjs --check --base "${BASE_SHA:-HEAD}"
+
       - name: Clean-room linter (lint:cleanroom), head and base copies
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}

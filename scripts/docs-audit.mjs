@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Documentation-maintainer tool. Scans the full documentation corpus; not an
 // allowed reading shortcut for clean-room runtime implementer lanes.
+import { linkErrors } from './docs-links.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -26,8 +27,11 @@ export function audit(root, base) {
   git('rev-parse', '--verify', `${base}^{commit}`);
   const rules = compileRules(JSON.parse(readFileSync(resolve(root, 'docs/documentation-map.json'), 'utf8')));
   const documentation = path => path.endsWith('.md') || path === 'llms.txt';
-  const currentPaths = [...new Set(git('ls-files', '-z', '--cached', '--others', '--exclude-standard')
-    .split('\0').filter(documentation))].sort();
+  const deleted = new Set(git('ls-files', '-z', '--deleted').split('\0'));
+  const paths = [...new Set(git('ls-files', '-z', '--cached', '--others', '--exclude-standard')
+    .split('\0').filter(path => !deleted.has(path)))];
+  const currentPaths = paths.filter(documentation).sort();
+  const sources = [];
   const basePaths = git('ls-tree', '-r', '--name-only', '-z', base).split('\0').filter(documentation);
   const names = [...new Set([...currentPaths, ...basePaths])].sort();
   const currentSet = new Set(currentPaths);
@@ -51,6 +55,7 @@ export function audit(root, base) {
       documents.push({ path, beforeWords: before, words: after, kind: 'unclassified' });
       continue;
     }
+    if (current !== null) sources.push({ path, kind: rule.kind, text: current });
     const group = kinds[rule.kind] ??= { documents: 0, beforeWords: 0, words: 0 };
     if (current !== null) group.documents++;
     group.beforeWords += before; group.words += after;
@@ -63,6 +68,7 @@ export function audit(root, base) {
     documents.push({ path, kind: rule.kind, audience: rule.audience, beforeWords: before, words: after,
       changed: current !== previous, ...(rule.preserveBody ? { preserveBody: true } : {}) });
   }
+  errors.push(...linkErrors(sources, paths));
   return { base, documents: documents.filter(doc => currentSet.has(doc.path) && doc.words > 0).length,
     beforeWords, words: afterWords, deltaWords: afterWords - beforeWords, kinds, errors, warnings, pages: documents };
 }
@@ -85,7 +91,7 @@ export function main(args = process.argv.slice(2)) {
     }
     for (const warning of report.warnings) console.log(`REVIEW ${warning}`);
     for (const error of report.errors) console.error(`ERROR ${error}`);
-    console.log(`${report.errors.length} errors; ${report.warnings.length} editorial review signals. Links, examples and engine correctness are not assessed.`);
+    console.log(`${report.errors.length} errors; ${report.warnings.length} editorial review signals. External URLs, examples and engine correctness are not assessed.`);
   }
   if (check && report.errors.length) process.exitCode = 1;
   return report;
