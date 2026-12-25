@@ -7,151 +7,71 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-26
+
+This release prepares `@khawkins98/scriptoscope` for its first public npm
+publication. The earlier `v0.10.0` Git tag did not reach the npm registry.
+The package includes a [working example](./docs/npm-consumer.md) with a
+self-hosted theme and native HTML teardown.
+
 ### Added
 
-- `yieldBetweenStages` option on `loadTheme`, `loadOwnedTheme`,
-  `loadKaleidoscopeScheme`, `loadOwnedKaleidoscopeScheme`, `createThemeResolver`
-  and `createOwnedThemeResolver` (#662). When set, a decode ends its main-thread
-  task after the StuffIt unwrap, between chrome and icon conversion, and after
-  conversion, so one long task becomes several shorter ones. The decoded theme
-  is identical and the total work is unchanged; the load settles later because
-  it takes its turn with the page's other tasks at each boundary. Every
-  boundary is one `MessageChannel` message, which does not inherit the calling
-  task's priority or abort signal; an opted-in load rejects before decoding
-  where `MessageChannel` is missing. Any truthy value opts in. Input bytes,
-  `meta`, `source` and array id lists are taken when an opted-in load is
-  called. Without the option a load settles on the same microtask tick as
-  before and makes the same option reads, plus one read of the new option. The
-  landing page and the showcase opt in. See
-  [shorter decode tasks](docs/runtime-api.md#shorter-decode-tasks-yieldbetweenstages).
+- Opt into shorter main-thread tasks with `yieldBetweenStages: true` on
+  theme loaders and resolvers. The browser can handle input between decode
+  stages. The total work stays the same and loading can finish later.
+  The option requires `MessageChannel` and snapshots input bytes and metadata
+  when called. See [timing and ownership](https://github.com/khawkins98/scriptoscope/blob/v0.11.0/docs/runtime-api.md#shorter-decode-tasks-yieldbetweenstages)
+  for the affected APIs (#666).
 
 ### Fixed
 
-- A damaged or hostile StuffIt archive now fails with an error instead of
-  freezing or crashing the page (#662). Loading one through the theme loader, a
-  drop zone or `decodeArchive` could leave the decoder running forever, abort
-  it, or write outside its buffers, after which later archives on the same page
-  could fail too. The vendored decoder now checks the lengths, offsets and code
-  tables it reads from the archive, and the load rejects with a decode error or
-  returns the entries that decoded before the damage. Valid archives decode to
-  the same bytes as before; decoding the bundled archives costs about 12% more
-  CPU time
-  ([measurements](docs/runtime-optimization-experiments.md#stuffit-decoder-hardening-decode-time-cost-662)).
-  Some damaged archives that used to return a result now fail, or return fewer
-  or shorter entries, see the
-  [decoder README](tools/sit-wasm/README.md#malformed-input-and-limits).
-- The StuffIt decoder no longer keeps about 7 MB more memory after each pass
-  over the bundled archives (#662); the code tables it builds for each fork are
-  now freed, and repeated loads stay at the decoder's initial 21 MB.
-- One archive may decode to at most 32 MiB in total (#662). A few dozen bytes
-  could declare 4 GiB of output and grow the page's memory to the WebAssembly
-  maximum; such an archive now fails with `decoded output exceeds the 32 MiB
-  limit`. The largest bundled archive decodes to about 1.55 MiB.
-- Theme picker: a tile whose scheme has no folder icon of its own now always
-  borrows the same one. It borrowed the icon of whichever tile happened to
-  resolve first, so the picture depended on decode timing and could differ
-  between page loads. The borrowed icon is now the first available in a fixed
-  order: the initially active theme, then the themes in picker order. Each
-  theme's icon is also looked up once and shared between its own tile and that
-  search (#662).
-- StuffIt decoder: a decode that crashes the decoder no longer breaks later
-  decodes, and memory a decode leaves behind is given back. The wrapper shared
-  one WebAssembly instance for the life of the page or process. A runtime abort
-  or trap left that instance holding everything the failed decode had allocated,
-  so later valid archives could fail, and memory one large decode needed stayed
-  allocated for good. The wrapper now replaces the instance after a crash, and
-  when its memory passes a limit (twice its initial size, or more for a large
-  input). The crashing call still rejects with the same error. A replacement
-  starts at the initial memory size; memory is not held there. With the leak
-  fix above the bundled archives never reach the limit (40 passes use one
-  instance at 21.1 MB); it applies after a large input or the 32 MiB output cap.
-  To avoid requesting the `.wasm` again, the wrapper keeps the module compiled
-  for the first instance: it wraps `WebAssembly.instantiateStreaming` for the
-  length of one synchronous call each time it loads the decoder without a kept
-  module, and puts back the function it found. Replacements built from the kept
-  module make no network request. Where no module can be kept (a `.wasm` served
-  with the wrong MIME type, no `instantiateStreaming`, a frozen or non-writable
-  `WebAssembly` namespace, and Node, which reads the file from disk) a
-  replacement loads the way the first instance did. A failed replacement is not
-  kept, and is not attempted again for one second; an instance that was only
-  over its limit keeps serving meanwhile. Only a failure of the very first
-  instantiation is kept, as before. A failed input allocation is reported as
-  `decodeArchive: out of memory` instead of being written through, and the
-  wrapper's buffers are freed when copying data in or out fails. Results,
-  ordinary error messages and success-path timing are unchanged.
-  `tools/sit-wasm/index.mjs`, and so the lazy decoder chunk and the
-  `stuffit-wasm` package, gains a named export `__createDecoderForTests`. It is
-  internal and unsupported (#669).
+- Damaged StuffIt archives that could hang or crash the page now fail or
+  return only the entries decoded before the damage. Decoded output is
+  limited to **32 MiB per archive**. Some previously accepted inputs now
+  fail or produce fewer or shorter entries. Valid bundled archives decode
+  to the same bytes, at a measured CPU cost of about 12% for the extra
+  checks (#670). See [decoder limits](https://github.com/khawkins98/scriptoscope/blob/v0.11.0/tools/sit-wasm/README.md#malformed-input-and-limits).
+- Repeated StuffIt loads no longer leak decoder tables. After a crash the
+  failed call still rejects, but later loads can recover. The decoder also
+  releases excess memory after large inputs (#669).
+- The demo theme picker now chooses a consistent fallback icon regardless
+  of the order in which themes finish loading (#662).
 
 ### Changed
 
-- The landing page shows its first themed portrait windows sooner on a slow
-  connection (#662). On the first load, and on a retry of a failed one, each
-  window appears as soon as its own scheme has decoded instead of after all
-  five. The time to the last window is unchanged. A failed load still returns
-  the whole collage to its plain HTML panels with the retry control, and a
-  retry now shows the loading progress again. Demo only.
-- The showcase fetches and decodes each scheme at most once per page (#662).
-  Its picker strips and its page host each had a theme resolver, so the active
-  scheme was decoded twice at load, a tile's scheme was decoded again on the
-  first switch to it, and every close and reopen, resize reflow and
-  auto-cycle step decoded again. They now share one resolver: the demo's
-  `mountExplicitPage` (`demo/explicit-host.mjs`) accepts an application-owned
-  `resolver`, which it loads and registers through and never disposes, and the
-  showcase disposes it on `pagehide` after disconnecting the host. Switching
-  to a tile whose icon is already showing no longer downloads or decodes
-  anything. Page-load blocking time and time to ready are not measurably
-  different. A failed archive load is still retried on the next request, with
-  one request per attempt instead of two; because the request is shared, one
-  failure now fails both the tile icon and the page mount that asked for that
-  scheme, so a failed first load of the active scheme leaves the page in bare
-  HTML until "Restore the chrome" is pressed. Schemes stay decoded until the
-  page is hidden. Demo only.
-- Demo pages declare the `Charcoal 12` face once. The landing, showcase,
-  install and diagnostic pages declared it both inline and in `site-shell.css`,
-  which made Firefox download the font twice. The hostile-CSS page no longer
-  preloads a font file that does not exist. `vite preview` of the demo no
-  longer sends `Vary: Origin`, which GitHub Pages does not send and which made
-  WebKit fetch each preloaded font twice (#662).
-- `loadTheme` and `loadOwnedTheme` request the lazy StuffIt decoder alongside the
-  archive, instead of after its bytes arrive, when `source` names a file whose
-  path (before any `?` or `#`) ends in `.sit`. Nothing else requests it early:
-  the default `scheme.sit` then `scheme.rsrc` cascade and every other `source`
-  behave as before. A named `.sit` that is missing, or that holds a raw resource
-  fork, has still requested the decoder. A decoder failure is still reported
-  only by the load that needs it. If the decoder's WASM cannot instantiate, its
-  runtime logs two `console.error` lines and keeps the failed instantiation, as
-  before; for a named `.sit` this can now happen when the archive is requested
-  rather than when it is decoded (#662).
-- Indexed-colour `cicn` and `ppat` decoding uses byte lookup tables instead of
-  per-pixel keyed collections. Decoded pixels, metadata, errors and the order
-  and number of realizer and sampler calls are unchanged, with one narrowing in
-  `expandIndexedRgba`: each realized colour is now copied once, at the first
-  occurrence of its palette index, where it was previously re-read from the
-  realizer's returned object for every pixel. A realizer that reuses or later
-  mutates the array it returned, or returns a one-shot iterable, therefore
-  yields different pixels. Prepared display profiles return a fresh array per
-  call and are unaffected (#662).
-- The StuffIt decoder is rebuilt for size (`-Os`, Closure-minified glue) with the
-  same Emscripten 5.0.7 that produced the previous binary (#662). The lazy
-  decoder chunk in the library build goes from 105,021 to 90,387 bytes (44,767
-  to 40,371 gzip); standalone `munbox.wasm` from 69,806 to 60,461 bytes and
-  `munbox.mjs` from 13,264 to 5,460. Decoded forks and error messages are
-  identical on all 13 bundled archives and a 404-input corpus; no decode-time
-  change was measurable on a noisy host. WASM memory is unchanged: it still
-  starts at 337 pages (about 21 MB) and grows on demand. `build.sh` used to
-  pass `-sINITIAL_MEMORY=32MB`, but no shipped binary was ever built with it,
-  so the flag is removed rather than applied. Nothing changes through the
-  `stuffit-wasm` wrapper or the library. Code that imports
-  `tools/sit-wasm/dist/munbox.mjs` directly is affected by the new
-  `-sTEXTDECODER=2`: the glue throws at instantiation without a global
-  `TextDecoder`; `UTF8ToString` on a string of 16 bytes or fewer that is not
-  valid UTF-8 returns U+FFFD and drops a leading byte-order mark, where it
-  returned other code units; and `print` lines holding such bytes (high-bit
-  Mac filenames in decoder diagnostics) change the same way at any length.
-  The build is pinned to Emscripten 5.0.7 and reproduces byte for byte, and
-  `THIRD_PARTY_NOTICES` now cites the 5.0.7 licence files it was built with
-  (the text is the same apart from one trailing space).
+- Explicit `.sit` URLs start loading the decoder alongside the archive.
+  A missing or mislabelled `.sit` can therefore request the decoder even if
+  decoding never starts. Resource-only loads and automatic archive fallback
+  keep their previous behavior (#663).
+- Indexed images now reuse each palette value. Custom colour realizers
+  should return stable arrays because the first value for each index is
+  copied once. The supplied display profiles already do this (#663).
+- The smaller StuffIt build reduces the standalone WASM from 69,806 to
+  60,461 bytes. Direct users of the generated `munbox.mjs` need a global
+  `TextDecoder` and may see different handling of malformed UTF-8 and
+  leading byte-order marks in short strings (#668).
+- The landing page displays each window as its theme becomes ready.
+  The showcase shares decoded themes between the picker and page until
+  the page is hidden. A failed initial theme load can leave the showcase
+  in plain HTML until you select **Restore the chrome** (#664, #667).
+- The library build and shipped example now use Vite 8 and TypeScript 7.
+  Existing applications can keep their own build tools. Contributors use
+  Node 24, with a separate legacy compiler API for development tools
+  (#687, #688).
+- Contributors can enable [local Git hooks](https://github.com/khawkins98/scriptoscope/blob/v0.11.0/docs/contributor-workflow.md#enable-local-git-hooks).
+  CI checks PR titles and documentation links, and Dependabot checks for
+  updates weekly (#672, #673, #675, #689).
+
+[Detailed compatibility and performance notes](https://github.com/khawkins98/scriptoscope/blob/1c2d9f1a3ae5c36b0fb7127fbe94d6cbb80eb2f6/CHANGELOG.md#unreleased)
+cover decoder recovery, timing, memory and demo behavior.
+
+Runtime size versus v0.10.0 (`npm run loc:src -- HEAD --base v0.10.0`)
+
+| src/ lines (non-test .ts) | v0.10.0 | 0.11.0 | delta |
+|---|---:|---:|---:|
+| logic (all src except engine tables) | 17701 | 17725 | +24 |
+| engine tables (cited data) | 2380 | 2380 | 0 |
+| total | 20081 | 20105 | +24 |
 
 ## [0.10.0] — 2026-11-04
 
@@ -1793,5 +1713,15 @@ consumers can `npm install scriptoscope` and start integrating.
   (`loadTheme()`, `renderWindow()`, `WindowManager`) is also stable but may grow.
 - 0.0.x cadence intentional — see `LEARNINGS.md` for the prototype-mode commit-cadence rule.
 
-[Unreleased]: https://github.com/khawkins98/aaron-ui/compare/v0.0.1...HEAD
-[0.0.1]: https://github.com/khawkins98/aaron-ui/releases/tag/v0.0.1
+[Unreleased]: https://github.com/khawkins98/scriptoscope/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/khawkins98/scriptoscope/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/khawkins98/scriptoscope/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/khawkins98/scriptoscope/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/khawkins98/scriptoscope/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/khawkins98/scriptoscope/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/khawkins98/scriptoscope/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/khawkins98/scriptoscope/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/khawkins98/scriptoscope/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/khawkins98/scriptoscope/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/khawkins98/scriptoscope/releases/tag/v0.2.0
+[0.0.1]: https://github.com/khawkins98/scriptoscope/blob/a74e2ed5/CHANGELOG.md
