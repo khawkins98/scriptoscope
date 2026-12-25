@@ -47,9 +47,9 @@ self-hosted theme and native HTML teardown.
   should return stable arrays because the first value for each index is
   copied once. The supplied display profiles already do this (#663).
 - The smaller StuffIt build reduces the standalone WASM from 69,806 to
-  60,461 bytes. Direct users of the generated `munbox.mjs` need a global
+  61,502 bytes. Direct users of the generated `munbox.mjs` need a global
   `TextDecoder` and may see different handling of malformed UTF-8 and
-  leading byte-order marks in short strings (#668).
+  leading byte-order marks in short strings (#668, #670).
 - The landing page displays each window as its theme becomes ready.
   The showcase shares decoded themes between the picker and page until
   the page is hidden. A failed initial theme load can leave the showcase
