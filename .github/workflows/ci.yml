@@ -192,7 +192,7 @@ jobs:
       # Fixed names (overwritten on re-run) so the aggregate sees exactly one per shard.
       - name: Upload shard observations
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rendering-evidence-${{ matrix.part }}-${{ matrix.shard }}
           path: test-results/rendering-evidence/
@@ -202,7 +202,7 @@ jobs:
 
       - name: Upload shard test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rendering-shard-report-${{ matrix.part }}-${{ matrix.shard }}
           path: test-results/rendering-shard-report/report.json
@@ -212,7 +212,7 @@ jobs:
 
       - name: Upload rendering failure evidence
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rendering-options-${{ matrix.part }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
@@ -252,7 +252,7 @@ jobs:
 
       - name: Upload golden observations
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rendering-evidence-goldens
           path: test-results/rendering-evidence/
@@ -262,7 +262,7 @@ jobs:
 
       - name: Upload golden failure evidence
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rendering-goldens-${{ github.run_attempt }}
           path: |
@@ -343,7 +343,7 @@ jobs:
 
       - name: Upload compact rendering observations
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rendering-observations-${{ github.run_attempt }}
           path: |

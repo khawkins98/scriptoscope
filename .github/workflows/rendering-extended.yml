@@ -81,14 +81,14 @@ jobs:
       - run: |
           export SCRIPTOSCOPE_RENDERING_JSON_REPORT="$GITHUB_WORKSPACE/test-results/rendering-shard-report/report.json"
           npm run test:rendering:extended -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ env.EXTENDED_SHARDS }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: extended-rendering-observations-${{ matrix.project }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test-results/rendering-evidence/
           if-no-files-found: ignore
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: extended-shard-report-${{ matrix.project }}-${{ matrix.shard }}
@@ -96,7 +96,7 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: extended-rendering-${{ matrix.project }}-${{ matrix.shard }}-${{ github.run_attempt }}
