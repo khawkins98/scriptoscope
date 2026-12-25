@@ -37,7 +37,7 @@
     },
     {
       "path": "tests/helpers/registerTs.mjs",
-      "sha256": "b8e403b2381822cb63df4e16030aa2e06fd9b92dbd695950f8537aa0a84280e9"
+      "sha256": "d55fc6b6ea88b9958d6fee3b92141cc2a792ae237eb66841c8f4d0731fca3935"
     },
     {
       "path": "tools/sit-wasm/dist/munbox.mjs",
