@@ -86,7 +86,7 @@ jobs:
           CANDIDATE: ${{ steps.pack.outputs.tarball }}
           SCRIPTOSCOPE_PACKAGE_EVIDENCE: test-results/npm-release/candidate
         run: npm run test:package:tarball -- "$CANDIDATE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: npm-candidate-${{ github.run_id }}
           path: .tmp/npm-release/
@@ -94,7 +94,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: npm-candidate-evidence-${{ github.run_id }}
@@ -179,7 +179,7 @@ jobs:
             import { VERSION } from "@khawkins98/scriptoscope";
             assert.equal(VERSION, process.env.EXPECTED_VERSION);
           '
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: npm-registry-evidence-${{ github.run_id }}

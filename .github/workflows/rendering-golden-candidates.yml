@@ -110,13 +110,13 @@ jobs:
           sha256sum -c test-results/rendering-negative/original.sha256
           verify_sheet restored > test-results/rendering-negative/restored.log 2>&1
           sha256sum -c test-results/rendering-negative/original.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && inputs.negative_probes
         with:
           name: rendering-negative-verification-proof
           path: test-results/rendering-negative/
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unreviewed-rendering-golden-candidates
@@ -124,7 +124,7 @@ jobs:
             tests/rendering-options/goldens/
             test-results/rendering-evidence/
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: rendering-golden-candidate-failure-evidence
