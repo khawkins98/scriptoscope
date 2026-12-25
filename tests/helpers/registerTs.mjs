@@ -3,7 +3,7 @@
 import { registerHooks } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier.endsWith('.js') && context.parentURL?.startsWith('file:')) {

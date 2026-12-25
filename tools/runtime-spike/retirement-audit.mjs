@@ -1,7 +1,7 @@
 // Current production source only. This is a caller inventory, never a dead-code proof.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
   const path = `${dir}/${entry.name}`;

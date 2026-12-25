@@ -18,7 +18,15 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const output = resolve(process.env.SCRIPTOSCOPE_PACKAGE_EVIDENCE ?? join(root, 'test-results/rendering-evidence/package-consumer'));
 const workspace = await realpath(await mkdtemp(join(tmpdir(), 'scriptoscope-package-')));
 const require = createRequire(import.meta.url);
-const compilerLib = await realpath(dirname(require.resolve('typescript')));
+// TypeScript 7 exports its manifest, not the bin/tsc subpath. Resolve its
+// declared launcher and the matching native package from the same install.
+const compilerManifest = require.resolve('typescript/package.json');
+const compiler = require(compilerManifest);
+const tsc = resolve(dirname(compilerManifest), compiler.bin.tsc);
+const native = `@typescript/typescript-${process.platform}-${process.arch}`;
+const nativeManifest = createRequire(compilerManifest).resolve(`${native}/package.json`);
+assert.equal(require(nativeManifest).version, compiler.version);
+const compilerLib = await realpath(join(dirname(nativeManifest), 'lib'));
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 assert(process.argv.length === 2 || (process.argv.length === 4 && process.argv[2] === '--tarball'),
   'Usage: node tests/package-consumer/run.mjs [--tarball /path/to/package.tgz]');
@@ -28,7 +36,7 @@ const inside = (parent, path) => { const part = relative(parent, path); return p
 const command = (program, args, cwd, env = process.env) => execFileSync(program, args, { cwd, env, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] });
 let browser, server;
 const record = { schema: 1, evidence: 'packed-consumer-execution', ...gitIdentity(root), complete: false, historicalFidelity: 'not assessed',
-  toolchain: { node: process.version, typescript: require('typescript').version, vite: require('vite/package.json').version }, negativeCases: [] };
+  toolchain: { node: process.version, typescript: compiler.version, vite: require('vite/package.json').version }, negativeCases: [] };
 
 async function siteFiles(directory, base = directory) {
   const files = [];
@@ -102,14 +110,19 @@ async function prepareConsumer(tarball, name, example = false) {
     phase = 'types';
     // Deliberately do not skip library checking: repository compilation can hide
     // declaration references to files omitted from npm's files whitelist.
-    await writeFile(join(consumer, 'env.d.ts'), 'interface ImportMeta { readonly env: { readonly BASE_URL: string } }\n');
+    // Model only the Vite globals and CSS side effect the fixture uses. The
+    // export check above requires the CSS file and the bundle must load it.
+    await writeFile(join(consumer, 'env.d.ts'), `
+      interface ImportMeta { readonly env: { readonly BASE_URL: string } }
+      declare module '@khawkins98/scriptoscope/scriptoscope.css';
+    `);
     const typeFiles = [];
     for (const mode of ['Bundler', 'NodeNext']) {
       await writeFile(join(consumer, 'tsconfig.json'), JSON.stringify({ compilerOptions: {
         target: 'ES2022', module: mode === 'NodeNext' ? 'NodeNext' : 'ESNext', moduleResolution: mode, lib: ['ES2022', 'DOM', 'DOM.Iterable'],
         strict: true, skipLibCheck: false, noEmit: true, types: [],
       }, files: ['main.ts', 'env.d.ts'] }));
-      typeFiles.push(...command(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', join(consumer, 'tsconfig.json'), '--listFiles', '--pretty', 'false'], consumer).trim().split('\n').map(file => file.trim()));
+      typeFiles.push(...command(process.execPath, [tsc, '-p', join(consumer, 'tsconfig.json'), '--listFiles', '--pretty', 'false'], consumer).trim().split('\n').map(file => file.trim()));
     }
     for (const file of typeFiles) {
       const path = await realpath(file.trim());

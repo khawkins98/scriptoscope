@@ -92,6 +92,14 @@ and GitHub Actions weekly. It groups minor and patch updates and leaves majors
 for separate review. Keep the example's Scriptoscope version aligned with the
 [release procedure](./contributor-release.md).
 
+Use TypeScript 7 for builds, typechecking and installed-package checks.
+Test loaders and analysis tools that use the legacy compiler API import
+`@typescript/typescript6`. Keep its `@typescript/old` dependency nested so
+the legacy `tsc` cannot overwrite the primary CLI. If a lockfile refresh
+hoists it, remove and reinstall the compatibility package with
+`npm install --save-dev --install-strategy=nested @typescript/typescript6`.
+Run `node --test scripts/typescript-cli.test.mjs` after `npm ci`.
+
 Upgrade Playwright in a dedicated PR. For any Playwright security PR, apply
 the same checks before merging. Update the exact `@playwright/test` pin and
 lockfile together with the matching image tag and verified digest in the CI

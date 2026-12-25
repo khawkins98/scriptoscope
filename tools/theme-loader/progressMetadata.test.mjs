@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { forkOf, faceBytes } from '../../tests/decoder-fixtures/cinf-environment.mjs';
 
 // Mutation is confined to the test process; no production file is rewritten.
