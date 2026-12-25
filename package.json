@@ -126,7 +126,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "@typescript/typescript6": "^6.0.2",
     "entities": "^9.0.0",
     "github-slugger": "^2.0.0",
