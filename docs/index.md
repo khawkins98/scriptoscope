@@ -52,7 +52,7 @@ usage instructions or certify completion beyond their stated scope.
 | [Runtime experiment harness](../tools/runtime-spike/README.md) | Scoped measurements and reproduction, not universal performance guarantees |
 
 The [documentation map](./documentation-map.json) classifies every tracked Markdown
-page and `llms.txt` by purpose and retention policy. Run
+page and `llms.txt` by purpose and retention policy. After `npm ci`, run
 `node scripts/docs-audit.mjs --check --base origin/main` to check coverage,
-protected records and growth in active guides. It does not validate engine rules
+protected records, active guide links and growth. It does not validate engine rules
 or replace the checks for the code or examples being documented.

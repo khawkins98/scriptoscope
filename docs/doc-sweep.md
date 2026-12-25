@@ -81,7 +81,7 @@ repository URLs unless they actually ship in the npm package. Verify package
 links and runnable examples with the [package-consumer check](../tests/package-consumer/README.md)
 when their paths or code change. Run only the other checks relevant to the edit.
 
-For a repository-wide sweep:
+After `npm ci`, run the same audit as the docs CI job.
 
 ```sh
 node scripts/docs-audit.mjs --check --base origin/main
@@ -89,7 +89,12 @@ node scripts/docs-audit.mjs --check --base origin/main
 
 The audit checks classification coverage and preserved record bodies, reports
 active-page budget warnings and counts all documentation, including added pages.
-It does not validate links, execute examples or verify factual/engine correctness.
+It checks Markdown links and images from active guides, references, navigation,
+orientation and compatibility pages against checkout files and directories.
+This includes GitHub blob, tree and raw URLs for this repository’s main branch.
+Between active pages it checks heading fragments and simple HTML anchors.
+Check links in historical records, raw HTML, external sites and other fragments
+manually when relevant. The audit never fetches URLs or executes examples.
 Classify new documentation in the map's existing family or add an explicit rule.
 Do not raise a budget simply to hide a warning: first check reader need, duplication
 and whether the page should be a reference.
