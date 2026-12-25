@@ -56,6 +56,20 @@ strict theme lint and scene audit; do not maintain a second script expansion her
 Install Chromium before browser runs with `npx playwright install --with-deps chromium`.
 The extended/interaction procedures explain additional browser installation.
 
+## Review dependency updates
+
+[Dependabot](../.github/dependabot.yml) checks the root package, npm example
+and GitHub Actions weekly. It groups minor and patch updates and leaves majors
+for separate review. Keep the example's Scriptoscope version aligned with the
+[release procedure](./contributor-release.md).
+
+Upgrade Playwright in a dedicated PR. For any Playwright security PR, apply
+the same checks before merging. Update the exact `@playwright/test` pin and
+lockfile together with the matching image tag and verified digest in the CI
+workflows and local container runner. Run `npm run test:rendering:container`
+and follow the [browser CI procedure](../tests/rendering-options/CI.md) for
+independent golden review. Preserve the provenance of existing baselines.
+
 ## Theme and diagnostic commands
 
 | Task | Command |
