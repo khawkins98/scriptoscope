@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { decodeHTMLStrict } from 'entities';
 import { marked } from 'marked';
 import GithubSlugger from 'github-slugger';
 
@@ -11,6 +12,7 @@ const repository = /^https:\/\/(?:github\.com\/khawkins98\/scriptoscope\/(?:blob
 function plainText(tokens) {
   return tokens.map(token => {
     if (token.type === 'html' || token.type === 'image') return '';
+    if (token.type === 'text' && !token.tokens) return decodeHTMLStrict(token.text);
     return token.tokens ? plainText(token.tokens) : token.text;
   }).join('');
 }
@@ -46,11 +48,11 @@ export function linkErrors(documents, paths) {
     for (const link of links) {
       const local = link.replace(repository, '/');
       if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(local)) continue;
-      const [url, fragment = ''] = local.split('#', 2);
+      const [url, ...parts] = local.split('#');
       let file, anchor;
       try {
         file = decodeURIComponent(url.split('?')[0]);
-        anchor = decodeURIComponent(fragment);
+        anchor = decodeURIComponent(parts.join('#'));
       } catch {
         errors.push(`${source}: invalid URL encoding in ${link}`);
         continue;

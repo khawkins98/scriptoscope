@@ -67,7 +67,8 @@ test('active routes resolve links, heading slugs, duplicate headings and referen
   write('guides/next page.md', '# Use `npm`\n\n## **More**\n\n## More\n\n<a id="legacy"></a>');
   write('assets/icon.png', 'example');
   write('guides/start.md', [
-    '# Start', '[here](#start)', '[next](next%20page.md?x=1#use-npm)',
+    '# Start', '[here](#start)', '## A &amp; B', '[entity](#a--b)',
+    '## A `&amp;` B', '[literal](#a-amp-b)', '[next](next%20page.md?x=1#use-npm)',
     '[again](./next%20page.md#more-1)', '[old](next%20page.md#legacy)',
     '[folder](../assets/)', '![icon][image]', '', '[image]: ../assets/icon.png',
     '', '`[ignored](missing)`', '~~~', '[ignored](missing)', '~~~',
@@ -83,13 +84,13 @@ test('bad links fail the audit without reading external targets or policing old 
   const { root, write } = fixture(t);
   write('records/old.md', '[stale](gone.md)');
   write('guides/start.md', [
-    '[bad](#missing)', '[escape](../../outside)', '[encoding](%zz)',
+    '# Valid', '[suffix](#valid#invalid)', '[bad](#missing)', '[escape](../../outside)', '[encoding](%zz)',
     '[raw](https://raw.githubusercontent.com/khawkins98/scriptoscope/main/missing.md)',
     '[repo](https://github.com/khawkins98/scriptoscope/blob/main/guides/start.md#gone)',
     '![image](missing.png)',
   ].join('\n'));
   const { errors } = audit(root, 'HEAD');
-  assert.equal(errors.length, 6);
+  assert.equal(errors.length, 7);
   assert.ok(errors.every(error => error.startsWith('guides/start.md:')));
-  assert.equal(errors.filter(error => error.includes('missing anchor')).length, 2);
+  assert.equal(errors.filter(error => error.includes('missing anchor')).length, 3);
 });
