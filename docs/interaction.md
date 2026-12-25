@@ -1,7 +1,17 @@
 # Interaction reference
 
-Use this page to look up pointer/keyboard behavior, focus, controls and events.
-For setup use the [npm tutorial](./npm-consumer.md) or [hosted starter](../README.md#five-minute-setup); for markup/options use the [hosted reference](./hosted-reference.md).
+For setup, use the [npm tutorial](./npm-consumer.md) or
+[hosted starter](../README.md#five-minute-setup). Look up markup and options
+in the [hosted reference](./hosted-reference.md).
+
+| What are you trying to do? | Where to look |
+|---|---|
+| Understand why the first press only activates a window | [Activation by input](#what-activates-a-window) and [title widgets](#4-title-bar-widgets) |
+| Route clicks through transparent pixels | [Frame hit area](#1a-hit-area-and-frame-pass-through) |
+| Move, resize or scroll with the keyboard | [Move window](#keyboard), [Resize window](#grow-box-keyboard) and [scroll bars](#keyboard-1) |
+| Check a control or dialog | [Controls](#6-controls), [modals](#7-modals) and [accessibility](#9-accessibility-notes) |
+| Save changes or react to a close | [Library events](#library-events), [manager callbacks](#callbacks-imperative) and [example host events](#example-host-events-demoexplicit-hostmjs) |
+| Debug touch, pen or trackpad input | [Platform differences](#10-platform-differences) and [wheel routing](#wheel-and-trackpad) |
 
 ## Two ways in
 
@@ -48,7 +58,10 @@ public activation method; keyboard focus entering a window activates it.
 
 ### Z-order
 
-Each window has a stacking number `z` from a per-manager clock. Every activation takes the next tick, as does every press on the active window's frame, content or grow box. A zoom doesn't change `z` by itself; zooming an inactive window activates it first. The host's `z-index` is `100000 + z` for the active window and `z` for inactive ones, so the active window is always above every inactive one, and inactive windows are stacked by recency.
+Each activation or press on the active frame, content or grow box advances
+the manager's stacking number `z`. Zoom alone leaves `z` unchanged, though
+zooming an inactive window activates it first. The active host sets
+`z-index` to `100000 + z` and sits above inactive hosts, which use `z` in recency order.
 
 - Declarative: `data-scriptoscope-z` seeds the initial value. Without it the clock follows document order.
 - Imperative: `extra.z` on `add`, and `applyState(host, { z })`.
@@ -169,12 +182,13 @@ The library has no persistence. It exposes the pieces: `setChangeListener`, `des
 
 ### Grow box (pointer)
 
-The ghost outline shown during a pointer resize is drawn in the window's decoration layer, so it stays visible beyond the old window size and over transparent frame pixels.
+Drag the bottom-right corner. Use the scheme's grow box. If absent,
+use the frame corner or the 15 px square where the scroll-bar
+gutters meet. Both bars stop short of that zone. Edges alone do not resize.
 
-Drag the window's bottom-right corner. The hit zone is the scheme's own grow box when it has one; otherwise it's the frame corner plus the classic 15 px square where the two scroll-bar gutters meet. The scroll bars stop short of that zone, so their end arrows are never under it. Only the corner resizes: the right and bottom edges don't.
-
-- Primary mouse button or primary pointer only. The pointer is captured on the grow box.
-- During the drag the runtime draws a dotted outline of the new size. The window re-renders once, on release.
+- The grow box captures the primary pointer (primary mouse button only).
+- A dotted outline in the decoration layer stays visible beyond the old window
+  and over transparent frame pixels. The window re-renders once on release.
 - A press that doesn't change the integer content size is no resize: no handoff, no outline, no event. A drag released at its starting size commits nothing.
 - `pointercancel` or a lost capture removes the outline and commits nothing.
 - A grow-box press on the active window raises it. A first press on an inactive window's grow box only activates it and focuses the grow box; resizing starts on the next press. Keyboard resize works on both.
@@ -376,6 +390,11 @@ Windows of type `dialog`, `alert`, `movable-modal` and `movable-alert` that have
 
 ## 8. Events reference
 
+The original element is removed when a window is promoted. Listen for host events
+on a stable ancestor such as your app root or `document`. For imperative
+windows, use [manager callbacks](#callbacks-imperative) to track committed
+moves and [restore saved state](./runtime-api.md#managed-window-state) through the manager.
+
 ### Library events
 
 | Event | Target | Bubbles | Composed | Detail | When |
@@ -384,8 +403,6 @@ Windows of type `dialog`, `alert`, `movable-modal` and `movable-alert` that have
 | `scriptoscope:close` | the window host | yes | yes | none | Declarative windows only, when the window is unmounted: by the close widget, or by a direct call to the public `ScriptoscopeWindow.unmount()` (as `demo/advertisement.mjs` does). Fires before teardown, so the host is still readable. Not fired by `restoreOriginalElement()` (which `handle.disconnect()` uses) or by a failed promotion. |
 | `input` | the native range input | yes | yes | none | A pointer drag on a promoted range changed its value. |
 | `change` | the native range input | yes | no | none | A pointer drag on a promoted range ended at a different value. |
-
-The original element is removed when a window is promoted, so listen for host events on a stable ancestor (`document`, your app root), not on the source element.
 
 ### Callbacks (imperative)
 
