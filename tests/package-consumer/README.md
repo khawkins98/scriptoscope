@@ -54,15 +54,17 @@ and disconnect preserving the same native nodes/current values. It also renders
 one Platinum 8 document window via `loadTheme` + `renderWindow`: Platinum 8 has
 no `wnd#` recipe, so its frame comes from the lazily imported built-in-frame
 compositor chunk. The runner requires that canvas to be framed (larger than the
-content) with opaque pixels, and its archive fetched with 200. Every dynamic
-import in the consumer bundle must be fetched; without this window that chunk
-would never load. Failed resources,
-cross-origin requests and browser errors fail the smoke. It also repacks candidates
+content) with opaque pixels, and its archive fetched with 200. The consumer must
+fetch every browser dynamic import, including that compositor. Vite 8 also emits
+an empty stub for the decoder's Node-only import. The runner checks the installed
+source map, module list and incoming dynamic edge before requiring that stub to
+stay unfetched. The resource-only example must skip the decoder too.
+Failed resources, cross-origin requests and browser errors fail the smoke. It also repacks candidates
 omitting CSS and the actual lazy decoder chunk: these must fail at export-file
 resolution and bundling respectively, naming the omitted file. The decoder chunk
-is found by following `dist/scriptoscope.js`'s static imports, because the entry
-can be a re-export facade over shared chunks. The normal
-consumer keeps the decoder live by loading a StuffIt archive.
+is identified from the dynamic target containing the munbox source in the
+packed source map. The normal consumer keeps the decoder live by loading a
+StuffIt archive.
 A further candidate points the packed declaration at an existing repository type
 file. It must fail the type-file boundary even though those types compile,
 proving that checkout files cannot silently satisfy a broken tarball. A sixth
