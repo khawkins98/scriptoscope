@@ -296,13 +296,13 @@ jobs:
         run: npm ci
 
       - name: Download shard observations
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: rendering-evidence-*
           path: test-results/shard-evidence
 
       - name: Download shard test reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: rendering-shard-report-*
           path: test-results/shard-reports
