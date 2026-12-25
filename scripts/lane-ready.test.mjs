@@ -459,7 +459,14 @@ test('CI builds the Pages demo and loader after the library build, without deplo
   const wf = readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8');
   const prConfig = wf.split('  pull_request:\n')[1].split(/^\S/m)[0];
   assert.doesNotMatch(prConfig, /branches(?:-ignore)?:/, 'stacked PR targets receive regular CI');
-  const lib = wf.indexOf('run: npm run build\n'), demo = wf.indexOf('run: npm run build:demo');
-  assert.ok(lib > 0 && demo > lib, 'build:demo runs after the library build');
+  const gates = wf.split('  gates:\n')[1].split('  rendering:\n')[0];
+  const builds = gates.match(/run: npm run (?:build|test:package)\S*/g);
+  assert.deepEqual(builds, [
+    'run: npm run build:themes', 'run: npm run build',
+    'run: npm run build:demo:assets', 'run: npm run test:package:built',
+  ], 'the demo, loader and installed consumer share one library build');
+  const { scripts } = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
+  assert.equal(scripts['build:demo'], 'npm run build && npm run build:demo:assets --');
+  assert.equal(scripts['test:package'], 'npm run build && npm run test:package:built --');
   assert.doesNotMatch(wf, /deploy-pages|upload-pages-artifact/);
 });
