@@ -120,9 +120,10 @@ jobs:
 
       # The Pages demo and the public /theme-loader/ wrapper build (no deploy, no upload).
       # Without this the Pages deploy is the first place a broken demo or loader build
-      # shows up. build:demo re-runs the library build first; that is a few seconds.
+      # shows up. Reuse the clean library above. The demo and loader write to
+      # dist/demo and dist/pages-loader, outside the package file list.
       - name: Demo and loader build (Pages bundle, not deployed)
-        run: npm run build:demo
+        run: npm run build:demo:assets
 
       # The maintainer-defined pre-push umbrella — typecheck + test +
       # lint:themes --strict + audit:scenes --check. All four are pure
@@ -137,7 +138,7 @@ jobs:
       # Install only the tarball into a separate consumer, typecheck its public
       # exports, and exercise its production browser build with no source alias.
       - name: Installed package consumer contract
-        run: npm run test:package
+        run: npm run test:package:built
 
       - name: Browser button activation regression
         run: node --test tests/visual-baselines/button-activation.spec.mjs
