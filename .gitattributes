@@ -10,3 +10,6 @@ themes/**/*.json text eol=lf
 # Optional local driver: git config merge.scriptoscope-ledger.driver true (keeps one side; then run --write).
 tests/rendering-requirements/ledger.json linguist-generated=true merge=scriptoscope-ledger
 tests/rendering-requirements/families/*.json text eol=lf
+
+# Git runs the hooks through their Unix shebangs.
+.githooks/* text eol=lf

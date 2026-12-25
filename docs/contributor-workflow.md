@@ -29,12 +29,43 @@ npm run preview:demo
 Open the printed `/scriptoscope/` URL. A successful development server does not
 establish that minified modules, assets and base paths work after deployment.
 
+### Enable local Git hooks
+
+Check for an existing hook path and executable hooks first. Keep an existing
+hook manager and have it call `.githooks/pre-commit` and `.githooks/commit-msg`
+with their original arguments. Enable project hooks only in trusted checkouts.
+
+```sh
+git config --show-origin --get core.hooksPath
+ls -la "$(git rev-parse --git-path hooks)"
+```
+
+If the first command prints nothing and only sample hooks are present, choose
+the scope that fits your checkout.
+
+- **Standalone clone** — run `git config --local core.hooksPath .githooks`.
+  This applies to every linked worktree unless overridden.
+- **One worktree** — first verify that `git config --bool extensions.worktreeConfig`
+  prints `true`. Only then run `git config --worktree core.hooksPath .githooks`.
+  Otherwise Git can apply the change across worktrees.
+
+To undo the setting, use the same scope flag and replace `core.hooksPath .githooks`
+with `--unset core.hooksPath`.
+
+The optional hooks check staged whitespace and conflict markers, then check
+the [commit message](#commit-messages--conventional-commits). Git's merge,
+revert and autosquash subjects are allowed. CI and review still apply.
+
 ## Choose the validation for your change
 
 Start with a reproducer and the affected test. Before requesting review, run one
 finished-candidate chain appropriate to the change; do not repeat successful
 suites unless new changes, failures or unresolved concerns justify it. Required
 CI, evidence checks and independent visual review remain mandatory.
+
+Before running browser checks, including `npm run test:package`, install Chromium
+with `npx playwright install --with-deps chromium`. See the browser CI procedure
+for additional engines.
 
 | Change or task | Command / canonical procedure |
 | --- | --- |
@@ -53,8 +84,6 @@ Theme extraction supplies the ignored local derivatives used by diagnostics and
 scene audit. `gates` runs the checks declared in [package.json](../package.json),
 including typechecking, clean-room and ledger-related validation, unit tests,
 strict theme lint and scene audit; do not maintain a second script expansion here.
-Install Chromium before browser runs with `npx playwright install --with-deps chromium`.
-The extended/interaction procedures explain additional browser installation.
 
 ## Theme and diagnostic commands
 
@@ -92,10 +121,15 @@ commit trailers; retain those credits when using or adapting others' work.
 
 ## Pull requests
 
-Open a focused PR to `main` describing the problem and resulting behavior, related
-issues, checks, limits and any remaining evidence gaps. Obtain independent review;
-do not self-approve. Carry approval over provably unchanged content; material
-changes and unresolved findings reopen the affected review.
+Open a focused PR to `main` with a Conventional Commit title. CI checks the title
+on creation, edits, reopening and new pushes. The local merge, revert and
+autosquash exceptions apply only to commits. To check a title locally, run
+`.githooks/check-subject 'docs: clarify the setup steps'`.
+
+Describe the problem, resulting behavior, related issues, checks, limits and
+remaining evidence gaps. Obtain independent review and do not self-approve.
+Carry approval over provably unchanged content. Material changes and unresolved
+findings reopen the affected review.
 
 The existing [fidelity workflow](./contributor-fidelity.md#evidence-and-batch-requirements)
 retains the exact-head `lane:ready` receipt, engine-diff declarations, runtime LOC
