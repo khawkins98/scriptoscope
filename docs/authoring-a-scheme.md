@@ -4,7 +4,7 @@ Create a real Kaleidoscope resource fork with the tools in
 [`tools/theme-author/`](../tools/theme-author/). It loads in Scriptoscope and
 can be packaged for Kaleidoscope 2.3.1 on a classic Mac.
 
-Start with this guide. Use [frame rules](./authoring-exotic-frames.md) for
+Use [frame rules](./authoring-exotic-frames.md) for
 recipe mechanics, [visual design](./authoring-visual-design.md) for art decisions
 and [AI art routes](./authoring-art-with-ai.md) when choosing an art tool.
 The [folder guide](../authoring/README.md) describes what to commit.
@@ -12,8 +12,8 @@ The [folder guide](../authoring/README.md) describes what to commit.
 | Your task | Read next |
 |---|---|
 | Build and preview the example | [Quick start](#2-quick-start) |
-| Make your first scheme | [Workflow](#4-the-workflow), referring to the five concepts as needed |
-| Find encoders, control IDs or checks | [Toolkit and reference](#5-the-toolkit-toolstheme-author) onwards |
+| Make your first scheme | [Start from the reference](#start-your-own-scheme), then follow the [workflow](#4-the-workflow) |
+| Find encoders, control IDs or checks | [Toolkit](#5-the-toolkit-toolstheme-author), [IDs](#7-id-cheat-sheet) or [checks](#8-what-the-checks-catch) |
 | Import an existing scheme instead | [Porting guide](./porting-a-kaleidoscope-scheme.md) |
 
 The workflow owns commands and acceptance steps. Frame mechanics and visual
@@ -21,8 +21,6 @@ judgment live in their linked references; keep scheme-specific decisions in its
 brief and exact-build native observations in its `classic/` record.
 
 ## 1. What you are making
-
-Use the repository [development prerequisites](../CONTRIBUTING.md) and run all commands from its root.
 
 A scheme is a resource fork: entries have a four-character **type**, signed
 numeric **id**, optional name and bytes. The important types are:
@@ -41,12 +39,19 @@ the family. A successful load alone does not establish a complete scheme.
 
 ## 2. Quick start
 
+Use [Node.js 24](./contributor-workflow.md#set-up-a-checkout) in the repository
+root. First build the reference scheme unchanged so you can check your setup.
+
 ```sh
-npm install
+npm ci
 npm run author -- authoring/schemes/scriptoscope
 npm run dev
-# open /authoring-preview.html?scheme=/authoring/schemes/scriptoscope/scheme.rsrc
 ```
+
+Open [the authoring preview](http://localhost:5173/authoring-preview.html) on
+the development server. If Vite chose another port, use the address it printed
+with the same path. Look for `Loaded /authoring/schemes/scriptoscope/scheme.rsrc`
+and try dragging the Tools window by its frame.
 
 `author` runs `buildScheme()`, serializes the resources, reloads them through
 the runtime converter and checks them. With no errors it writes:
@@ -61,17 +66,23 @@ MacBinary preserves the resource fork and Finder information in one file.
 StuffIt Expander, MacBinary utilities or `hcopy -m` restore a classic file.
 Warnings require inspection even when the command exits successfully.
 
-For a new scheme, copy example source to `authoring/schemes/<slug>/`. Update
-all identity, metadata, version/About and credit strings; simplify the frame
-into a buildable skeleton. Copy the [brief template](../authoring/concept-brief-template.md).
-Keep inherited art credited until replaced. Do not carry example captures or
-classic validation claims forward as proof of your new build. New directories
-are discovered automatically by scheme checks; no registry edit is required.
-Open the explicit preview URL for your slug. Showcase integration is optional.
+### Start your own scheme
 
-Scriptoscope Reference Native Theme is the worked reference for branded frame recipes,
-geometric artwork and control-family builders. Keep authored schemes outside the community corpus
-in `themes/`.
+1. [Write a brief](#41-write-the-brief). Pick a new folder name such as
+   `paper` under `authoring/schemes/`. Keep authored schemes outside the
+   community corpus in `themes/`.
+2. From the [worked reference](../authoring/schemes/scriptoscope/), copy
+   `scheme.mjs`, `palette.mjs`, `parts/` and `meta.json` into that folder.
+   Update identity, metadata, version/About and credits. Retain attribution
+   for inherited art until replaced. Leave the reference captures and
+   classic validation records behind.
+3. [Build](#45-build-and-check) and [preview](#46-preview-and-capture) with
+   your folder name in place of `<slug>`. Check that the preview reports your
+   own path. The default preview still loads the reference.
+4. Simplify the frame into a working skeleton before
+   [making the concept image](#42-make-the-concept-image). Rebuild and reload
+   after each change. Scheme checks discover new directories automatically.
+   Showcase integration is optional.
 
 ## 3. Five ideas you need
 

@@ -1,7 +1,16 @@
 # Render and manage windows in application code
 
-Choose a recipe below for direct rendering or managed controls. For a complete
-application with attachment and cleanup, start with the [npm guide](./npm-consumer.md).
+For a complete application with attachment and cleanup, start with the
+[npm guide](./npm-consumer.md). For individual operations, choose by what
+your application already has.
+
+| Starting point | Recipe |
+|---|---|
+| A URL for a theme bundle | [Load and render a window](#load-and-render), [select the archive](#choose-the-archive) or [split decode work](#shorter-decode-tasks-yieldbetweenstages) |
+| A loaded theme | [Render directly](#renderer-only-entry) or [manage owned assets](#owned-raster-loading) |
+| Existing DOM | [Attach controls](#attach-native-form-controls) or [promote and restore a window](#guarded-promotion-and-restoration) |
+| A managed window | [Update its state](#managed-window-state) or [observe changes](./interaction.md#callbacks-imperative) |
+| A rendering issue | [Title fitting and errors](#title-fitting-and-errors), [header surfaces](#whole-header-pixel-surfaces) or [button labels](#button-label-sizing) |
 
 ## Renderer-only entry
 
@@ -89,9 +98,14 @@ themed art is passive. Low-level `composeCheckable`, `composeButton` and raster
 APIs, the managed button binder, and standalone `interactiveSlider` and
 `interactiveScrollbar` APIs (including vertical scrollbars) remain available.
 
+<a id="load-and-render"></a>
+
 ## Imperative — `loadTheme()` + `renderWindow()`
 
-A scheme bundle is a directory containing the **original Kaleidoscope archive** (`scheme.sit` preferred, `scheme.rsrc` fallback) plus `meta.json` + `PROVENANCE.md`. `loadTheme()` fetches the archive and decodes it in-browser via the bundled StuffIt + Kaleidoscope decoders; `renderWindow()` composites a window from the result. The ready-image path eagerly encodes its image assets. The declarative resolver caches bundle loads; direct calls load independently.
+Pass the [bundle directory](./theme-bundle-layout.md) to `loadTheme()`.
+It decodes the original Kaleidoscope archive in the browser and eagerly
+encodes its image assets. Direct calls load independently. The declarative
+resolver caches bundle loads. Run this example in a browser module.
 
 ```ts
 import { loadTheme, renderWindow } from 'https://khawkins98.github.io/scriptoscope/scriptoscope.js';
@@ -104,6 +118,23 @@ const win = await renderWindow(theme, {
 });
 document.body.appendChild(win);
 ```
+
+### Choose the archive
+
+By default, `loadTheme()` tries `scheme.sit` first and falls back to
+`scheme.rsrc`. If you know the filename, set `source` to request only that
+file. This avoids an initial 404 for a resource-only bundle.
+
+```ts
+const theme = await loadTheme('/themes/1990', { source: 'scheme.rsrc' });
+```
+
+Picker `name`, `author`, and `year` are display labels. The loader fetches the complete
+`meta.json` sidecar alongside the archive to retain source and license provenance.
+If your catalog already includes that complete sidecar, pass it as `ThemeEntry.meta`
+(or `loadTheme`’s `meta` option) to avoid the metadata request.
+
+### Title fitting and errors
 
 Window titles use substitute browser fonts. Recipe titles fit every nonzero-alpha
 main glyph pixel of the complete request vertically before horizontal truncation.
@@ -140,17 +171,6 @@ include seconds-scale regressions with guarded observation. See the
 [title-coverage contract](https://github.com/khawkins98/scriptoscope/blob/main/docs/spec/engine/window-title-fit.md) for support
 premises, placement, failure semantics and resource limits.
 
-`loadTheme` tries `scheme.sit` first, then falls back to `scheme.rsrc` by default. When you already know which form the bundle ships (e.g. from a catalog manifest), pass `{ source: 'scheme.sit' }` to skip the cascade and avoid the dev-console 404 noise on `.rsrc`-only bundles:
-
-```ts
-const theme = await loadTheme('/themes/1990', { source: 'scheme.rsrc' });
-```
-
-Picker `name`, `author`, and `year` are display labels. The loader fetches the complete
-`meta.json` sidecar alongside the archive to retain source and license provenance.
-If your catalog already includes that complete sidecar, pass it as `ThemeEntry.meta`
-(or `loadTheme`’s `meta` option) to avoid the metadata request.
-
 ### Shorter decode tasks: `yieldBetweenStages`
 
 Decoding one archive is a single main-thread task by default: the StuffIt unwrap,
@@ -174,8 +194,8 @@ const resolver = createOwnedThemeResolver({ themeBaseUrl: '/themes', themes, yie
 - The decoded theme is the same object graph as without the option, and every
   other option, including `displayProfile`, `cicnTransfer`, `cinfEnvironment`,
   `sliderLayoutEnvironment`, `provenance` and `assetUrlFactory`, works with it.
-- The work still runs on the main thread and takes the same total time. Only the
-  length of each task changes. Each stage is still one task: on a slow device the
+- The same decode work still runs on the main thread. Waiting between tasks
+  can increase elapsed time. Each stage is still one task: on a slow device the
   StuffIt unwrap or the chrome conversion of a large scheme can exceed 50 ms by
   itself.
 - Each boundary is one `MessageChannel` message, in every browser. The decode
