@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+# Match one complete Conventional Commit subject. Types are open-ended.
+case "$1" in
+    *'
+'*) echo 'Use a single-line subject.' >&2; exit 1 ;;
+esac
+if ! printf '%s\n' "$1" | grep -Eq '^[[:alpha:]][[:alnum:]-]*(\([^()[:space:]][^()]*\))?!?: [^[:space:]]'; then
+    echo 'Use a Conventional Commit, e.g. fix(chrome): correct close-box placement' >&2
+    echo 'See docs/contributor-workflow.md under Commit messages.' >&2
+    exit 1
+fi

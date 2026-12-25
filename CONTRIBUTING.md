@@ -30,7 +30,8 @@ Use **Node.js 24**, matching CI. Work from `main` on a focused branch. The
 [contributor workflow](./docs/contributor-workflow.md) owns setup commands,
 validation choices and PR mechanics.
 
-1. Install locked dependencies and run the demo using the workflow's setup steps.
+1. [Set up the demo](./docs/contributor-workflow.md#set-up-a-checkout) and review
+   the [optional Git hooks](./docs/contributor-workflow.md#enable-local-git-hooks).
 2. Reproduce a concrete behavior and identify its acceptance case. Implementers
    use assigned behavioral specs; independent verifiers establish expectations.
 3. Fix the shared model where justified. Do not add per-theme exceptions to

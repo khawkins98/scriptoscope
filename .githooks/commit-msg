@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+message=$(git stripspace --strip-comments < "$1")
+if printf '%s\n' "$message" | grep -Eiq '^[[:space:]]*Co-Authored-By[[:space:]]*:'; then
+    echo 'Remove the Co-Authored-By trailer. Keep source credits and notices.' >&2
+    exit 1
+fi
+
+subject=$(printf '%s\n' "$message" | head -n 1)
+# Leave Git-generated merge, revert and autosquash subjects usable.
+case "$subject" in
+    'Merge '*|'Revert "'*'"'|'fixup! '*|'squash! '*|'amend! '*) exit 0 ;;
+esac
+exec .githooks/check-subject "$subject"
