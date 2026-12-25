@@ -137,9 +137,34 @@ async function bundleConsumer(prepared, outDir, base = '/consumer/') {
       build: { outDir, emptyOutDir: true, sourcemap: false, minify: true, target: 'es2022' },
     });
     const chunks = (Array.isArray(result) ? result : [result]).flatMap(item => item.output).filter(item => item.type === 'chunk');
+    // Map consumer chunks back to the installed library, independent of hashes,
+    // chunk names and import order. Inspect the candidate even in tarball mode.
     const dynamicImports = [...new Set(chunks.flatMap(chunk => chunk.dynamicImports))];
-    assert(dynamicImports.length > 0, 'The consumer must retain the actual lazy archive decoder');
-    return { modules: modules.sort(), dynamicImports };
+    const dist = join(prepared.installed, 'dist');
+    let decoder, nodeStub;
+    for (const chunk of chunks.filter(c => dynamicImports.includes(c.fileName))) {
+      const file = chunk.facadeModuleId;
+      if (!file || !inside(dist, file)) continue;
+      const map = JSON.parse(await readFile(file + '.map', 'utf8'));
+      if (map.sources.includes('../tools/sit-wasm/dist/munbox.mjs')) {
+        assert(!decoder, 'Multiple lazy archive decoders');
+        decoder = { path: chunk.fileName, packed: relative(dist, file) };
+      }
+      // Vite 8 externalizes munbox's Node-only createRequire import. Only
+      // exempt a standalone empty shim, never a chunk containing other code.
+      if (map.sources.length === 1 && map.sources[0] === '../__vite-browser-external') {
+        assert(!nodeStub, 'Multiple Node stubs');
+        assert.deepEqual(map.sourcesContent, ['module.exports = {}']);
+        assert.deepEqual(Object.keys(chunk.modules), [file]);
+        nodeStub = chunk.fileName;
+      }
+    }
+    assert(decoder, 'The consumer must retain the actual lazy archive decoder');
+    if (nodeStub) {
+      const parents = chunks.filter(c => c.dynamicImports.includes(nodeStub));
+      assert.deepEqual(parents.map(c => c.fileName), [decoder.path], 'Unexpected Node stub importer');
+    }
+    return { modules: modules.sort(), dynamicImports, decoder, nodeStub };
   } catch (error) { error.phase = 'bundle'; throw error; }
 }
 
@@ -328,7 +353,15 @@ try {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(page.locator('.scriptoscope-checkbox,.scriptoscope-slider,.scriptoscope-select,[data-scriptoscope-window-host]')).toHaveCount(0);
     record.interaction = { keyboard: '50→51, 0→1', stationaryThumb: { value: '0', events: [] }, teardown };
-    for (const path of record.bundle.dynamicImports) assert(network.some(item => item.path === `/consumer/${path}` && item.status === 200), `Lazy chunk not loaded: ${path}`);
+    for (const path of record.bundle.dynamicImports) {
+      const requested = network.some(item => item.path === `/consumer/${path}` && item.status === 200);
+      if (path === record.bundle.nodeStub) assert(!requested, 'Browser loaded the Node-only stub');
+      else assert(requested, `Lazy chunk not loaded: ${path}`);
+    }
+    const nested = record.example.bundle;
+    for (const path of [nested.decoder.path, nested.nodeStub].filter(Boolean)) {
+      assert(!network.some(item => item.path === `/nested/${path}`), 'Resource-only example loaded archive code');
+    }
     assert(network.some(item => item.path === '/consumer/themes/windows-95/scheme.sit' && item.status === 200));
     assert(network.some(item => item.path === '/consumer/themes/platinum-8/scheme.sit' && item.status === 200), 'Built-in frame archive not fetched');
     assert(network.every(item => item.status >= 200 && item.status < 300), 'A consumer resource failed');
@@ -341,25 +374,9 @@ try {
   await negativeTarball(tarball, 'THIRD_PARTY_NOTICES', 'contents', 'missing-notices');
   await negativeTarball(tarball, 'dist/renderer.js', 'exports', 'missing-renderer');
   await negativeTarball(tarball, 'dist/types/renderer.d.ts', 'types', 'missing-renderer-types', undefined, '@khawkins98/scriptoscope/renderer');
-  // The entry may be a re-export facade over shared chunks, so follow its static
-  // import graph and take the first dynamic import found (the archive decoder).
-  const inspected = join(workspace, 'inspect-candidate');
-  await mkdir(inspected);
-  command('tar', ['-xzf', tarball, '-C', inspected], workspace);
-  const candidateDist = join(inspected, 'package/dist');
-  const lazyImports = [], seen = new Set(), pending = ['scriptoscope.js'];
-  while (pending.length) {
-    const file = pending.shift();
-    if (seen.has(file)) continue;
-    seen.add(file);
-    // Follow the candidate's installed files, including when no local dist exists.
-    const code = await readFile(join(candidateDist, file), 'utf8');
-    const target = spec => relative(candidateDist, resolve(candidateDist, dirname(file), spec));
-    for (const [, spec] of code.matchAll(/import\(["'](\.\.?\/[^"']+\.js)["']\)/g)) lazyImports.push(target(spec));
-    for (const [, spec] of code.matchAll(/(?:^|[\s;}])(?:import|export)\s*(?:[^'"();]*?\sfrom\s*)?["'](\.\.?\/[^"']+\.js)["']/g)) pending.push(target(spec));
-  }
-  const lazy = lazyImports[0];
-  assert(lazy, 'No actual lazy loader dependency found for the negative fixture');
+  // Delete the decoder that the browser actually used, not the first
+  // dynamic import (which may instead be the built-in frame compositor).
+  const lazy = record.bundle.decoder.packed;
   record.negativeLazyChunk = lazy;
   await negativeTarball(tarball, join('dist', lazy), 'bundle', 'missing-decoder');
   await negativeTarball(tarball, 'dist/tools/theme-loader/loadKaleidoscopeScheme.d.ts', 'types', 'escaped-types', declaration => {
