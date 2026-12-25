@@ -169,7 +169,8 @@ test('CLI: a family judged at the base cannot be deleted, renamed or taken over 
   t.after(() => { try { g(repo, 'worktree', 'remove', '--force', wt); } catch {} rmSync(dir, { recursive: true, force: true }); });
   for (const f of ['tests/engine-diff/cases.mjs', 'tests/engine-diff/run.mjs', 'tests/engine-diff/baselines/window.json', 'tests/engine-diff/baselines/scrollbar.json', 'tests/engine-diff/expected/window.json', 'tests/engine-diff/expected/scrollbar.json']) write(join(wt, f), read(join(repo, f)));
   symlinkSync(join(repo, 'node_modules'), join(wt, 'node_modules'));
-  g(wt, '-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-qam', 'base', '--allow-empty');
+  g(wt, '-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'base', '--allow-empty');
   const base = g(wt, 'rev-parse', 'HEAD');
   const cases = join(wt, 'tests/engine-diff/cases.mjs'), original = read(cases, 'utf8');
   const WINDOW = "  window: { rules: ['docs/spec/engine/window-widgets.md', 'docs/spec/engine/qd-primitives.md'], cells: windowCells },\n";
@@ -226,7 +227,8 @@ test('CLI: a cases.mjs edit cannot hide a runtime regression; the base copy of t
   t.after(() => { try { g(repo, 'worktree', 'remove', '--force', wt); } catch {} rmSync(dir, { recursive: true, force: true }); });
   for (const f of ['tests/engine-diff/cases.mjs', 'tests/engine-diff/run.mjs', 'tests/engine-diff/baselines/window.json', 'tests/engine-diff/baselines/scrollbar.json', 'tests/engine-diff/expected/window.json', 'tests/engine-diff/expected/scrollbar.json']) write(join(wt, f), read(join(repo, f)));
   symlinkSync(join(repo, 'node_modules'), join(wt, 'node_modules'));
-  g(wt, '-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-qam', 'base', '--allow-empty');
+  g(wt, '-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'base', '--allow-empty');
   const base = g(wt, 'rev-parse', 'HEAD');
   const run = () => spawnSync(process.execPath, [join(wt, 'tests/engine-diff/run.mjs'), '--check', '--base-commit', base], { cwd: wt, encoding: 'utf8', env: { ...process.env, ENGINE_DIFF_PR_BODY: 'engine-diff: none' } });
   const cases = join(wt, 'tests/engine-diff/cases.mjs'), chrome = join(wt, 'src/composeChrome.ts');
