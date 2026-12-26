@@ -45,12 +45,23 @@ export function frameFromBody(bodyRect: Rect, cicnW: number, cicnH: number): Fra
 
 /** The template's drawable extent: last opaque column/row + 1 (beos's padded active document window is the one case it trims). */
 function drawableExtent(cicn: PixelBuffer): { w: number; h: number } {
-  let maxX = -1, maxY = -1;
-  const data = cicn.data;
-  for (let y = 0; y < cicn.height; y++) for (let x = 0; x < cicn.width; x++) {
-    if (data[(y * cicn.width + x) * 4 + 3]! > 16) { if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+  const data = cicn.data, width = cicn.width, height = cicn.height;
+  let maxY = -1;
+  for (let y = height - 1; y >= 0 && maxY < 0; y--) {
+    const rowBase = y * width * 4 + 3;
+    for (let x = width - 1; x >= 0; x--) {
+      if (data[rowBase + x * 4]! > 16) { maxY = y; break; }
+    }
   }
-  return { w: maxX < 0 ? cicn.width : maxX + 1, h: maxY < 0 ? cicn.height : maxY + 1 };
+  if (maxY < 0) return { w: width, h: height };
+  let maxX = -1;
+  for (let x = width - 1; x >= 0 && maxX < 0; x--) {
+    const colBase = x * 4 + 3;
+    for (let y = 0; y <= maxY; y++) {
+      if (data[y * width * 4 + colBase]! > 16) { maxX = x; break; }
+    }
+  }
+  return { w: maxX + 1, h: maxY + 1 };
 }
 
 /** A rectangle in pixel space (for the diagnostic placement map). */

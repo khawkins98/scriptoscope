@@ -127,7 +127,7 @@ export function platinumSlider(opts: PlatinumSliderOptions = {}): PixelBuffer {
 /** @internal The same procedural draw coordinates, paired with their buffer. */
 export function platinumSliderWithLayout(opts: PlatinumSliderOptions = {}): SliderComposition {
   const horiz = (opts.orientation ?? 'horizontal') === 'horizontal';
-  const length = Math.max(32, opts.length ?? 120);
+  const length = Math.max(32, Math.round(opts.length ?? 120));
   const value = Math.min(1, Math.max(0, opts.value ?? 0.5));
   const thickness = 16;
   const grooveT = 6; // groove cross-axis size
@@ -195,7 +195,7 @@ export function platinumButton(opts: PlatinumButtonOptions = {}): PixelBuffer {
   const h = 20;
   const fg = opts.disabled ? '#9a9a9a' : '#000000';
   const glyphs = opts.label ? rasterizeText(opts.label, 11, fg) : null;
-  const innerW = Math.max(opts.minWidth ?? 56, (glyphs ? glyphs.width : 0) + 24);
+  const innerW = Math.max(Math.round(opts.minWidth ?? 56), (glyphs ? glyphs.width : 0) + 24);
   const ringPad = opts.default ? 3 : 0;
   const out = PixelBuffer.alloc(innerW + ringPad * 2, h + ringPad * 2);
   const bx = ringPad, by = ringPad;
@@ -254,7 +254,7 @@ export interface PlatinumScrollbarOptions {
 export function platinumScrollbar(opts: PlatinumScrollbarOptions = {}): PixelBuffer {
   const horiz = (opts.orientation ?? 'vertical') === 'horizontal';
   const T = 16;
-  const length = Math.max(T * 3, opts.length ?? 120);
+  const length = Math.max(T * 3, Math.round(opts.length ?? 120));
   const value = Math.min(1, Math.max(0, opts.value ?? 0));
   const ext = Math.min(1, Math.max(0.1, opts.thumbExtent ?? 0.4));
   const out = horiz ? PixelBuffer.alloc(length, T) : PixelBuffer.alloc(T, length);
@@ -331,7 +331,7 @@ export function platinumBevelButton(opts: PlatinumBevelButtonOptions = {}): Pixe
   const h = opts.small ? 18 : 22;
   const fg = opts.disabled ? '#9a9a9a' : '#000000';
   const glyphs = opts.label ? rasterizeText(opts.label, opts.small ? 10 : 11, fg) : null;
-  const w = Math.max(opts.minWidth ?? h, (glyphs ? glyphs.width : 0) + 16);
+  const w = Math.max(Math.round(opts.minWidth ?? h), (glyphs ? glyphs.width : 0) + 16);
   const out = PixelBuffer.alloc(w, h);
   const sunk = !!(opts.on || opts.pressed);
   if (sunk) sunkenFace(out, 0, 0, w, h, opts.disabled);
@@ -357,7 +357,7 @@ export function platinumMenuBar(opts: PlatinumMenuBarOptions = {}): PixelBuffer 
   const labs = titles.map((t) => rasterizeText(t, 12, '#000000'));
   let x = 8;
   const xs = labs.map((g) => { const s = x; x += g.width + padX * 2; return s; });
-  const W = Math.max(opts.width ?? 0, x + 8);
+  const W = Math.max(Math.round(opts.width ?? 0), x + 8);
   const out = PixelBuffer.alloc(W, H);
   out.fillRect({ x: 0, y: 0, w: W, h: H }, 238, 238, 238, 255);
   for (let i = 0; i < W; i++) { px(out, i, 0, WHITE); px(out, i, H - 1, MARK); }
@@ -389,7 +389,7 @@ export function platinumMenu(opts: PlatinumMenuOptions = {}): PixelBuffer {
   const items = opts.items ?? ['Undo', 'Redo', '-', 'Cut', 'Copy', 'Paste'];
   const ih = 16, padX = 16;
   const labs = items.map((t) => (t === '-' ? null : rasterizeText(t, 12, '#000000')));
-  const contentW = Math.max(opts.width ?? 0, Math.max(1, ...labs.map((g) => (g ? g.width : 0))) + padX * 2);
+  const contentW = Math.max(Math.round(opts.width ?? 0), Math.max(1, ...labs.map((g) => (g ? g.width : 0))) + padX * 2);
   const W = contentW, panelH = items.length * ih + 2;
   const out = PixelBuffer.alloc(W + 1, panelH + 1);
   for (let i = 1; i <= W; i++) px(out, i, panelH, MARK);   // bottom shadow
@@ -426,7 +426,7 @@ export function platinumPopupMenu(opts: PlatinumPopupMenuOptions = {}): PixelBuf
   const h = 20, arrowBox = 16;
   const fg = opts.disabled ? '#9a9a9a' : '#000000';
   const glyphs = opts.label ? rasterizeText(opts.label, 11, fg) : null;
-  const innerW = Math.max(opts.minWidth ?? 80, (glyphs ? glyphs.width : 0) + 16 + arrowBox);
+  const innerW = Math.max(Math.round(opts.minWidth ?? 80), (glyphs ? glyphs.width : 0) + 16 + arrowBox);
   const out = PixelBuffer.alloc(innerW + 1, h + 1);
   for (let i = 1; i <= innerW; i++) px(out, i, h, MARK);   // bottom shadow
   for (let j = 1; j <= h; j++) px(out, innerW, j, MARK);   // right shadow
@@ -447,15 +447,17 @@ export interface PlatinumListHeaderOptions { columns?: PlatinumListHeaderColumn[
  * Baseline for the finder-header cicns (-9567/-9568).
  */
 export function platinumListHeader(opts: PlatinumListHeaderOptions = {}): PixelBuffer {
-  const cols = opts.columns ?? [{ label: 'Name', width: 140 }, { label: 'Size', width: 56 }, { label: 'Kind', width: 90 }];
-  const H = opts.height ?? 16;
+  const cols = (opts.columns ?? [{ label: 'Name', width: 140 }, { label: 'Size', width: 56 }, { label: 'Kind', width: 90 }])
+    .map(c => ({ label: c.label, width: Math.max(0, Math.round(c.width)) }));
+  const H = Math.max(1, Math.round(opts.height ?? 16));
   const W = cols.reduce((a, c) => a + c.width, 0);
   const out = PixelBuffer.alloc(W, H);
   let x = 0;
   for (const c of cols) {
+    if (c.width <= 0) continue;
     raisedFace(out, x, 0, c.width, H);
     const g = rasterizeText(c.label, 11, '#000000');
-    out.drawOver(g, x + 6, Math.round((H - g.height) / 2));
+    out.drawOver(g, x + 6, Math.round((H - g.height) / 2), { x, y: 0, w: c.width, h: H });
     x += c.width;
   }
   return out;

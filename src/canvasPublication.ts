@@ -3,11 +3,16 @@ import type { PixelBuffer } from './pixelBuffer.js';
 /** Private synchronous publication: the aliased ImageData never escapes this call.
  * Public PixelBuffer.toImageData() continues to return an independent snapshot. */
 export function publishPixels(context: CanvasRenderingContext2D, buffer: PixelBuffer): void {
+  if (buffer.width <= 0 || buffer.height <= 0) return;
   const data = buffer.data;
-  const image = data.buffer instanceof ArrayBuffer && data.length === buffer.width * buffer.height * 4
-    ? new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength), buffer.width, buffer.height)
-    : buffer.toImageData();
-  context.putImageData(image, 0, 0);
+  let image: ImageData | null = null;
+  if (data.buffer instanceof ArrayBuffer && data.length === buffer.width * buffer.height * 4) {
+    const candidate = new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength), buffer.width, buffer.height);
+    if (candidate.width === buffer.width && candidate.height === buffer.height && candidate.data?.length === data.length) {
+      image = candidate;
+    }
+  }
+  context.putImageData(image ?? buffer.toImageData(), 0, 0);
 }
 
 /** Repaint an owned control canvas only after its asynchronous preparation wins. */

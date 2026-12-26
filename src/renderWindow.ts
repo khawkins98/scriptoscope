@@ -92,8 +92,8 @@ export async function renderWindow(
   const slug = canonicalWindowTypeSlug(requestedSlug);
   const state: WindowState = opts.state ?? 'active';
   const title = opts.title ?? '';
-  const expandedH = opts.height ?? 120;
-  let contentW = opts.width ?? 240;
+  const expandedH = Math.max(0, Math.round(opts.height ?? 120));
+  let contentW = Math.max(0, Math.round(opts.width ?? 240));
   const scale = Math.max(1, Math.round(opts.scale ?? 1));
 
   // Find the first theme in the base chain with renderable chrome for this slug.
@@ -160,8 +160,12 @@ export async function renderWindow(
     // "Charcoal" @font-face is ready before we rasterize, else ctx.font silently
     // falls back to sans-serif. The face caches after the first load.
     if (typeof document !== 'undefined' && document.fonts?.load) {
-      try { await document.fonts.load(`16px "Charcoal 12"`); } catch { /* ignore */ }
-      try { await document.fonts.load(`${textH}px Charcoal`); } catch { /* ignore */ }
+      if (!document.fonts.check?.('16px "Charcoal 12"')) {
+        try { await document.fonts.load('16px "Charcoal 12"'); } catch { /* ignore */ }
+      }
+      if (!document.fonts.check?.(`${textH}px Charcoal`)) {
+        try { await document.fonts.load(`${textH}px Charcoal`); } catch { /* ignore */ }
+      }
     }
   }
   // Built-in frame windows (no wnd# recipe: apple-platinum-2, black-platinum,
@@ -357,7 +361,7 @@ export async function renderWindow(
     gcv.height = gb.h;
     const gctx = gcv.getContext('2d');
     if (gctx) {
-      gctx.putImageData(gb.buffer.toImageData(), 0, 0);
+      publishPixels(gctx, gb.buffer);
       Object.assign(gcv.style, {
         position: 'absolute',
         left: `${gb.x * scale}px`,

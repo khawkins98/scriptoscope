@@ -11,6 +11,21 @@
 
 export type ContentTableType = 'actb' | 'dctb';
 
+/** One colour-table entry as the adapter supplies it: its value field, stored 16-bit channels and baked 8-bit colour. */
+export interface PfColorTableEntry {
+  readonly value: number;
+  readonly rgb16: readonly [number, number, number];
+  readonly rgb: readonly [number, number, number];
+}
+
+/** §3.5 CT1–CT4: "entry n" of a colour table is found by value (`0x10702`). */
+export const PF_COLOR_LOOKUP = {
+  byPosition: { id: 'CT1', source: '0x1070e..0x1071c' },
+  lastZero: { id: 'CT2', source: '0x1071e..0x10728' },
+  search: { id: 'CT3', source: '0x1072c..0x10748' },
+  stored: { id: 'CT4', source: '0x1074a..0x1075c, 0x14cf2..0x14d12' },
+} as const;
+
 export const DIALOG_CONTENT = {
   /** Window-type slug → the colour table the patch gives the window. Other slugs keep their own body rule. */
   slugs: { alert: 'actb', 'movable-alert': 'actb', dialog: 'dctb', 'movable-modal': 'dctb' } as Readonly<Record<string, ContentTableType>>,

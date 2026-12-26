@@ -108,11 +108,34 @@ const none = (): CinfFrameResult => ({ drawn: false, cinfId: null, backgroundRGB
 /** Count the completed operation's visible write coverage, never the final raster. */
 export function bodyWriteCount(port: Pick<Pixmap, 'width' | 'height'>, boxes: readonly QdRect[], clip?: QdRect,
   mask?: { pixmap: Pixmap; destination: QdRect }): number {
+  const cTop = Math.max(0, clip?.top ?? 0), cLeft = Math.max(0, clip?.left ?? 0);
+  const cBottom = Math.min(port.height, clip?.bottom ?? port.height);
+  const cRight = Math.min(port.width, clip?.right ?? port.width);
+  if (cBottom <= cTop || cRight <= cLeft) return 0;
+  const clipped = boxes
+    .map(r => rect(Math.max(cTop, r.top), Math.max(cLeft, r.left), Math.min(cBottom, r.bottom), Math.min(cRight, r.right)))
+    .filter(r => !emptyRect(r));
+  if (clipped.length === 0) return 0;
+  if (!mask && clipped.length <= 2
+      && clipped.every(r => Number.isInteger(r.top) && Number.isInteger(r.left) && Number.isInteger(r.bottom) && Number.isInteger(r.right))) {
+    if (clipped.length === 1) {
+      const a = clipped[0]!;
+      return (a.bottom - a.top) * (a.right - a.left);
+    }
+    if (clipped.length === 2) {
+      const a = clipped[0]!, b = clipped[1]!;
+      const areaA = (a.bottom - a.top) * (a.right - a.left);
+      const areaB = (b.bottom - b.top) * (b.right - b.left);
+      const iy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const ix = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      return areaA + areaB - iy * ix;
+    }
+  }
   let count = 0;
-  for (const [index, r] of boxes.entries()) {
-    for (let y = Math.max(0, r.top, clip?.top ?? 0); y < Math.min(port.height, r.bottom, clip?.bottom ?? port.height); y++) {
-      for (let x = Math.max(0, r.left, clip?.left ?? 0); x < Math.min(port.width, r.right, clip?.right ?? port.width); x++) {
-        if (boxes.some((earlier, i) => i < index && x >= earlier.left && x < earlier.right
+  for (const [index, r] of clipped.entries()) {
+    for (let y = r.top; y < r.bottom; y++) {
+      for (let x = r.left; x < r.right; x++) {
+        if (clipped.some((earlier, i) => i < index && x >= earlier.left && x < earlier.right
           && y >= earlier.top && y < earlier.bottom)) continue;
         if (mask && !getPixel(mask.pixmap, x - mask.destination.left, y - mask.destination.top)?.a) continue;
         count++;

@@ -263,7 +263,7 @@ export function scrollbarPartAt(g: ScrollbarGeometry, P: QdPoint): { part: numbe
       case 'outside': if (g.state.disabled || !inside(g.R)) return { part: row.part, row: row.id }; break;
       case 'box': if ((!row.onlyDouble || g.state.double) && inside(g.boxes[row.box!])) return { part: row.part, row: row.id }; break;
       case 'thumb': if (inside(g.Th)) return { part: row.part, row: row.id }; break;
-      case 'lowSide': if (a < ((ax.a0(g.Th) + ax.a1(g.Th)) >> 1)) return { part: row.part, row: row.id }; break;
+      case 'lowSide': if (a < Math.floor((ax.a0(g.Th) + ax.a1(g.Th)) / 2)) return { part: row.part, row: row.id }; break;
       case 'otherwise': return { part: row.part, row: row.id };
     }
   }
@@ -379,22 +379,29 @@ export function drawScrollbar(port: Pixmap, chain: ResourceChain, input: Scrollb
       pat = chain.getResource<Pixmap>('ppat', g.trackId + F.TF3.offset, req(trace, 'TF3'))?.value ?? null;
     }
     trace?.drawOps.push({ op: 'segment', row: `${segRow},${srcRow}`, dst: G, pageFlag });
-    const w = G.right - G.left, hgt = G.bottom - G.top;
+    const inPort = G.left >= 0 && G.top >= 0 && G.right <= port.width && G.bottom <= port.height;
+    const vl = inPort ? G.left : Math.max(0, R.left, G.left);
+    const vt = inPort ? G.top : Math.max(0, R.top, G.top);
+    const vr = inPort ? G.right : Math.min(port.width, R.right, G.right);
+    const vb = inPort ? G.bottom : Math.min(port.height, R.bottom, G.bottom);
+    if (vr <= vl || vb <= vt) return;
+    const w = vr - vl, hgt = vb - vt;
     const off: Pixmap = { width: w, height: hgt, data: new Uint8ClampedArray(w * hgt * 4) };
-    const local = rect(0, 0, hgt, w);
+    const fillBox = rect(0, 0, hgt, w);
+    const sliceBox = rect(G.top - vt, G.left - vl, G.bottom - vt, G.right - vl);
     if (!cicn && !pat) {
       trace?.drawOps.push({ op: 'erase', row: 'TF6', dst: G, rgb: { r: 255, g: 255, b: 255 } });
       off.data.fill(255);
     }
-    if (pat) fillPattern(off, local, pat, { x: phase.x - G.left, y: phase.y - G.top }, trace, 'TF7');
-    if (cicn) drawSlices(off, st.horizontal, cicn.pixmap, trackSource(cicn), local, F.TF8.sliceMode,
+    if (pat) fillPattern(off, fillBox, pat, { x: phase.x - vl, y: phase.y - vt }, trace, 'TF7');
+    if (cicn) drawSlices(off, st.horizontal, cicn.pixmap, trackSource(cicn), sliceBox, F.TF8.sliceMode,
       { modeZeroCap: SCROLLBAR_GEOMETRY.caps.modeZeroCap, row: 'TF8', ...(trace ? { trace } : {}) });
     const undef = new Uint8Array(w * hgt);
     let undefCount = 0;
     for (let i = 0; i < w * hgt; i++) if (off.data[i * 4 + 3] === 0) { undef[i] = 1; undefCount++; }
     if (undefCount) trace?.drawOps.push({ op: 'segment', row: 'offscreen', dst: G, unspecified: `${undefCount} offscreen pixels drawn by neither pattern nor cicn (scrollbar §6 item 4)` });
     const inR = (x: number, y: number): boolean => x >= R.left && x < R.right && y >= R.top && y < R.bottom;
-    copyClipped(port, off, { x: G.left, y: G.top }, (x, y) => inR(x, y) && !regionHas(thumbRegion, x, y) && !regionHas(halfClip, x, y), undef);
+    copyClipped(port, off, { x: vl, y: vt }, (x, y) => inR(x, y) && !regionHas(thumbRegion, x, y) && !regionHas(halfClip, x, y), undef);
   };
 
   for (const step of SCROLLBAR_DRAW_ORDER) {

@@ -8,6 +8,7 @@ import { resolveInChain } from './baseChain.js';
 import { snapshotControlComposition, controlPointVisible, recordButtonFaceStage, type ButtonComposition, type ControlCompositionSnapshot } from './controlComposition.js';
 import { prepareBitmapGlyphRun, type BitmapGlyphRun } from './preparedBitmapFont.js';
 import { paintBitmapText } from './paintBitmapText.js';
+import { parseCssRgba } from './cssColor.js';
 import { withControlDiagnostics, type ControlTraceCollector } from './controlDiagnostics.js';
 import { CinfEnvironmentError, snapshotBodyCinfFace } from '../tools/theme-loader/cinf-environment.js';
 import { ownerDisplayPolicyMatches, realizeRgb16 } from '../tools/theme-loader/display-profile.js';
@@ -38,17 +39,24 @@ export async function loadEnginePushFace(theme: ThemeView, state: 'active' | 'pr
 }
 const css = (p: Rgba): string => `rgb(${p.r}, ${p.g}, ${p.b})`;
 
+const fontContexts = new WeakMap<object, CanvasRenderingContext2D>();
+
 /** Browser Font Manager substitute: same Chicago/Charcoal family and nominal
  * size as the public control policy, with actual browser widths and metrics. */
 function browserFont(size: number, label: string) {
-  const ctx = document.createElement('canvas').getContext('2d');
-  if (!ctx) throw new Error('Push label canvas unavailable');
+  const doc = globalThis.document as unknown as object | undefined;
+  let ctx = doc ? fontContexts.get(doc) : undefined;
+  if (!ctx) {
+    ctx = document.createElement('canvas').getContext('2d') ?? undefined;
+    if (!ctx) throw new Error('Push label canvas unavailable');
+    if (doc) fontContexts.set(doc, ctx);
+  }
   const font = `${size}px Chicago, "Charcoal", Geneva, sans-serif`;
   ctx.font = font;
   const metrics = ctx.measureText(label || 'M');
   const ascent = Math.ceil(metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent);
   const descent = Math.ceil(metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent);
-  return { font, metrics: { ascent, descent, leading: 0 }, width: (text: string) => Math.ceil(ctx.measureText(text).width) };
+  return { font, metrics: { ascent, descent, leading: 0 }, width: (text: string) => { ctx.font = font; return Math.ceil(ctx.measureText(text).width); } };
 }
 
 /** Preserve the admitted standalone cinf-only environment. It is a caller
@@ -162,10 +170,12 @@ export async function composeEnginePush(theme: ThemeView, opts: ButtonOptions = 
     const browser = !run && label ? browserFont(size, label) : undefined;
     const metrics = run?.font.data.metrics ?? browser?.metrics;
     const widths = label.split('\r').map(line => run ? run.advance : browser?.width(line) ?? 0);
-    const width = Math.max(opts.minWidth ?? F.minWidth, Math.max(...widths) + F.padding * 2);
-    let height = opts.height ?? (entry.element.height <= F.reasonableHeight ? entry.element.height : F.height);
+    const minW = run ? (opts.minWidth ?? F.minWidth) : Math.max(0, Math.round(opts.minWidth ?? F.minWidth));
+    const width = Math.max(minW, Math.max(...widths) + F.padding * 2);
+    const explicitHeight = opts.height === undefined ? undefined : (run ? opts.height : Math.max(1, Math.round(opts.height)));
+    let height = explicitHeight ?? (entry.element.height <= F.reasonableHeight ? entry.element.height : F.height);
     const labelHeight = run?.lineHeight ?? (label ? Math.ceil(size * F.browserRasterHeight) : 0);
-    if (opts.height === undefined && labelHeight > height) height = F.height;
+    if (explicitHeight === undefined && labelHeight > height) height = F.height;
     const reserve = [P.DR2.resource, P.DR3.resource, P.DR4.resource].some(r => faceEntry(theme, r));
     const outset = reserve ? P.DR5.outset : 0;
     const out = PixelBuffer.alloc(width + outset * 2, height + outset * 2);
@@ -213,8 +223,8 @@ export async function composeEnginePush(theme: ThemeView, opts: ButtonOptions = 
         } };
       } }], chain.bodyProvider);
     }
-    const trace = createTrace('push-button', { ...native, default: !!opts.default, composition, fontPolicy: run ? 'caller-declared-bitmap' : 'browser-font-substitute' });
-    if (diagnostics) {
+    const trace = diagnostics ? createTrace('push-button', { ...native, default: !!opts.default, composition, fontPolicy: run ? 'caller-declared-bitmap' : 'browser-font-substitute' }) : undefined;
+    if (trace && diagnostics) {
       const clip = composition.clip;
       trace.controlPaint = { bodies: [], bands: [], context: composition, ...(clip.kind === 'rect' ? {
         clip: rect(clip.rect.y - composition.controlOrigin[1] + outset, clip.rect.x - composition.controlOrigin[0] + outset,
@@ -225,10 +235,8 @@ export async function composeEnginePush(theme: ThemeView, opts: ButtonOptions = 
     diagnostics?.composition({ context: composition, originalPortState: 'unverified', faceRect: { x: ox, y: oy, w: width, h: height }, appliedUnknownPatternOffset: composition.patternOrigin.status === 'unknown' });
     let labelOverride: Rgba | undefined;
     if (label && opts.fg) {
-      const c = document.createElement('canvas').getContext('2d')!;
-      c.canvas.width = c.canvas.height = 1; c.fillStyle = opts.fg; c.fillRect(0, 0, 1, 1);
-      const rgba = c.getImageData(0, 0, 1, 1).data;
-      labelOverride = { r: rgba[0]!, g: rgba[1]!, b: rgba[2]!, a: rgba[3]! };
+      const rgba = parseCssRgba(opts.fg);
+      labelOverride = { r: rgba[0], g: rgba[1], b: rgba[2], a: rgba[3] };
     }
     let emboss: string | null = null;
     const drawLabel = (pass: PushLabelPass): void => {
@@ -236,9 +244,7 @@ export async function composeEnginePush(theme: ThemeView, opts: ButtonOptions = 
       const color = opts.fg ?? css(pass.color);
       if (run) {
         if (pass.offset.x) { emboss = color; return; }
-        const text = PixelBuffer.alloc(width, height);
-        const paint = paintBitmapText(text, run, composition, color, opts.fg ? null : emboss);
-        out.drawOver(text, outset, outset);
+        const paint = paintBitmapText(out, run, composition, color, opts.fg ? null : emboss, outset, outset, width, height);
         if (paint) diagnostics?.bitmapTextPaint(paint);
       } else if (browser) browserPass(out, pass, browser.font, opts.fg);
     };
@@ -278,7 +284,7 @@ export async function composeEnginePush(theme: ThemeView, opts: ButtonOptions = 
       recordButtonFaceStage(result, drawn.face?.drawn === true);
       return out;
     } finally {
-      publishEngineTrace(trace, diagnostics, result !== null);
+      if (trace) publishEngineTrace(trace, diagnostics, result !== null);
       if (faceUnavailable) diagnostics?.record({ role: 'face', requestedId: id, action: 'missing', basis: 'source-dispatch',
         usage: 'paint', reason: `engine:${P.PB9.id}:cinf:NULL` });
     }

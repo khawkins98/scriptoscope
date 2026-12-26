@@ -48,7 +48,7 @@ export function slicePieces(horizontal: boolean, S: QdRect, D: QdRect, mode: num
     return out;
   }
   const k = mode === 0 ? modeZeroCap : -mode;
-  const mid = (Ds + De) >> 1;
+  const mid = Math.floor((Ds + De) / 2);
   const q1 = s > w ? Math.trunc((s - w + 1) / 2) : 0, q2 = s > w ? Math.trunc((s - w) / 2) : 0;
   out.push(p('caps-1', Ds, Ds + k, Ss, Ss + k));
   if (s < w) out.push(p('caps-2', Ds + k, mid - a + k, Ss + k - 1, Ss + k));
