@@ -15,8 +15,9 @@ import { assertCinfEnvironment, bindCinfEnvironment, finalizeCinfTheme, finalize
 import { beginLoadProvenance } from './loadProvenance.js';
 import { createRasterAssetOwner, bindRasterOwner, bindRasterLifetime } from './rasterAssets.js';
 import { convertScheme, convertChrome, convertIcons, joinConversion } from './convert.js';
+import { parseResourceFork } from './resource-fork.js';
 import { displayRealizer } from './display-profile.js';
-import { unwrapToResourceFork, detectContainer } from './containers.js';
+import { unwrapContainerOrWasmPayload, detectContainer } from './containers.js';
 import { buildResourceRoles, parseCicnFilename, parsePpatFilename } from './classifyResources.js';
 
 /**
@@ -96,12 +97,13 @@ async function decodeScheme(input, options) {
   const container = detectContainer(bytes);
   const evidence = options.provenance ? await beginLoadProvenance(bytes, container) : null;
   let fork, selection;
-  if (container === 'stuffit') {
+  const unwrapped = unwrapContainerOrWasmPayload(bytes, container);
+  if (unwrapped.wasmBytes) {
     const { stuffItResourceForkWithSelection } = await import('../sit-wasm/index.mjs');
-    ({ bytes: fork, selection } = await stuffItResourceForkWithSelection(bytes));
+    ({ bytes: fork, selection } = await stuffItResourceForkWithSelection(unwrapped.wasmBytes));
     if (yields) await nextTask();
   } else {
-    fork = unwrapToResourceFork(bytes);
+    fork = unwrapped.fork;
     selection = { policy: container === 'raw' ? 'raw-resource-fork' : 'unverified-container-unwrapping',
       entryIndex: null, entryName: null, forkType: container === 'raw' ? 1 : null, fileType: null, creator: null };
   }
@@ -120,10 +122,11 @@ async function decodeScheme(input, options) {
       ...(evidence ? { resourceObserver: evidence.observer } : {}),
     };
     if (yields) {
-      // convertScheme's two halves, each in its own task.
-      const chrome = convertChrome(fork, convertOptions);
+      // convertScheme's two halves, each in its own task, sharing one fork parse.
+      const parsedEntries = parseResourceFork(fork);
+      const chrome = convertChrome(fork, { ...convertOptions, parsedEntries });
       await nextTask();
-      converted = joinConversion(chrome, convertIcons(fork, { displayProfile, unmaskedIconIds: convertOptions.unmaskedIconIds }));
+      converted = joinConversion(chrome, convertIcons(fork, { displayProfile, unmaskedIconIds: convertOptions.unmaskedIconIds, parsedEntries }));
       await nextTask();
     } else converted = convertScheme(fork, convertOptions);
   } catch (error) {
@@ -202,8 +205,10 @@ function assembleTheme(converted, urlByPath, sliderLayoutBinding, byteProvenance
     finalizeCinfTheme(theme);
     finalizeCinfResourceOwner(theme, sliderLayoutBinding, 'sliderLayoutEnvironment');
     const glyphs = buildGlyphMap(iconIndex, urlByPath);
-    const inspector = { ...buildInspector(theme, assets, iconIndex, urlByPath, options.meta?.name),
-      iconMaskResources, iconMaskPlanes, iconColorResources, cicnResources, ppatResources, colorTables };
+    const inspector = Object.assign(
+      buildInspector(theme, assets, iconIndex, urlByPath, options.meta?.name),
+      { iconMaskResources, iconMaskPlanes, iconColorResources, cicnResources, ppatResources, colorTables },
+    );
     return {
       manifest: theme, baseUrl: '', inspector, dispose: owner.dispose,
       ...(byteProvenance ? { byteProvenance } : {}),
@@ -244,9 +249,23 @@ function buildInspector(manifest, assets, iconIndex, urlByPath, slugHint) {
   }));
 
   const themeSlug = (slugHint || manifest?.name || 'theme').toString();
-  const resourceRoles = buildResourceRoles(themeSlug, cicns, ppats, iconIndex);
+  const cicnsSnap = cicns.slice();
+  const ppatsSnap = ppats.slice();
+  const iconsSnap = iconIndex.slice();
 
-  return { iconIndex: enrichedIcons, cicns, ppats, resourceRoles };
+  return {
+    iconIndex: enrichedIcons,
+    cicns,
+    ppats,
+    get resourceRoles() {
+      const value = buildResourceRoles(themeSlug, cicnsSnap, ppatsSnap, iconsSnap);
+      Object.defineProperty(this, 'resourceRoles', { value, writable: true, enumerable: true, configurable: true });
+      return value;
+    },
+    set resourceRoles(value) {
+      Object.defineProperty(this, 'resourceRoles', { value, writable: true, enumerable: true, configurable: true });
+    },
+  };
 }
 
 /** Recursively replace any string value that is a known asset bundle-path with its URL. */

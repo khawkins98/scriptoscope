@@ -122,6 +122,8 @@ function overSubscribedCompactProTable() {
 const emptyCompactPro = () => { const a = new Uint8Array(15); a[0] = 1; a[1] = 1; wbe32(a, 4, 8); return a; };
 /** Four stream bytes whose run-length counter underflows; the fork declares 4 GiB of output. */
 const compactProBomb = () => compactPro(Uint8Array.from([0x41, 0x81, 0x82, 0x01]), { flags: 0, rsrcLen: 0xffffffff, rsrcComp: 4 });
+/** Compact Pro data-fork offset (`file_offset + rsrc_comp_len`) wraps 32-bit unsigned arithmetic. */
+const wrappedCompactProOffset = () => compactPro(new Uint8Array(8), { flags: 0, rsrcLen: 0, dataLen: 4, rsrcComp: 0xfffffffc, dataComp: 4 });
 
 /**
  * name → { bytes, expect }. `expect` is a RegExp the decode error must match, or the number of
@@ -136,6 +138,8 @@ export const MALFORMED = {
     expect: /SIT13 init failed/, hung: true },
   'fork length that wraps a 32-bit bounds check': {
     bytes: wrappedForkLength(), expect: /fork data out of range/, hung: true },
+  'Compact Pro fork offset that wraps a 32-bit bounds check': {
+    bytes: wrappedCompactProOffset(), expect: /CPT fork extends beyond archive/ },
   'method 13 over-subscribed code lengths': {
     bytes: oneFork(method13((w) => { w.meta(0); for (let i = 0; i < 4; i++) w.repeat(74); w.repeat(24); }), 16, 13),
     expect: /SIT13 init failed/ },

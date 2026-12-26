@@ -99,8 +99,14 @@ export class Raster {
 
   /** 1px rectangle outline. */
   strokeRect(x, y, w, h, color) {
-    this.hline(x, y, w, color).hline(x, y + h - 1, w, color);
-    return this.vline(x, y, h, color).vline(x + w - 1, y, h, color);
+    if (w <= 0 || h <= 0) return this;
+    this.hline(x, y, w, color);
+    if (h > 1) this.hline(x, y + h - 1, w, color);
+    if (h > 2) {
+      this.vline(x, y + 1, h - 2, color);
+      if (w > 1) this.vline(x + w - 1, y + 1, h - 2, color);
+    }
+    return this;
   }
 
   /**
@@ -279,24 +285,27 @@ export const bayer = (x, y) => (BAYER4[((y % 4) + 4) % 4][((x % 4) + 4) % 4] + 0
 export function ditheredGradient(y0, h, stops, { levels = 6, axis = 'y' } = {}) {
   const smooth = verticalGradient(0, h, stops);
   const steps = Math.max(2, levels);
-  const at = (k) => smooth(0, (k / (steps - 1)) * (h - 1));
+  const palette = Array.from({ length: steps }, (_, k) => smooth(0, (k / (steps - 1)) * (h - 1)));
   return (x, y) => {
     const along = axis === 'x' ? x : y;
     const t = h <= 1 ? 0 : Math.min(1, Math.max(0, (along - y0) / (h - 1))) * (steps - 1);
     const base = Math.floor(t), frac = t - base;
-    return at(Math.min(steps - 1, frac > bayer(x, y) ? base + 1 : base));
+    return palette[Math.min(steps - 1, frac > bayer(x, y) ? base + 1 : base)];
   };
 }
 
 /** Vertical gradient helper for fillRect: stops are [[t, colour], ...]. */
 export function verticalGradient(y0, h, stops) {
   return (_x, y) => {
-    const t = h <= 1 ? 0 : (y - y0) / (h - 1);
+    const rawT = h <= 1 ? 0 : (y - y0) / (h - 1);
+    const first = stops[0], last = stops[stops.length - 1];
+    if (rawT <= first[0]) return parseColor(first[1]);
+    if (rawT >= last[0]) return parseColor(last[1]);
     for (let i = 1; i < stops.length; i++) {
       const [t1, c1] = stops[i];
       const [t0, c0] = stops[i - 1];
-      if (t <= t1) return mix(c0, c1, t1 === t0 ? 0 : (t - t0) / (t1 - t0));
+      if (rawT <= t1) return mix(c0, c1, t1 === t0 ? 0 : (rawT - t0) / (t1 - t0));
     }
-    return parseColor(stops[stops.length - 1][1]);
+    return parseColor(last[1]);
   };
 }

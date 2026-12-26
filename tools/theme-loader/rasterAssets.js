@@ -67,7 +67,12 @@ export function createRasterAssetOwner(assets, encode, authoritative = false) {
       const results = await Promise.allSettled(entries.map(async entry => [entry.path, await imageUrl(entry)]));
       const failure = results.find(result => result.status === 'rejected');
       if (failure) throw failure.reason;
-      return new Map(results.map(result => result.value));
+      const map = new Map(results.map(result => result.value));
+      const kept = new Set(map.values());
+      for (const { value: [, url] } of results) {
+        if (!kept.has(url) && urls.delete(url)) release(url);
+      }
+      return map;
     },
     get disposed() { return disposed; },
     // The eager adapter has exported every image and exposes no private refs.

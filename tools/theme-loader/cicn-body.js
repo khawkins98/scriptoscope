@@ -40,11 +40,18 @@ export function inspectCicnBody(pmap, mask, bitmap, table, indices) {
 /** Selection at the actual builder occurrence seam. Errors/skips count as
  * present; duplicate signed IDs are conservatively ambiguous, not last-wins. */
 export function bindCicnBodies(elements, records, keyByRecord, pathCounts, displayPolicy = 'mac-1.8-to-2.2-high-byte') {
+  const cicnsById = new Map();
+  for (const record of records) {
+    if (record.type !== 'cicn') continue;
+    let list = cicnsById.get(record.id);
+    if (!list) { list = []; cicnsById.set(record.id, list); }
+    list.push(record);
+  }
   for (const face of Object.values(elements)) {
     if (face.bodyRequest?.mode !== 5) continue;
     const requestedId = face.bodyRequest.resourceId;
     const common = { model: CICN_BODY_MODEL, selectionPolicy: CICN_BODY_POLICY, requestedId };
-    const matches = records.filter(record => record.type === 'cicn' && record.id === requestedId);
+    const matches = cicnsById.get(requestedId) ?? [];
     let binding;
     if (matches.length === 0) binding = { ...common, status: 'missing', reason: 'same-owner-resource-absent' };
     else if (matches.length !== 1) binding = { ...common, status: 'ambiguous', reason: 'duplicate-resource-id' };

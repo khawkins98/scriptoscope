@@ -4,14 +4,34 @@ import { parseResourceFork } from './resource-fork.js';
 import { decodeCinf } from './decoders/cinf.js';
 import { controlColorSamples } from './kdef-color-samples.js';
 import { displayPolicy } from './display-profile.js';
-const resourcePayloads = new WeakMap(); // Private copies do not change prepared IDs/data.
-const prepared = new WeakSet(), bindings = new WeakSet(), summaries = new WeakMap(), views = new WeakMap(), themes = new WeakMap();
+const registry = globalThis[Symbol.for('scriptoscope.cinfEnvironment.v1')] ??= {
+  resourcePayloads: new WeakMap(),
+  prepared: new WeakSet(),
+  bindings: new WeakSet(),
+  summaries: new WeakMap(),
+  views: new WeakMap(),
+  themes: new WeakMap(),
+  resourceOwners: new WeakMap(),
+};
+const { resourcePayloads, prepared, bindings, summaries, views, themes, resourceOwners } = registry;
 const preparedView = (value, binding, element) => { const result = freeze(value); views.set(result, { binding, element }); return result; };
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 const digest = async bytes => Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
 const jsonDigest = value => digest(new TextEncoder().encode(JSON.stringify(value)));
+const ERROR_TAG = Symbol.for('scriptoscope.CinfEnvironmentError.v1');
 export class CinfEnvironmentError extends Error {
-  constructor(message, code = 'INVALID_CINF_ENVIRONMENT') { super(message); this.name = 'CinfEnvironmentError'; this.code = code; }
+  constructor(message, code = 'INVALID_CINF_ENVIRONMENT') {
+    super(message);
+    this.name = 'CinfEnvironmentError';
+    this.code = code;
+    this[ERROR_TAG] = true;
+  }
+  static [Symbol.hasInstance](instance) {
+    if (this === CinfEnvironmentError && instance && typeof instance === 'object' && instance[ERROR_TAG] === true) {
+      return true;
+    }
+    return Function.prototype[Symbol.hasInstance].call(this, instance);
+  }
 }
 const fail = message => { throw new CinfEnvironmentError(message); };
 async function inventory(bytes) {
@@ -153,7 +173,6 @@ export function copiedCinfPayload(resource) {
 
 // Generic load-bound capability for a consumer-specific marker. This stores no
 // family interpretation; the engine decides which elements/bytes it requires.
-const resourceOwners = new WeakMap();
 export function finalizeCinfResourceOwner(theme, binding, field) {
   if (binding === undefined) return;
   snapshotCinfBinding(binding);

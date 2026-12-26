@@ -31,11 +31,13 @@ import {
  *   Existing direct-color/type2 handling is outside the indexed-table contract.
  */
 export function decodePpat(bytes, { realizeRgb16, realizeDirectRgb8 } = {}) {
-  const r = new Reader(bytes);
   const unsupportedDirect = () => { throw new DisplayProfileError('Unsupported direct-color ppat layout under this preparation policy', 'UNSUPPORTED_SOURCE_COLOR'); };
+  if (!bytes) throw new RangeError('ppat resource header is truncated');
   // Reader deliberately retains legacy behavior. Bounds here apply only to the
   // new explicit policy and use the actual Uint8Array view, not its backing buffer.
   if (realizeDirectRgb8 && bytes.length < 28) unsupportedDirect();
+  if (bytes.length < 10) throw new RangeError('ppat resource header is truncated');
+  const r = new Reader(bytes);
 
   const patType = r.readUInt16();
   const patMapOffset = r.readUInt32();
@@ -50,9 +52,11 @@ export function decodePpat(bytes, { realizeRgb16, realizeDirectRgb8 } = {}) {
   // the QuickDraw spec allows direct-color pixels even under type 1 if the
   // PixMap's pixelType field is 16 (RGBDirect). We handle both via pixelSize.
   if (patType !== 1 && patType !== 2) return null;
+  if (bytes.length < 28) throw new RangeError('ppat PixPat header is truncated');
 
   // Jump to the PixMap section.
   if (realizeDirectRgb8 && (patMapOffset < 28 || patMapOffset + 50 > bytes.length)) unsupportedDirect();
+  if (patMapOffset < 28 || patMapOffset + 50 > bytes.length) throw new RangeError('ppat PixMap header is outside the resource');
   r.seek(patMapOffset);
   const pmap = readPixMap(r);
   const direct = pmap.pixelSize === 32 || pmap.pixelSize === 16;
@@ -65,10 +69,32 @@ export function decodePpat(bytes, { realizeRgb16, realizeDirectRgb8 } = {}) {
         || pmap.rowBytes < pmap.width * 4 || pmap.rowBytes % 4 !== 0
         || patDataOffset < patMapOffset + 50 || patDataOffset + pmap.rowBytes * pmap.height > bytes.length) unsupportedDirect();
   }
+  if (![1, 2, 4, 8, 16, 32].includes(pmap.pixelSize)) throw new RangeError(`Unsupported ppat pixelSize: ${pmap.pixelSize}`);
+  if (pmap.width <= 0 || pmap.height <= 0) throw new RangeError(`Invalid ppat dimensions: ${pmap.width}x${pmap.height}`);
+  const minRowBytes = Math.ceil((pmap.width * pmap.pixelSize) / 8);
+  if (pmap.rowBytes < minRowBytes) throw new RangeError('ppat rowBytes is smaller than width');
+  if (patDataOffset + pmap.rowBytes * pmap.height > bytes.length) throw new RangeError('ppat pixel data extends outside the resource');
 
   // Pixel data lives at patDataOffset.
   r.seek(patDataOffset);
   const pixelBytes = r.readBytes(pmap.rowBytes * pmap.height);
+
+  // Validate indexed color-table bounds before allocating the output RGBA buffer.
+  let colorTable = null;
+  if (!direct) {
+    if (pmap.pmTable < 28 || pmap.pmTable + 8 > bytes.length) {
+      throw new RangeError('ppat color table header is outside the resource');
+    }
+    const ctCount = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt16(pmap.pmTable + 6, false) + 1;
+    if (ctCount < 0 || pmap.pmTable + 8 + ctCount * 8 > bytes.length) {
+      throw new RangeError('ppat color table entries are truncated or invalid');
+    }
+    r.seek(pmap.pmTable);
+    colorTable = readColorTable(r);
+    // Apple TN QD13: bit14 redirects ColorSpec.value into a destination-window
+    // palette and ignores RGB. A standalone decoder has no such palette.
+    if (colorTable.flags & 0x4000) return null;
+  }
 
   const w = pmap.width, h = pmap.height;
   const rgba = new Uint8Array(w * h * 4);
@@ -120,15 +146,7 @@ export function decodePpat(bytes, { realizeRgb16, realizeDirectRgb8 } = {}) {
     };
   }
 
-  // Indexed-color path (1/2/4/8 bpp). In a serialized ppat, pmTable is an
-  // offset from the resource start, not an in-memory handle or row-end hint.
-  if (pmap.pmTable + 8 > bytes.length) throw new RangeError('ppat color table header is outside the resource');
-  r.seek(pmap.pmTable);
-  const colorTable = readColorTable(r);
-  if (colorTable.count < 0 || r.offset > bytes.length) throw new RangeError('ppat color table entries are truncated or invalid');
-  // Apple TN QD13: bit14 redirects ColorSpec.value into a destination-window
-  // palette and ignores RGB. A standalone decoder has no such palette.
-  if (colorTable.flags & 0x4000) return null;
+  // Indexed-color path (1/2/4/8 bpp).
   const indices = expandIndexedPixels(
     pixelBytes, pmap.width, pmap.height, pmap.pixelSize, pmap.rowBytes,
   );

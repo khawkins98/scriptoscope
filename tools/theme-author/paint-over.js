@@ -74,7 +74,7 @@ export function paintOver(image, { crop, scale, palette, key = null, keyToleranc
       let best = -1;
       for (const [k, c] of counts) if (c > best) { best = c; idx = k; }
     }
-    out.set(ox, oy, toHex(pal[idx]));
+    out.set(ox, oy, pal[idx]);
   }
   return out;
 }
@@ -92,5 +92,3 @@ function nearest(pal, p) {
   for (let i = 0; i < pal.length; i++) { const d = dist(p, pal[i]); if (d < bd) { bd = d; best = i; } }
   return best;
 }
-
-const toHex = ([r, g, b]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;

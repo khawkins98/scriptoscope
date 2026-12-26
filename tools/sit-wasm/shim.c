@@ -55,10 +55,14 @@ static void patch_u32(uint8_t *p, uint32_t v) {
 
 EMSCRIPTEN_KEEPALIVE
 uint8_t *sit_decode(const uint8_t *in, int in_len) {
+    if (!in || in_len < 0) {
+        munbox_error("invalid input buffer");
+        return NULL;
+    }
     munbox_layer_t *mem = munbox_new_mem_layer(in, (size_t)in_len);
     if (!mem) return NULL;
     munbox_layer_t *proc = munbox_process_new(mem); // auto-detects + chains the format layer
-    if (!proc) return NULL;
+    if (!proc) { mem->close(mem); return NULL; }
 
     buf_t b = { NULL, 0, 0, 1 };
     bu32(&b, 0); // totalLen placeholder (backpatched)

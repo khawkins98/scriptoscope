@@ -56,6 +56,30 @@ function outputFn(output) {
   return f;
 }
 
+let itab4Cache = null;
+function getItab4() {
+  if (itab4Cache) return itab4Cache;
+  const table = new Uint8Array(4096);
+  for (let qr = 0; qr < 16; qr++) {
+    const r = (qr << 4) | qr;
+    for (let qg = 0; qg < 16; qg++) {
+      const g = (qg << 4) | qg;
+      for (let qb = 0; qb < 16; qb++) {
+        const b = (qb << 4) | qb;
+        let best = 0, bestD = Infinity;
+        for (let i = 0; i < PAL.length; i++) {
+          const p = PAL[i];
+          const dr = p[0] - r, dg = p[1] - g, db = p[2] - b;
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestD) { bestD = d; best = i; }
+        }
+        table[(qr << 8) | (qg << 4) | qb] = best;
+      }
+    }
+  }
+  return (itab4Cache = table);
+}
+
 /**
  * Index of the system-palette entry nearest to a STORED colour.
  * @param {number[]} rgb stored [r, g, b], 0–255
@@ -63,6 +87,10 @@ function outputFn(output) {
  */
 export function nearestSystemIndex(rgb, { itabRes = 4 } = {}) {
   let [r, g, b] = rgb;
+  if (itabRes === 4) {
+    const clamp8 = (v) => (v <= 0 ? 0 : v >= 255 ? 255 : v | 0);
+    return getItab4()[((clamp8(r) >> 4) << 8) | ((clamp8(g) >> 4) << 4) | (clamp8(b) >> 4)];
+  }
   if (itabRes) [r, g, b] = [r, g, b].map((v) => cellCentre(v, itabRes));
   let best = 0, bestD = Infinity;
   for (let i = 0; i < PAL.length; i++) {

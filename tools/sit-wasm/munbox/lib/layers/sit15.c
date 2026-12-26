@@ -522,6 +522,10 @@ static void decode_and_prepare_next_block(decompressor_state_t *state) {
 // Reconstruct one byte using the inverse BWT transform and apply randomization.
 static uint8_t reconstruct_byte_from_bwt(decompressor_state_t *state) {
     // STAGE 4: Inverse BWT (Byte Reconstruction)
+    /* hardening: an empty block skips prepare_inverse_bwt_transform(), leaving bwt_transform_array
+       uninitialized; validate bwt_current_index before indexing as well as after. */
+    if (state->bwt_current_index < 0 || state->bwt_current_index >= state->bytes_decoded_in_block)
+        handle_error(state);
     state->bwt_current_index = (int)state->bwt_transform_array[state->bwt_current_index];
     if (state->bwt_current_index < 0 || state->bwt_current_index >= state->bytes_decoded_in_block)
         handle_error(state);

@@ -17,7 +17,7 @@
     },
     {
       "path": "src/loadTheme.ts",
-      "sha256": "b6985f09f42953e0b6743c31ea80502862a4f52748873633f3009ecef613d95e"
+      "sha256": "94a5c26bfe8f004d0158ddee1d8344309b47d26e368635ccf503995230df20d2"
     },
     {
       "path": "src/resolveWindowType.ts",
@@ -45,11 +45,11 @@
     },
     {
       "path": "tools/sit-wasm/dist/munbox.wasm",
-      "sha256": "1e8f013c4d91cbbe1d4c20e4005ab273fff9741c0d9c66249d65b11e6ad782bf"
+      "sha256": "e4bada7d71b4f4503da6283bb12c359011b099eaf55aaaa9293e6affa8ad2502"
     },
     {
       "path": "tools/sit-wasm/index.mjs",
-      "sha256": "7cc1b152cf3d4c0b520e6be481ac2e6fda7eb1ff13f24fd28e2eb0a02e1707d9"
+      "sha256": "2191f98e6811dda68fab94129660e23e2c441ef334c0a58664ddf80a73fbea91"
     },
     {
       "path": "tools/theme-loader/assetLifecycle.js",
@@ -61,15 +61,15 @@
     },
     {
       "path": "tools/theme-loader/cicn-body.js",
-      "sha256": "4f3d68a986003d3b92f9138f062a68acc96d54dd149cbf69190dbc8d003d6798"
+      "sha256": "ebcbbd930af3fce8a86bd4c1b90821ab07c150ae913f6deeead6c60c85ccb2b0"
     },
     {
       "path": "tools/theme-loader/cicn-transfer-results.js",
-      "sha256": "99fccb852f419b920e5cbd661a42661d438922ff41ae7d053a39d43ef4947b35"
+      "sha256": "36e150dd900458dbaa80eefc68dfe9a8087691d4271fb58c327d4e13e26ec53a"
     },
     {
       "path": "tools/theme-loader/cinf-environment.js",
-      "sha256": "3db1d5247f3d457eb61e04be4245d5518d5e5a6b3e76c268ee540e7412e0a87a"
+      "sha256": "16a79f5bd6889e1c6ad7f006ae667dda11e20efd5f4c014a407cdff35cb52888"
     },
     {
       "path": "tools/theme-loader/classifyResources.js",
@@ -77,11 +77,11 @@
     },
     {
       "path": "tools/theme-loader/containers.js",
-      "sha256": "4eccc94238fb905848e1c60fd1d690d207ce9201e138bb6d29be7ef3cff3d4a5"
+      "sha256": "10b015a241630ba87dac53b712de078863a0b685f9846cf3f28be27073722b20"
     },
     {
       "path": "tools/theme-loader/convert.js",
-      "sha256": "04ad93bb3a156f57ac3e8c4122c5c681bcec7b988658e122ccfd0720195dd51d"
+      "sha256": "b474b4a07ee54f29efdf559992a86b342f3c2a2d548bc62f6ef547f8e022a95c"
     },
     {
       "path": "tools/theme-loader/decoders/cicn.js",
@@ -93,7 +93,7 @@
     },
     {
       "path": "tools/theme-loader/decoders/clut.js",
-      "sha256": "d84943e4e440387612ceaa1bb881439d39fb188aaffbbfb5891df2c2e1174482"
+      "sha256": "8c5907b90117075fc10688f4d016a647eb6e553839fb6f2bf6aa2d5af06fa2ba"
     },
     {
       "path": "tools/theme-loader/decoders/colr.js",
@@ -101,7 +101,7 @@
     },
     {
       "path": "tools/theme-loader/decoders/ppat.js",
-      "sha256": "861ca23caf3ef90f78a0ec429bda301125f0411fc1466d89819b2faf6cece583"
+      "sha256": "8b9484627691ca6d5a64f6ce45f73931eef2c7062ba96ffbd7329b96a9452064"
     },
     {
       "path": "tools/theme-loader/decoders/shared.js",
@@ -117,7 +117,7 @@
     },
     {
       "path": "tools/theme-loader/display-profile.js",
-      "sha256": "0aa7f3a58eb88b5faa38f5380401ba09ef5d46080f20711466c015dce0f49222"
+      "sha256": "3b3c0c231fe7766c0f7aca06dee43a49e23428347bffe526cf3d8295228ca16f"
     },
     {
       "path": "tools/theme-loader/encodeRasterPng.js",
@@ -133,15 +133,15 @@
     },
     {
       "path": "tools/theme-loader/loadKaleidoscopeIcon.js",
-      "sha256": "1bab71712d7191e31427e7f35c24c9949a1a87641f2761568133be24fa9954e9"
+      "sha256": "591b046f3532bdfef474f55a8e3d7e2f5571135c1366c5fa5f10a9a4a4287857"
     },
     {
       "path": "tools/theme-loader/loadKaleidoscopeScheme.js",
-      "sha256": "e550f000a235607d533d8ba9dcfcb71654157f751d2904798faed6590713b620"
+      "sha256": "e4d0c6da4bb59bc610ff5bd5d663fbdf291dde6d12ed8b3a3d0d37c99fe17d62"
     },
     {
       "path": "tools/theme-loader/loadProvenance.js",
-      "sha256": "83e0980d07662b6e18b18a2122457390c2babdab3e730f5e93ee4d13463562d7"
+      "sha256": "e4a32bde77b28e47e20c76af7b7dcec61bf68fdac358188b7cd72effc1beaf7e"
     },
     {
       "path": "tools/theme-loader/mac-gamma.js",
@@ -149,7 +149,7 @@
     },
     {
       "path": "tools/theme-loader/rasterAssets.js",
-      "sha256": "2443d67f981ecbb2c512b5002f209e54d9ae51d45454d15ea9ee722e54f4b4d3"
+      "sha256": "87602b144b299793215c3d55c04cd8622a509d8a7e8686ba864c46582d384c3a"
     },
     {
       "path": "tools/theme-loader/resource-fork.js",

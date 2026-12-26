@@ -33,10 +33,16 @@ import { Reader } from './shared.js';
  * @returns {{ seed: number, entries: Array<{ value: number, hex: string }> }}
  */
 export function decodeClut(bytes, { realizeRgb16 } = {}) {
+  if (!bytes || bytes.length < 8) {
+    throw new RangeError(`clut resource header too short (${bytes ? bytes.length : 0} bytes; need >= 8)`);
+  }
   const r = new Reader(bytes);
   const seed = (r.readInt16() << 16) | (r.readInt16() & 0xffff);
   r.readInt16(); // ctFlags (ignored)
   const last = r.readInt16(); // ctSize = last index
+  if (last < -1 || 8 + (last + 1) * 8 > bytes.length) {
+    throw new RangeError('clut entries extend outside the resource');
+  }
   const entries = [];
   for (let i = 0; i <= last; i++) {
     const value = r.readInt16();

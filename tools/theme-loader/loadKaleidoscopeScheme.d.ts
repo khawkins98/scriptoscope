@@ -45,7 +45,7 @@ export interface LoadKaleidoscopeSchemeOptions {
 
 /**
  * Decode a Kaleidoscope scheme resource fork (or wrapping container —
- * MacBinary, AppleSingle/Double, BinHex, StuffIt) into a render-ready
+ * MacBinary, AppleSingle/Double, BinHex, StuffIt, Compact Pro) into a render-ready
  * in-memory LoadedTheme. Asset refs in the returned manifest are blob:
  * URLs (browser) or pass-through (Node + custom assetUrlFactory).
  */

@@ -13,23 +13,39 @@ const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }; // colour type → samples per pixel
 
 /** @returns {{ width: number, height: number, rgba: Uint8Array }} */
-export function decodePng(buf) {
+export function decodePng(input) {
+  const buf = Buffer.isBuffer(input)
+    ? input
+    : ArrayBuffer.isView(input)
+      ? Buffer.from(input.buffer, input.byteOffset, input.byteLength)
+      : input instanceof ArrayBuffer
+        ? Buffer.from(input)
+        : null;
+  if (!buf || buf.length < 8) throw new Error('decodePng: not a PNG file');
   if (!SIGNATURE.every((b, i) => buf[i] === b)) throw new Error('decodePng: not a PNG file');
-  let o = 8, ihdr, plte, trns;
+  let o = 8, ihdr, plte, trns, sawIend = false;
   const idat = [];
   while (o < buf.length) {
+    if (o + 12 > buf.length) throw new Error('decodePng: truncated chunk header');
     const len = buf.readUInt32BE(o);
+    if (o + 12 + len > buf.length) throw new Error('decodePng: chunk extends past end of file');
     const type = buf.toString('latin1', o + 4, o + 8);
     const data = buf.subarray(o + 8, o + 8 + len);
-    if (type === 'IHDR') ihdr = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colorType: data[9], interlace: data[12] };
+    if (type === 'IHDR') {
+      if (len < 13) throw new Error('decodePng: truncated IHDR chunk');
+      ihdr = { width: data.readUInt32BE(0), height: data.readUInt32BE(4), depth: data[8], colorType: data[9], interlace: data[12] };
+    }
     else if (type === 'PLTE') plte = data;
     else if (type === 'tRNS') trns = data;
     else if (type === 'IDAT') idat.push(data);
-    else if (type === 'IEND') break;
+    else if (type === 'IEND') { sawIend = true; break; }
     o += 12 + len;
   }
   if (!ihdr) throw new Error('decodePng: missing IHDR');
+  if (!idat.length) throw new Error('decodePng: missing IDAT');
+  if (!sawIend) throw new Error('decodePng: missing IEND');
   const { width, height, depth, colorType, interlace } = ihdr;
+  if (width <= 0 || height <= 0 || width > 16384 || height > 16384) throw new Error(`decodePng: invalid dimensions ${width}x${height}`);
   if (interlace) throw new Error('decodePng: interlaced PNGs are not supported; re-save without interlacing');
   if (!(colorType in CHANNELS)) throw new Error(`decodePng: unsupported colour type ${colorType}`);
   if (colorType === 3 ? ![1, 2, 4, 8].includes(depth) : depth !== 8) {
@@ -79,6 +95,7 @@ export function decodePng(buf) {
       const perByte = 8 / depth;
       const byte = rows[row + Math.floor(x / perByte)];
       const k = (byte >> ((perByte - 1 - (x % perByte)) * depth)) & ((1 << depth) - 1);
+      if (k * 3 + 2 >= plte.length) throw new Error(`decodePng: palette index ${k} out of range`);
       rgba[out] = plte[k * 3]; rgba[out + 1] = plte[k * 3 + 1]; rgba[out + 2] = plte[k * 3 + 2];
       rgba[out + 3] = trns && k < trns.length ? trns[k] : 255;
       continue;

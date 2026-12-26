@@ -37,7 +37,7 @@ static const char *BINHEX_SIGNATURE = "(This file must be converted with BinHex"
 // Update a CRC-16-CCITT value with 'length' bytes from 'data'
 static uint16_t crc16_ccitt_update(uint16_t crc, const uint8_t *data, size_t length) {
     // CRC lookup table for fast CRC-16-CCITT computation (poly 0x1021)
-    const uint16_t table[] = {
+    static const uint16_t table[] = {
         0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50A5, 0x60C6, 0x70E7, 0x8108, 0x9129, 0xA14A, 0xB16B, 0xC18C, 0xD1AD,
         0xE1CE, 0xF1EF, 0x1231, 0x0210, 0x3273, 0x2252, 0x52B5, 0x4294, 0x72F7, 0x62D6, 0x9339, 0x8318, 0xB37B, 0xA35A,
         0xD3BD, 0xC39C, 0xF3FF, 0xE3DE, 0x2462, 0x3443, 0x0420, 0x1401, 0x64E6, 0x74C7, 0x44A4, 0x5485, 0xA56A, 0xB54B,
@@ -166,14 +166,14 @@ static int hqx_layer_reparse(hqx_layer_state_t *state) {
     const uint8_t *type_ptr = header_buf + 1 + name_len + 1;
     const uint8_t *creator_ptr = type_ptr + 4;
     const uint8_t *flags_ptr = creator_ptr + 4;
-    state->file_info.type = (type_ptr[0] << 24) | (type_ptr[1] << 16) | (type_ptr[2] << 8) | type_ptr[3];
-    state->file_info.creator = (creator_ptr[0] << 24) | (creator_ptr[1] << 16) | (creator_ptr[2] << 8) | creator_ptr[3];
-    state->file_info.finder_flags = (flags_ptr[0] << 8) | flags_ptr[1];
+    state->file_info.type = ((uint32_t)type_ptr[0] << 24) | ((uint32_t)type_ptr[1] << 16) | ((uint32_t)type_ptr[2] << 8) | type_ptr[3];
+    state->file_info.creator = ((uint32_t)creator_ptr[0] << 24) | ((uint32_t)creator_ptr[1] << 16) | ((uint32_t)creator_ptr[2] << 8) | creator_ptr[3];
+    state->file_info.finder_flags = (uint16_t)(((uint16_t)flags_ptr[0] << 8) | flags_ptr[1]);
 
     const uint8_t *p = header_buf + 1 + name_len + 1 + 4 + 4 + 2;
-    state->data_rem = (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+    state->data_rem = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
     p += 4;
-    state->rsrc_rem = (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+    state->rsrc_rem = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
     state->file_info.has_metadata = true;
 
     state->stream_state = (state->data_rem > 0) ? HQX_STATE_DATA : HQX_STATE_RSRC;
@@ -493,15 +493,15 @@ munbox_layer_t *munbox_new_hqx_layer(munbox_layer_t *input) {
     const uint8_t *creator_ptr = type_ptr + 4;
     const uint8_t *flags_ptr = creator_ptr + 4;
 
-    state->file_info.type = (type_ptr[0] << 24) | (type_ptr[1] << 16) | (type_ptr[2] << 8) | type_ptr[3];
-    state->file_info.creator = (creator_ptr[0] << 24) | (creator_ptr[1] << 16) | (creator_ptr[2] << 8) | creator_ptr[3];
-    state->file_info.finder_flags = (flags_ptr[0] << 8) | flags_ptr[1];
+    state->file_info.type = ((uint32_t)type_ptr[0] << 24) | ((uint32_t)type_ptr[1] << 16) | ((uint32_t)type_ptr[2] << 8) | type_ptr[3];
+    state->file_info.creator = ((uint32_t)creator_ptr[0] << 24) | ((uint32_t)creator_ptr[1] << 16) | ((uint32_t)creator_ptr[2] << 8) | creator_ptr[3];
+    state->file_info.finder_flags = (uint16_t)(((uint16_t)flags_ptr[0] << 8) | flags_ptr[1]);
 
     // Extract fork lengths (big-endian 32-bit values) from the header buffer
     const uint8_t *p = header_buf + 1 + name_len + 1 + 4 + 4 + 2;
-    state->data_rem = (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+    state->data_rem = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
     p += 4;
-    state->rsrc_rem = (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+    state->rsrc_rem = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 
     // file_info.length will be populated per fork in hqx_layer_open
     state->file_info.has_metadata = true;

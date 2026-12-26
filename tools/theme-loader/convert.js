@@ -78,11 +78,11 @@ function asBytes(fork) {
  * @returns {{ theme: object, assets: {path:string,rgba:Uint8Array,width:number,height:number}[],
  *             manifest: { source:string, counts:object, assets:object[] } }}
  */
-export function convertChrome(fork, { meta = {}, source = 'scheme.rsrc', resourceObserver, displayProfile, cinfBinding, cicnTransferBinding, iconBlitCicnIds, engineCinfIds } = {}) {
+export function convertChrome(fork, { meta = {}, source = 'scheme.rsrc', resourceObserver, displayProfile, cinfBinding, cicnTransferBinding, iconBlitCicnIds, engineCinfIds, parsedEntries } = {}) {
   const realizeRgb16 = displayRealizer(displayProfile);
   const realizeDirectRgb8 = directRgb8Realizer(displayProfile);
   const policy = displayPolicy(displayProfile);
-  const entries = parseResourceFork(asBytes(fork));
+  const entries = parsedEntries ?? parseResourceFork(asBytes(fork));
   // Shared object identity binds finite samples to this exact load/occurrence.
   // Scalar fields are diagnostic metadata, not a byte hash or native lookup claim.
   const cicnResources = entries.flatMap((e, resourceIndex) => e.type === 'cicn'
@@ -105,10 +105,17 @@ export function convertChrome(fork, { meta = {}, source = 'scheme.rsrc', resourc
       // These palettes already supply headerColors below. Record that work as
       // successful color extraction rather than silently omitting it (or
       // claiming it was skipped). Preserve header-decoder failure behavior.
-      const decoded = decodeClut(e.data, { realizeRgb16 });
-      headerCluts.set(e.id, decoded);
-      counts.ok++; counts.color++;
-      flatAssets.push({ ...base, status: 'ok', data: decoded });
+      try {
+        const decoded = decodeClut(e.data, { realizeRgb16 });
+        headerCluts.set(e.id, decoded);
+        counts.ok++; counts.color++;
+        flatAssets.push({ ...base, status: 'ok', data: decoded });
+      } catch (err) {
+        if (err instanceof DisplayProfileError) throw err;
+        const error = err instanceof Error ? err.message : String(err);
+        counts.errored++;
+        flatAssets.push({ ...base, status: 'error', error });
+      }
       continue;
     }
     if (!['cicn', 'ppat', 'cinf', 'wnd#', 'Colr'].includes(e.type)) {
@@ -184,12 +191,21 @@ export function convertChrome(fork, { meta = {}, source = 'scheme.rsrc', resourc
     }
   }
 
-  for (const a of subAssets) if (a.cicnTransfer && subAssets.filter(other => other.file === a.file).length !== 1)
+  const fileCounts = new Map();
+  const cicnsByFile = new Map();
+  for (const a of subAssets) {
+    if (a.file) fileCounts.set(a.file, (fileCounts.get(a.file) ?? 0) + 1);
+    if (a.type === 'cicn' && a.file) {
+      let list = cicnsByFile.get(a.file);
+      if (!list) { list = []; cicnsByFile.set(a.file, list); }
+      list.push(a);
+    }
+  }
+  for (const a of subAssets) if (a.cicnTransfer && fileCounts.get(a.file) !== 1)
     throw new CicnTransferError('Ambiguous finite transfer asset path');
   const theme = buildThemeJson({ source, counts, assets: subAssets }, { meta, displayProfile, cinfBinding, cicnTransferBinding });
   for (const element of Object.values(theme.chromeElements ?? {})) {
-    const records = subAssets.filter(a => a.type === 'cicn' && a.status === 'ok'
-      && a.id === element.sourceCicnId && a.file === element.asset);
+    const records = (cicnsByFile.get(element.asset) ?? []).filter(a => a.status === 'ok' && a.id === element.sourceCicnId);
     if (records.length === 1) {
       element.cicnSource = records[0].cicnSource;
       const bounds = element.cicnSource.bounds;
@@ -260,21 +276,22 @@ export function convertChrome(fork, { meta = {}, source = 'scheme.rsrc', resourc
   // cinf only). Off by default: lint and local bakes are unchanged.
   if (engineCinfIds?.length) {
     const wanted = new Set(engineCinfIds), engineCinfs = {};
+    const points = new Map();
     for (const e of entries) {
-      if (e.type === 'cinf' && wanted.has(e.id) && !(String(e.id) in engineCinfs)) engineCinfs[String(e.id)] = Array.from(e.data);
+      if (e.type !== 'cinf' || !wanted.has(e.id) || String(e.id) in engineCinfs) continue;
+      engineCinfs[String(e.id)] = Array.from(e.data);
+      if (e.data.length >= 18) {
+        const cinf = decodeCinf(e.data);
+        for (const p of [cinf.bgPixel, cinf.textPixel, cinf.embossPixel]) points.set(`${p.x},${p.y}`, p);
+      }
     }
     theme.engineCinfs = engineCinfs;
     // A finite point set, never a general sampler. A later base/provider cinf
     // can name another point; its colour then remains explicitly unavailable.
-    const points = new Map();
-    for (const bytes of Object.values(engineCinfs)) if (bytes.length >= 18) {
-      const cinf = decodeCinf(Uint8Array.from(bytes));
-      for (const p of [cinf.bgPixel, cinf.textPixel, cinf.embossPixel]) points.set(`${p.x},${p.y}`, p);
-    }
     for (const element of Object.values(theme.chromeElements ?? {})) {
       if (!wanted.has(element.sourceCicnId)) continue;
-      const records = subAssets.filter(a => a.type === 'cicn' && a.file === element.asset);
-      const record = records.length === 1 ? records[0] : null;
+      const records = cicnsByFile.get(element.asset);
+      const record = records?.length === 1 ? records[0] : null;
       if (!record?.sampleKdefRgb16) continue;
       const samples = {};
       for (const [key, point] of points) {
@@ -345,10 +362,13 @@ function colorTablesOf(entries, realizeRgb16) {
   for (const e of entries) {
     if ((e.type !== 'actb' && e.type !== 'dctb' && e.type !== 'clut') || `${e.type}:${e.id}` in out) continue;
     try {
-      const d = e.data, view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+      const d = e.data;
+      if (d.byteLength < 8) continue;
+      const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
       const last = view.getInt16(6, false);
+      if (last < -1 || 8 + (last + 1) * 8 > d.byteLength) continue;
       const list = [];
-      for (let i = 0; i <= last && 8 + i * 8 + 8 <= d.byteLength; i++) {
+      for (let i = 0; i <= last; i++) {
         const o = 8 + i * 8;
         const rgb16 = [view.getUint16(o + 2, false), view.getUint16(o + 4, false), view.getUint16(o + 6, false)];
         const rgb = realizeRgb16 ? realizeRgb16(rgb16) : macRgbToSrgb(rgb16.map(v => v >> 8));
@@ -412,39 +432,57 @@ const ICON_TYPES = {
  * @param {{ ids?: number[] }} [options] Restrict decoding to these resource ids.
  * @returns {{ assets: {path,rgba,width,height}[], index: object[], census: object }}
  */
-export function convertIcons(fork, { ids, displayProfile, unmaskedIconIds = [] } = {}) {
+export function convertIcons(fork, { ids, displayProfile, unmaskedIconIds = [], parsedEntries } = {}) {
   const realizeRgb16 = displayRealizer(displayProfile);
-  const entries = parseResourceFork(asBytes(fork));
+  const entries = parsedEntries ?? parseResourceFork(asBytes(fork));
   const requested = ids ? new Set(ids) : null;
-  const maskOf = (type, id) => { const r = entries.find((x) => x.type === type && x.id === id); return r ? r.data : null; };
+  const masksByKey = new Map();
+  const expandedMasks = new Map();
+  const byType = { icl8: [], ics8: [], icl4: [], ics4: [] };
   const assets = [];
   const index = [];
   const done = new Set();
   const census = { ics4: 0, ics8: 0, icl4: 0, icl8: 0 };
-  for (const e of entries) if (e.type in census) census[e.type]++;
+  for (let resourceIndex = 0; resourceIndex < entries.length; resourceIndex++) {
+    const e = entries[resourceIndex];
+    if (e.type in census) {
+      census[e.type]++;
+      byType[e.type].push([e, resourceIndex]);
+    } else if ((e.type === 'ICN#' || e.type === 'ics#') && !masksByKey.has(`${e.type}:${e.id}`)) {
+      masksByKey.set(`${e.type}:${e.id}`, e.data);
+    }
+  }
+  const getExpandedMask = (cfg, id) => {
+    const maskKey = `${cfg.maskType}:${id}`;
+    if (expandedMasks.has(maskKey)) return expandedMasks.get(maskKey);
+    const maskData = masksByKey.get(maskKey);
+    const expanded = maskData && maskData.length >= cfg.maskOff * 2
+      ? expandIndexedPixels(maskData.subarray(cfg.maskOff), cfg.size, cfg.size, 1, cfg.size / 8) : null;
+    expandedMasks.set(maskKey, expanded);
+    return expanded;
+  };
 
   for (const type of ['icl8', 'ics8', 'icl4', 'ics4']) {
     const cfg = ICON_TYPES[type];
     const need = cfg.depth === 4 ? (cfg.size * cfg.size) / 2 : cfg.size * cfg.size;
-    for (const e of entries) {
-      if (e.type !== type) continue;
+    const realizedMemo = realizeRgb16 ? new Map() : null;
+    const rawPalette = cfg.depth === 4 ? RAW_PALETTE16 : RAW_PALETTE256;
+    for (const [e, resourceIndex] of byType[type]) {
       if (requested && !requested.has(e.id)) continue;
       const key = `${type}:${e.id}`;
       if (done.has(key)) continue;
       if (e.data.length < need) continue;
-      const maskData = maskOf(cfg.maskType, e.id);
-      const mask = maskData && maskData.length >= cfg.maskOff * 2
-        ? expandIndexedPixels(maskData.subarray(cfg.maskOff), cfg.size, cfg.size, 1, cfg.size / 8) : null;
+      const mask = getExpandedMask(cfg, e.id);
       const indices = expandIndexedPixels(e.data, cfg.size, cfg.size, cfg.depth, cfg.size * cfg.depth / 8);
       const rgba = decodeIcon(indices, cfg.depth === 4 ? PALETTE16 : PALETTE256, mask);
       if (!mask) cornerFloodTransparency(rgba, cfg.size);
       // Keep legacy palette/flood decisions unchanged; realize only RGB afterward.
       if (realizeRgb16) {
-        const memo = new Map(), palette = cfg.depth === 4 ? RAW_PALETTE16 : RAW_PALETTE256;
-        for (let i=0; i<cfg.size*cfg.size; i++) {
-          const index = indices[i];
-          if (!memo.has(index)) memo.set(index, realizeRgb16(palette[index].map(v => v*257)));
-          rgba.set(memo.get(index), i*4);
+        for (let i = 0; i < cfg.size * cfg.size; i++) {
+          const idx = indices[i];
+          let rgb = realizedMemo.get(idx);
+          if (!rgb) { rgb = realizeRgb16(rawPalette[idx].map(v => v * 257)); realizedMemo.set(idx, rgb); }
+          rgba.set(rgb, i * 4);
         }
       }
       let opaque = 0;
@@ -461,7 +499,7 @@ export function convertIcons(fork, { ids, displayProfile, unmaskedIconIds = [] }
         assets.push({ path: `icons/${unmaskedFile}`, rgba: opaqueRgba, width: cfg.size, height: cfg.size });
       }
       assets.push({ path: `icons/${fname}`, rgba, width: cfg.size, height: cfg.size });
-      index.push({ id: e.id, type, size: cfg.size, depth: cfg.depth, file: fname, name: e.name || null, masked: !!mask, coverage, ...(unmaskedFile ? { unmaskedFile } : {}), resourceIndex: entries.indexOf(e) });
+      index.push({ id: e.id, type, size: cfg.size, depth: cfg.depth, file: fname, name: e.name || null, masked: !!mask, coverage, ...(unmaskedFile ? { unmaskedFile } : {}), resourceIndex });
       done.add(key);
     }
   }
@@ -496,9 +534,10 @@ export function convertIcons(fork, { ids, displayProfile, unmaskedIconIds = [] }
  *             manifest: object }}
  */
 export function convertScheme(fork, { meta = {}, source = 'scheme.rsrc', resourceObserver, displayProfile, cinfBinding, cicnTransferBinding, iconBlitCicnIds, engineCinfIds, unmaskedIconIds } = {}) {
-  const bytes = asBytes(fork); // parse once conceptually; chrome+icons each re-parse (cheap, KB)
-  const chrome = convertChrome(bytes, { meta, source, resourceObserver, displayProfile, cinfBinding, cicnTransferBinding, iconBlitCicnIds, engineCinfIds });
-  return joinConversion(chrome, convertIcons(bytes, { displayProfile, unmaskedIconIds }));
+  const bytes = asBytes(fork);
+  const parsedEntries = parseResourceFork(bytes);
+  const chrome = convertChrome(bytes, { meta, source, resourceObserver, displayProfile, cinfBinding, cicnTransferBinding, iconBlitCicnIds, engineCinfIds, parsedEntries });
+  return joinConversion(chrome, convertIcons(bytes, { displayProfile, unmaskedIconIds, parsedEntries }));
 }
 
 /** convertScheme's result from its two halves, for a caller that runs them separately. */
