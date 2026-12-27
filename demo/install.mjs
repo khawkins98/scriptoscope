@@ -10,6 +10,7 @@ for (const snippet of document.querySelectorAll('[data-install-default]')) {
 }
 
 document.addEventListener('click', async event => {
+  if (!(event.target instanceof Element)) return;
   const button = event.target.closest('[data-copy-snippet]');
   if (!button) return;
   const snippet = document.getElementById(button.dataset.copySnippet);

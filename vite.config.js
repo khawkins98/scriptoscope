@@ -23,7 +23,14 @@ const serveThemesPlugin = () => ({
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       if (!req.url || !(req.url.startsWith('/themes/') || req.url.startsWith('/authoring/'))) return next();
-      const url = decodeURIComponent(req.url.split('?')[0]);
+      let url;
+      try {
+        url = decodeURIComponent(req.url.split('?')[0]);
+      } catch {
+        res.statusCode = 400;
+        res.end('Bad Request');
+        return;
+      }
       const filepath = resolve(import.meta.dirname, '.' + url);
       // Stay inside the two served directories (no `/themes/../package.json`).
       const allowed = ['themes', 'authoring'].map((d) => resolve(import.meta.dirname, d) + sep);
@@ -40,8 +47,12 @@ const serveThemesPlugin = () => ({
       const ext = (filepath.split('.').pop() ?? '').toLowerCase();
       const mime = ext === 'json' ? 'application/json'
                  : ext === 'png'  ? 'image/png'
+                 : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
+                 : ext === 'html' ? 'text/html; charset=utf-8'
+                 : ext === 'md'   ? 'text/markdown; charset=utf-8'
                  : 'application/octet-stream';
       res.setHeader('Content-Type', mime);
+      if (req.method === 'HEAD') { res.end(); return; }
       createReadStream(filepath).pipe(res);
     });
   },
@@ -69,6 +80,7 @@ const serveScriptoscopeCssPlugin = () => ({
       const filepath = resolve(import.meta.dirname, 'src/scriptoscope.css');
       if (!existsSync(filepath)) { res.statusCode = 404; res.end(); return; }
       res.setHeader('Content-Type', 'text/css');
+      if (req.method === 'HEAD') { res.end(); return; }
       // No HMR (consumer stylesheet, not a JS module); a manual reload picks
       // up changes. Fast-feedback dev tweaks the file directly anyway.
       createReadStream(filepath).pipe(res);

@@ -20,9 +20,9 @@ const outAssets = resolve(root, 'dist/demo/assets');
 async function exists(p) {
   try { await access(p); return true; } catch { return false; }
 }
-async function copy(src, dst) {
+async function copy(src, dst, filter) {
   await mkdir(dirname(dst), { recursive: true });
-  await cp(src, dst, { recursive: true });
+  await cp(src, dst, { recursive: true, ...(filter ? { filter } : {}) });
   console.log(`  copied ${src.replace(root + '/', '')} → ${dst.replace(root + '/', '')}`);
 }
 
@@ -129,19 +129,28 @@ for (const slug of await readdir(authoredDir)) {
 // is dynamically imported from a hashed sibling chunk; copying only the entry
 // makes CDN consumers fail as soon as they load a .sit theme.
 const libFiles = (await readdir(resolve(root, 'dist'), { withFileTypes: true }))
-  .filter((entry) => entry.isFile() && /\.(?:js|js\.map|css)$/.test(entry.name));
+  .filter((entry) => entry.isFile() && /\.(?:js|css)$/.test(entry.name));
 if (!libFiles.some((entry) => entry.name === 'scriptoscope.js')) {
   throw new Error('dist/scriptoscope.js not found — run `npm run build` first');
 }
 for (const { name } of libFiles) {
-  await copy(resolve(root, 'dist', name), resolve(root, 'dist/demo', name));
+  const src = resolve(root, 'dist', name);
+  const dst = resolve(root, 'dist/demo', name);
+  if (name.endsWith('.js')) {
+    const code = (await readFile(src, 'utf8')).replace(/^\s*\/\/# sourceMappingURL=.*(?:\r?\n|$)/gmu, '');
+    await mkdir(dirname(dst), { recursive: true });
+    await writeFile(dst, code);
+    console.log(`  copied dist/${name} → dist/demo/${name}`);
+  } else {
+    await copy(src, dst);
+  }
 }
 
 // The in-browser theme decoder (StuffIt WASM + the pure-JS theme-loader).
 // Lets a consumer wire their own drop-zone using `attachThemeDropZone` +
 // `loadKaleidoscopeScheme`, served from the same CDN as the runtime.
 //
-// theme-loader: the whole directory (tests included; nothing imports them),
+// theme-loader: runtime JS modules only (excluding Node unit tests and .d.ts shims),
 //          with loadKaleidoscopeScheme.js replaced by the built wrapper below.
 // sit-wasm: index.mjs (the JS wrapper) + dist/munbox.{mjs,wasm} (the WASM).
 //          loadKaleidoscopeScheme imports '../sit-wasm/index.mjs', which then
@@ -151,7 +160,7 @@ const decoderDirs = [
 ];
 for (const [src, dst] of decoderDirs) {
   if (await exists(resolve(root, src))) {
-    await copy(resolve(root, src), resolve(root, dst));
+    await copy(resolve(root, src), resolve(root, dst), (srcPath) => !/(?:\.test\.mjs|\.d\.ts)$/.test(srcPath));
   }
 }
 // #431: the published theme-loader/loadKaleidoscopeScheme.js is the public

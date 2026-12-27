@@ -1,8 +1,8 @@
 import { ownLayout } from './explicit-layout.mjs';
-import { WindowManager, bindButtonToContentPort } from '@khawkins98/scriptoscope';
-import { ScriptoscopeWindow, createOwnedThemeResolver, promoteGuardedButton, restoreButton, disposePromotedButtonFace,
+import { WindowManager, bindButtonToContentPort, themeImageUrl } from '@khawkins98/scriptoscope';
+import { ScriptoscopeWindow, createOwnedThemeResolver, createPickerIconLoader, promoteGuardedButton, restoreButton, disposePromotedButtonFace,
   promoteGuardedControl, restoreControl, promoteField, restoreField, promoteTabs, restoreTabs, promoteIconAsync, promoteThemePicker,
-  syncThemePickerActive, openModal } from '../src/declarative/index.ts';
+  syncThemePickerActive, openModal, themeRefToUrl } from '../src/declarative/index.ts';
 
 export class PagePromotionError extends Error {
   constructor(message, failures, options) {
@@ -31,8 +31,31 @@ export async function mountExplicitPage(opts) {
   // The resolver's own options then apply; this call's themeBaseUrl/baseSlug/themes hints,
   // displayProfile and yieldBetweenStages do not.
   const resolver = opts.resolver ?? createOwnedThemeResolver(opts);
+  const normalizeKey = u => u.replace(/\/+$/, '') || u;
+  const resolveKey = key => normalizeKey(themeRefToUrl(String(key), opts.themeBaseUrl ?? '/themes'));
+  const registeredRefs = new Set();
+  const trackRegistered = key => { registeredRefs.add(normalizeKey(String(key))); registeredRefs.add(resolveKey(key)); };
+  const isRegistered = slug => registeredRefs.has(normalizeKey(String(slug))) || registeredRefs.has(resolveKey(slug));
+  // Only auto-create a picker icon loader when mountExplicitPage also owns the resolver;
+  // a borrowed opts.resolver owns its own themeBaseUrl, displayProfile and baseSlug.
+  const rawIconLoader = opts.loadIcon ?? (!opts.resolver ? createPickerIconLoader(opts) : undefined);
+  async function registeredIcon(slug, primaryId, fallbackId) {
+    const loaded = await resolver.load(slug);
+    const seen = new Set();
+    for (let t = loaded; t && !seen.has(t); t = t.base) {
+      seen.add(t);
+      const idx = (t.source ?? t).inspector?.iconIndex ?? [];
+      const hit = idx.find(i => i.id === primaryId && i.size === 32) ?? idx.find(i => i.id === primaryId)
+        ?? idx.find(i => i.id === fallbackId && i.size === 32) ?? idx.find(i => i.id === fallbackId);
+      if (hit) return hit.url ? themeImageUrl(t, hit.url) : null;
+    }
+    return null;
+  }
   // Application-owned decoded themes are borrowed before the initial paint.
-  for (const [ref, theme] of opts.registeredThemes ?? []) resolver.register(ref, theme);
+  for (const [ref, theme] of opts.registeredThemes ?? []) {
+    trackRegistered(ref);
+    resolver.register(ref, theme);
+  }
   // `hit`: the page-wide frame hit mode, 'region' (default) or 'box' (#597).
   const manager = new WindowManager(opts.hit !== undefined ? { hit: opts.hit } : {});
   const life = new AbortController();
@@ -187,33 +210,35 @@ export async function mountExplicitPage(opts) {
   }
 
   async function paintTargets(theme, signal, token) {
-    for (const button of buttons) {
-      try { await paintOne(button,theme,signal,token,true); } catch(error) { if(current(token)) fail('button',button,error); }
-    }
-    for (const control of controls) {
-      try { await paintOne(control,theme,signal,token,false); } catch(error) { if(current(token)) fail('control',control,error); }
-    }
-    for (const el of fields) {
-      try { const selectedTheme=await targetTheme(el,theme); if (current(token) && root.contains(el)) { promoteField(el,selectedTheme); success('fields',el); } }
-      catch(error) { if(current(token)) fail('field',el,error); }
-    }
-    for (const el of tabs) {
-      try { if (current(token) && root.contains(el)) { await promoteTabs(el,await targetTheme(el,theme),{forceRescan:true,signal:AbortSignal.any([signal,life.signal])}); if(current(token)) success('tabs',el); } }
-      catch(error) { if(current(token)) fail('tabs',el,error); }
-    }
-    for (const el of icons.keys()) {
-      if (!current(token)) return;
-      try { if (root.contains(el)) {
-        await promoteIconAsync(el,await targetTheme(el,theme),signal,() => current(token) && root.contains(el));
-        if(current(token)) {
-          const original=icons.get(el);
-          for(const attr of [...el.attributes])if(original.attrs.get(attr.name)!==attr.value)original.owned.set(attr.name,attr.value);
-          for(const name of original.attrs.keys())if(!el.hasAttribute(name))original.owned.set(name,null);
-          success('icons',el);
-        }
-      } }
-      catch(error) { if(current(token)) fail('icon',el,error); }
-    }
+    await Promise.all([
+      ...[...buttons].map(async button => {
+        try { await paintOne(button,theme,signal,token,true); } catch(error) { if(current(token)) fail('button',button,error); }
+      }),
+      ...[...controls].map(async control => {
+        try { await paintOne(control,theme,signal,token,false); } catch(error) { if(current(token)) fail('control',control,error); }
+      }),
+      ...fields.map(async el => {
+        try { const selectedTheme=await targetTheme(el,theme); if (current(token) && root.contains(el)) { promoteField(el,selectedTheme); success('fields',el); } }
+        catch(error) { if(current(token)) fail('field',el,error); }
+      }),
+      ...tabs.map(async el => {
+        try { if (current(token) && root.contains(el)) { await promoteTabs(el,await targetTheme(el,theme),{forceRescan:true,signal:AbortSignal.any([signal,life.signal])}); if(current(token)) success('tabs',el); } }
+        catch(error) { if(current(token)) fail('tabs',el,error); }
+      }),
+      ...[...icons.keys()].map(async el => {
+        if (!current(token)) return;
+        try { if (root.contains(el)) {
+          await promoteIconAsync(el,await targetTheme(el,theme),signal,() => current(token) && root.contains(el));
+          if(current(token)) {
+            const original=icons.get(el);
+            for(const attr of [...el.attributes])if(original.attrs.get(attr.name)!==attr.value)original.owned.set(attr.name,attr.value);
+            for(const name of original.attrs.keys())if(!el.hasAttribute(name))original.owned.set(name,null);
+            success('icons',el);
+          }
+        } }
+        catch(error) { if(current(token)) fail('icon',el,error); }
+      }),
+    ]);
   }
   function syncUrl(next) {
     if (!opts.syncToUrlParam) return;
@@ -439,7 +464,9 @@ export async function mountExplicitPage(opts) {
     if (pickerEl) {
       const before=new Set(pickerEl.childNodes);
       const promotion=promoteThemePicker(pickerEl,opts.themes,{
-        loadTheme:slug => resolver.load(slug),switchTheme:retheme,initialSlug:initial
+        loadTheme:slug => resolver.load(slug),
+        ...(rawIconLoader ? { loadIcon: (slug, primaryId, fallbackId) => isRegistered(slug) ? registeredIcon(slug, primaryId, fallbackId) : rawIconLoader(slug, primaryId, fallbackId) } : {}),
+        switchTheme:retheme,initialSlug:initial
       });
       for(const node of pickerEl.childNodes)if(!before.has(node))pickerNodes.add(node);
       picker = await promotion;
@@ -471,7 +498,7 @@ export async function mountExplicitPage(opts) {
     throw error instanceof PagePromotionError ? error : new PagePromotionError('Page boot failed',failures,{cause:error});
   }
   const handle=Object.assign(events,{
-    registerTheme:(key,theme) => resolver.register(key,theme),
+    registerTheme:(key,theme) => { trackRegistered(key); resolver.register(key,theme); },
     retheme,disconnect,stats,attach,detach,
     persistenceStatus:layout.status,
     failures,

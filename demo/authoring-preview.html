@@ -180,7 +180,11 @@
         }
       }
       if (params.get('layout')) {
-        const res = await fetch(params.get('layout'), { cache: 'no-store' });
+        const layoutUrl = new URL(params.get('layout'), location.href);
+        if (layoutUrl.origin === 'null' || layoutUrl.origin !== location.origin || !layoutUrl.pathname.startsWith('/authoring/')) {
+          throw new Error('Layout URL must be a same-origin /authoring/ path');
+        }
+        const res = await fetch(layoutUrl.href, { cache: 'no-store' });
         if (!res.ok) throw new Error(`${res.status} fetching layout ${params.get('layout')}`);
         desk.innerHTML = await res.text();
       }
@@ -198,10 +202,14 @@
         for (const w of windows) w.dataset.scriptoscopeState = w === match ? 'active' : 'inactive';
         if (match) desk.prepend(match);
       }
-      const res = await fetch(url, { cache: 'no-store' });
+      const schemeUrl = new URL(url, location.href);
+      if (schemeUrl.origin === 'null' || schemeUrl.origin !== location.origin) {
+        throw new Error('Scheme URL must be same-origin');
+      }
+      const res = await fetch(schemeUrl.href, { cache: 'no-store' });
       if (!res.ok) throw new Error(`${res.status} fetching ${url}`);
       const blob = await res.blob();
-      const theme = await loadOwnedKaleidoscopeScheme(blob, { meta: { name: url.split('/').slice(-2, -1)[0] }, source: url });
+      const theme = await loadOwnedKaleidoscopeScheme(blob, { meta: { name: schemeUrl.pathname.split('/').slice(-2, -1)[0] }, source: url });
       const progress = desk.querySelector('[data-authoring-progress]');
       if (progress) {
         const length = Math.max(32, Number(params.get('width') ?? 380) - 40);

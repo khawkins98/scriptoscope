@@ -23,6 +23,6 @@
     "rootDir": ".",
     "outDir": "./dist/types"
   },
-  "include": ["src/**/*.ts", "vite.config.js", "vite.demo.config.js"],
+  "include": ["src/**/*.ts", "vite.config.js", "vite.demo.config.js", "vite.loader.config.js"],
   "exclude": ["node_modules", "dist", "tools/**/node_modules", ".scratch"]
 }

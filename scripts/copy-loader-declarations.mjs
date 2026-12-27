@@ -22,7 +22,13 @@ if (profile.includes('../../src/')) throw new Error('Profile declaration gained 
 await writeFile(resolve(root, 'dist/tools/theme-loader/display-profile.d.ts'), profile);
 
 const cinf = await readFile(resolve(root, 'tools/theme-loader/cinf-environment.d.ts'), 'utf8');
+if (cinf.split("from '../../src/types.js'").length !== 2) {
+  throw new Error('cinf-environment declaration import changed; review its packed type dependencies');
+}
 await writeFile(resolve(root, 'dist/tools/theme-loader/cinf-environment.d.ts'),
   cinf.replace("from '../../src/types.js'", "from '../../types/types.js'"));
 const cicnTransfer = await readFile(resolve(root, 'tools/theme-loader/cicn-transfer-results.d.ts'), 'utf8');
+if (cicnTransfer.includes('../../src/')) {
+  throw new Error('cicn-transfer-results declaration gained an unpacked source dependency');
+}
 await writeFile(resolve(root, 'dist/tools/theme-loader/cicn-transfer-results.d.ts'), cicnTransfer);

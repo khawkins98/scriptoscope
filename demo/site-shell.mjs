@@ -14,6 +14,7 @@ window.addEventListener('hashchange', revealHash);
 
 // Example products are fictional, but their controls still give real feedback.
 document.addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
   const button = event.target.closest('[data-example-action]');
   if (!button) return;
   const status = button.closest('.hero, .download')?.querySelector('[data-example-feedback]')
@@ -23,12 +24,13 @@ document.addEventListener('click', event => {
 
 // Resolve links at click time: retheming updates the URL without replacing links.
 document.addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
   const link = event.target.closest('a[href]');
   if (!link) return;
   const url = new URL(link.href, location.href);
   if (url.origin !== location.origin) return;
   const theme = new URL(location.href).searchParams.get('theme');
-  if (theme && /\/(showcase|capabilities|install|personal|shareware|landing|docs|diagnostic|story|acknowledgements)\.html$/.test(url.pathname)) {
+  if (theme && /\/(showcase|capabilities|install|personal|shareware|landing|docs|diagnostic|story|acknowledgements|inspiration)\.html$/.test(url.pathname)) {
     url.searchParams.set('theme', theme);
     link.href = url.href;
   }
