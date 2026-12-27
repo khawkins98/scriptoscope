@@ -8,7 +8,7 @@
 import type { ThemeView } from './ownedTheme.js';
 import { resolveInChain } from './baseChain.js';
 import { DIALOG_CONTENT, dialogContentTable, type ContentTableType } from './engine/tables/dialogContent.js';
-import { colorTableEntry } from './engine/families/proceduralFrame.js';
+import { colorTableEntry } from './engine/qd/colorTable.js';
 import { realizeRgb16 } from '../tools/theme-loader/display-profile.js';
 
 type Rgb = readonly [number, number, number];

@@ -17,9 +17,20 @@ import { PixelBuffer } from './pixelBuffer.js';
  * sans (the old "doesn't read as Mac" tell). Requires the face to be loaded
  * before this runs (the demo preloads it).
  */
+const measureContexts = new WeakMap<object, CanvasRenderingContext2D>();
+
+function sharedMeasureContext(): CanvasRenderingContext2D | null {
+  const doc = globalThis.document as unknown as object | undefined;
+  const cached = doc ? measureContexts.get(doc) : undefined;
+  if (cached) return cached;
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (ctx && doc) measureContexts.set(doc, ctx);
+  return ctx;
+}
+
 export function rasterizeText(text: string, heightPx: number, color: string): PixelBuffer {
-  const fontPx = Math.max(6, heightPx);
-  const measure = document.createElement('canvas').getContext('2d');
+  const fontPx = Math.max(6, Math.round(heightPx));
+  const measure = sharedMeasureContext();
   if (!measure) return PixelBuffer.alloc(1, 1);
   const font = `${fontPx}px Chicago, "Charcoal", Geneva, sans-serif`;
   measure.font = font;

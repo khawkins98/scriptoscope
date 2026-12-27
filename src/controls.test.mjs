@@ -51,3 +51,33 @@ test('button faces select signed identities across owners; labels and unsigned a
   base.base = child; // Truly missing face in a cycle still terminates.
   assert.equal(await loadPushButtonFace(child, 'active'), null);
 });
+
+test('public raw sprite loaders clone returned PixelBuffers so caller mutation cannot poison cached theme rasters', async (t) => {
+  const { composeDisclosure, composeGrowBox } = await import('./controls.ts');
+  const previous = { Image: globalThis.Image, document: globalThis.document };
+  t.after(() => Object.assign(globalThis, previous));
+  globalThis.Image = class { naturalWidth = 1; naturalHeight = 1; async decode() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => ({
+    drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([10, 20, 30, 255]) }),
+  }) }) };
+  const theme = {
+    baseUrl: '/clone-guard',
+    manifest: {
+      chromeElements: {
+        push: { asset: 'push.png', sourceCicnId: -10239 },
+        disc: { asset: 'disc.png', sourceCicnId: -10111 },
+        grow: { asset: 'grow.png', sourceCicnId: -14333 },
+      },
+    },
+  };
+  for (const load of [
+    () => loadPushButtonFace(theme, 'active'),
+    () => composeDisclosure(theme, { direction: 'right' }),
+    () => composeGrowBox(theme),
+  ]) {
+    const first = await load();
+    first.setPixel(0, 0, 250, 0, 0, 255);
+    const second = await load();
+    assert.deepEqual(second.getPixel(0, 0), [10, 20, 30, 255]);
+  }
+});

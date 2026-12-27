@@ -86,3 +86,67 @@ test('private canvas publication uses the exact view while public images remain 
     assert.deepEqual([...pixels], [7, 8, 0, 0]);
   } finally { globalThis.ImageData = original; }
 });
+
+test('PixelBuffer normalizes float dimensions, rejects negative/nonfinite dimensions, and guards float/NaN coordinates', async () => {
+  const b = PixelBuffer.alloc(3.9, 2.7);
+  assert.equal(b.width, 3);
+  assert.equal(b.height, 2);
+  assert.equal(b.data.length, 24);
+  assert.throws(() => PixelBuffer.alloc(-1, 2), RangeError);
+  assert.throws(() => PixelBuffer.alloc(NaN, 2), RangeError);
+  b.setPixel(1.7, 0.2, 11, 22, 33, 255);
+  assert.deepEqual(b.getPixel(1.1, 0.9), [11, 22, 33, 255]);
+  b.setPixel(NaN, 0, 99, 99, 99, 255);
+  b.fillRect({ x: -100, y: -100, w: 500, h: 500 }, 5, 6, 7, 255);
+  assert.deepEqual(b.getPixel(2, 1), [5, 6, 7, 255]);
+
+  // Bounded destination clipping for |coord| >= 2^53 and short custom backing views.
+  const { copyBits } = await import('./raster.ts');
+  const hugeSrc = PixelBuffer.alloc(2, 1);
+  hugeSrc.setPixel(1, 0, 42, 43, 44, 255);
+  copyBits(b, hugeSrc, { top: 0, left: 0, bottom: 1, right: 2 }, { top: 0, left: -1e16, bottom: 1, right: 1 });
+  assert.deepEqual(b.getPixel(0, 0), [42, 43, 44, 255]);
+  const shortDst = new PixelBuffer(2, 1, new Uint8ClampedArray([7, 8]));
+  shortDst.copyBits(b, { x: 0, y: 0, w: 2, h: 1 }, { x: 0, y: 0, w: 2, h: 1 });
+  assert.deepEqual([...shortDst.data], [42, 43]);
+  const dst = PixelBuffer.alloc(2, 1);
+  dst.fillRect({ x: 0, y: 0, w: 2, h: 1 }, 99, 88, 77, 255);
+  dst.drawOver(new PixelBuffer(2, 1, new Uint8ClampedArray([7, 8])), 0, 0);
+  assert.deepEqual(dst.getPixel(0, 0), [99, 88, 77, 255]);
+
+  // Negative fractional drawOver origin obeys continuous clip membership.
+  const dot = PixelBuffer.alloc(1, 1);
+  dot.setPixel(0, 0, 200, 100, 50, 255);
+  const clipped = PixelBuffer.alloc(2, 1);
+  clipped.drawOver(dot, -0.5, 0, { x: 0, y: 0, w: 1, h: 1 });
+  assert.deepEqual(clipped.getPixel(0, 0), [0, 0, 0, 0]);
+});
+
+test('parseCssRgba resets fillStyle before decoding so invalid CSS colors cannot inherit prior color', async () => {
+  const { parseCssRgba } = await import('./cssColor.ts');
+  const prevDoc = globalThis.document;
+  let fill = '#000000';
+  const mockDoc = {
+    createElement: () => ({
+      width: 1, height: 1,
+      getContext: () => ({
+        canvas: { width: 1, height: 1 },
+        clearRect() {},
+        get fillStyle() { return fill; },
+        set fillStyle(v) {
+          // Canvas 2D spec: invalid CSS colors are ignored and retain current fillStyle.
+          if (v === '#000000' || v === '#ff1122') fill = v;
+        },
+        fillRect() {},
+        getImageData: () => ({ data: fill === '#ff1122' ? new Uint8ClampedArray([255, 17, 34, 255]) : new Uint8ClampedArray([0, 0, 0, 255]) }),
+      }),
+    }),
+  };
+  globalThis.document = mockDoc;
+  try {
+    assert.deepEqual(parseCssRgba('#ff1122'), [255, 17, 34, 255]);
+    assert.deepEqual(parseCssRgba('not-a-valid-color'), [0, 0, 0, 255]);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

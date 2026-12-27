@@ -38,16 +38,14 @@ import {
   PF_UTILITY_HIT, PF_UTILITY_HIT_CONSTANTS, PF_UTILITY_INPUTS, PF_UTILITY_MESSAGE6, PF_UTILITY_PAINT, PF_UTILITY_PRESENCE,
   PF_UTILITY_STRIPES, PF_UTILITY_TITLE_TEXT, PF_UTILITY_TOGGLE, PF_UTILITY_WIDGET_IDS, PF_VARIATION, PF_WIDGET_DROPS,
   PF_WIDGET_GLYPH, PF_WIDGET_IDS, PF_WIDGET_PRESENCE, PF_WIDGET_RECTS, PF_WINDOW_SLUGS, PF_MESSAGES,
-  type PfAt, type PfColorTableEntry, type PfDrawPartRow, type PfFamily, type PfRegionName, type PfUtilityFrameShape,
+  type PfAt, type PfDrawPartRow, type PfFamily, type PfRegionName, type PfUtilityFrameShape,
   type PfWidgetIdRow, type PfWindowSlugRow,
 } from '../tables/proceduralFrame.js';
 
-export type PfWidget = 'close' | 'zoom' | 'collapse';
+import { colorTableEntry, type PfColorTable } from '../qd/colorTable.js';
+export { colorTableEntry, type PfColorTable } from '../qd/colorTable.js';
 
-/** A colour table resource (`actb`, `clut`) as the adapter supplies it: entries in position order. */
-export interface PfColorTable {
-  readonly entries: readonly PfColorTableEntry[];
-}
+export type PfWidget = 'close' | 'zoom' | 'collapse';
 
 /** An `ics#` resource value: its raw planes (image then mask). */
 export interface PfIconMask {
@@ -217,15 +215,6 @@ export function proceduralFrameTitleHeight(font: { ascent: number; descent: numb
   let ascent = font.ascent;
   if (H < P.floor) { ascent += Math.trunc((P.floor - H) / 2); H = P.floor; }
   return { H, ascent, descent: font.descent };
-}
-
-/** §3.5 CT1–CT3: "entry n" of a colour table, found by value. Null when the position does not exist. */
-export function colorTableEntry(t: PfColorTable, n: number): { entry: PfColorTableEntry | null; row: string } {
-  const L = PF_COLOR_LOOKUP, e = t.entries, last = e.length - 1;
-  if (n <= last && e[n]?.value === n) return { entry: e[n]!, row: L.byPosition.id };
-  if (last >= 0 && e[last]!.value === 0) return { entry: e[n] ?? null, row: L.lastZero.id };
-  for (let i = last; i >= 0; i--) if (e[i]!.value === n) return { entry: e[i]!, row: L.search.id };
-  return { entry: e[0] ?? null, row: L.search.id };
 }
 
 /** §3.5 alert colouring (document family), first matching row. */
@@ -990,13 +979,15 @@ function drawUtility(port: Pixmap, chain: ResourceChain, g: ProceduralFrameGeome
     }
   } else trace?.drawOps.push({ op: 'skip', row: W.widgets.id, reason: 'not active: no widgets' });
   // UW5 fill: PaintRgn of what is left.
-  if (colours.fill) paintRegion(port, interior, colours.fill, trace, W.fill.id);
+  if (colours.fill) paintRegion(port, interior, interiorRect, colours.fill, trace, W.fill.id);
   else trace?.drawOps.push({ op: 'paintRgn', row: `${W.fill.id},${PF_UTILITY_ART.absent.id}`, unspecified: 'fill colour never sampled (quirk with no defined colour); not painted' });
 }
 
-function paintRegion(port: Pixmap, rgn: Region, c: Rgba, trace: EngineTrace | undefined, row: string): void {
+function paintRegion(port: Pixmap, rgn: Region, bounds: QdRect, c: Rgba, trace: EngineTrace | undefined, row: string): void {
   let n = 0;
-  for (let y = 0; y < rgn.height; y++) for (let x = 0; x < rgn.width; x++) {
+  const y0 = Math.max(0, bounds.top), y1 = Math.min(rgn.height, bounds.bottom);
+  const x0 = Math.max(0, bounds.left), x1 = Math.min(rgn.width, bounds.right);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     if (rgn.bits[y * rgn.width + x] !== 1) continue;
     setPixel(port, x, y, c.r, c.g, c.b, 255); n++;
   }

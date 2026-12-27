@@ -15,7 +15,7 @@ import type { WindowState } from './types.js';
 import type { ComposedChrome, PlacementSlice } from './composeChrome.js';
 import { themeView, type ThemeInput, type ThemeView } from './ownedTheme.js';
 import { PixelBuffer } from './pixelBuffer.js';
-import { createTitleRequest, measureTitle, paintTitle } from './titleFont.js';
+import { createTitleRequest, measureTitle, paintTitle, truncateTitle } from './titleFont.js';
 import { themeResourceChain } from './engine/resources/theme.js';
 import {
   drawProceduralFrame, drawProceduralFrameGrowIcon, proceduralFrameGeometry, proceduralFrameResourceIds, proceduralFrameSlug,
@@ -72,6 +72,8 @@ export function proceduralFrameRecord(key: string): (typeof PF_WINDOW_SLUGS)[num
  */
 export async function composeProceduralFrameChrome(theme: ThemeInput | ThemeView, key: string, state: WindowState, contentW: number, contentH: number,
   opts: ProceduralFrameChromeOptions = {}): Promise<ComposedChrome & { contentCollapsed: boolean; trace?: EngineTrace }> {
+  contentW = Math.max(0, Math.round(contentW));
+  contentH = Math.max(0, Math.round(contentH));
   const owner = themeView(theme);
   const record = proceduralFrameRecordFor(key);
   const row = record.row;
@@ -80,7 +82,7 @@ export async function composeProceduralFrameChrome(theme: ThemeInput | ThemeView
   const chain = await themeResourceChain(owner, proceduralFrameResourceIds());
   const title = opts.title ?? '';
   if (title && typeof document !== 'undefined' && document.fonts?.load) {
-    try { await document.fonts.load(`16px "Charcoal 12"`); } catch { /* ignore */ }
+    try { await document.fonts.load('16px "Charcoal 12"'); } catch { /* ignore */ }
     try { await document.fonts.load(`${TITLE_PX}px Charcoal`); } catch { /* ignore */ }
   }
   const utility = row.family === 'utility';
@@ -108,14 +110,15 @@ export async function composeProceduralFrameChrome(theme: ThemeInput | ThemeView
   const buffer = PixelBuffer.alloc(W, Hh);
   const trace = opts.trace ? createTrace('proceduralFrame', { key, state, contentW, contentH, title }) : undefined;
   if (record.fallback) trace?.drawOps.push({ op: 'note', row: 'facade.record', unspecified: `no window record for "${key}"; document-window record used` });
-  // UT3 truncEnd (TruncString): drop characters until the text plus an ellipsis fits.
+  // UT3 truncEnd (TruncString): drop glyphs until the text plus an ellipsis fits; cache across shadow + main passes.
+  const truncatedCache = new Map<number, string>();
   const truncated = (limit: number | undefined): string => {
     if (limit === undefined || (measured?.advance ?? 0) <= limit) return title;
-    for (let n = title.length - 1; n > 0; n--) {
-      const t = `${title.slice(0, n)}…`;
-      if ((measure(t)?.advance ?? 0) <= limit) return t;
-    }
-    return '';
+    const hit = truncatedCache.get(limit);
+    if (hit !== undefined) return hit;
+    const fit = truncateTitle(title, limit, t => t === title ? (measured?.advance ?? 0) : (measure(t)?.advance ?? 0));
+    truncatedCache.set(limit, fit);
+    return fit;
   };
   const renderTitle = (port: Pixmap, pass: PfTextPass): void => {
     const text = truncated(pass.truncateTo);
@@ -140,10 +143,7 @@ export async function composeProceduralFrameChrome(theme: ThemeInput | ThemeView
   if (g.growBelongs && !collapsed) {
     const r = xywh(g.grow);
     const gb = PixelBuffer.alloc(r.w, r.h);
-    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
-      const [pr, pg, pbb, pa] = buffer.getPixel(r.x + x, r.y + y);
-      gb.setPixel(x, y, pr, pg, pbb, pa);
-    }
+    gb.copyBits(buffer, r, { x: 0, y: 0, w: r.w, h: r.h });
     growBox = { buffer: gb, x: r.x, y: r.y, w: r.w, h: r.h };
     placement.push({ edge: 'widget', code: 10, role: 'grow box', mode: 'stamp', src: { x: 0, y: 0, w: r.w, h: r.h }, rects: [r] });
   }

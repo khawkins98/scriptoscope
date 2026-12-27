@@ -189,13 +189,16 @@ const APPLE_REASONABLE_FACE_MAX = 28;
  *  "Control metrics" + the discussion in `docs/spec/apple-cdef-button-vs-our-compose.md`
  *  about per-scheme face-height variance. */
 function resolveControlHeight(face: PixelBuffer, optsHeight?: number): number {
-  if (optsHeight != null) return optsHeight;
+  if (optsHeight != null) return Math.max(1, Math.round(optsHeight));
   return face.height <= APPLE_REASONABLE_FACE_MAX ? face.height : APPLE_PUSH_BUTTON_HEIGHT;
 }
 
+const cloneBuffer = (b: PixelBuffer | null): PixelBuffer | null =>
+  b ? new PixelBuffer(b.width, b.height, new Uint8ClampedArray(b.data)) : null;
+
 /** Exact signed push art selected by the engine's state table. */
 export async function loadPushButtonFace(theme: ThemeInput, state: 'active' | 'pressed' | 'inactive'): Promise<PixelBuffer | null> {
-  return withThemeView(theme, view => loadEnginePushFace(view, state));
+  return cloneBuffer(await withThemeView(theme, view => loadEnginePushFace(view, state)));
 }
 
 /** The chromeElement whose asset encodes resource `id` (for textAnchor etc).
@@ -279,7 +282,7 @@ export async function composeScrollbarFrame(
 ): Promise<ScrollbarFrame | null> {
   return withThemeView(inputTheme, async theme => {
     const horizontal = (opts.orientation ?? 'vertical') === 'horizontal';
-    const length = Math.max(16, opts.length ?? 120);
+    const length = Math.max(16, Math.round(opts.length ?? 120));
     const value = Math.min(1, Math.max(0, opts.value ?? 0));
     const { hilite } = normalizeControlState({ state: opts.state ?? 'normal', ...(opts.pressedPart ? { pressedPart: opts.pressedPart } : {}) },
       SCROLLBAR_PRESSED_PARTS);
@@ -375,7 +378,7 @@ export async function composeSliderWithLayout(
   return withThemeView(inputTheme, async theme => {
     const orientation = opts.orientation ?? 'horizontal';
     const horiz = orientation === 'horizontal';
-    const length = Math.max(32, opts.length ?? 120);
+    const rawLength = Math.max(32, opts.length ?? 120);
     const value = Math.min(1, Math.max(0, opts.value ?? 0.5));
     // Declared group2 layout environment (slider-layout-cinf.md): its admission
     // rules still apply; the geometry itself now comes from the engine (§5.2).
@@ -387,6 +390,8 @@ export async function composeSliderWithLayout(
     const ticks = variant !== 'nonDirectional' && (opts.tickMarks ?? 0) > 1 ? Math.trunc(opts.tickMarks!) : 0;
     const variation = (variant === 'nonDirectional' ? V.nonDirectional : variant === 'pointsUpOrLeft' ? V.reverse : 0) | (ticks ? V.tickMarks : 0);
     const cross = Math.max(1, Math.trunc(opts.thickness ?? (ticks ? SLIDER_FACADE_THICKNESS.withTicks : SLIDER_FACADE_THICKNESS.plain)));
+    admitSliderGeometry(endpoint, { length: rawLength, along: Math.max(rawLength, cross + 1), cross, value, variant });
+    const length = Math.max(32, Math.round(rawLength));
     // The engine reads a square or taller rect as vertical (§2): keep the axis the caller asked for.
     const along = Math.max(length, cross + 1);
     const { hilite } = normalizeControlState({ state: opts.state ?? 'normal', ...(opts.pressedPart ? { pressedPart: opts.pressedPart } : {}) },
@@ -395,7 +400,6 @@ export async function composeSliderWithLayout(
     const native = range.min + Math.round(value * (range.max - range.min));
     const R = horiz ? rect(0, 0, cross, along) : rect(0, 0, along, cross);
     const input: SliderInput = { rect: R, hilite, min: range.min, max: range.max, value: native, variation };
-    admitSliderGeometry(endpoint, { length, along, cross, value, variant });
     if (signal?.aborted) return null;
     const chain = await themeResourceChain(theme, sliderResourceIds(horiz), { ...(signal ? { signal } : {}), ...(endpoint ? { cinfProviders: endpoint.providers } : {}) });
     if (signal?.aborted) return null;
@@ -475,18 +479,18 @@ export async function composeDisclosure(
     const ids = DISCLOSURE_IDS[dir];
     for (const id of new Set([ids[tier], ids.normal])) {
       const byId = (await loadByIdSelf(theme, id)) ?? (await loadGlyphByIdSelf(theme, id));
-      if (byId) return byId;
+      if (byId) return cloneBuffer(byId);
     }
     // Named chromeElements without a canonical id (note the "tringle" typo).
     const prefix = tier === 'normal' ? '' : `${tier}-`;
     for (const k of [`${prefix}${dir}-pointing-disclosure-triangle`, `${prefix}${dir}-pointing-disclosure-tringle`,
       `${dir}-pointing-disclosure-triangle`]) {
       const g = await loadByKeySelf(theme, k);
-      if (g) return g;
+      if (g) return cloneBuffer(g);
     }
     // apple-platinum-2's pixel-verified own triangles (non-canonical positive ics4
     // ids — see the doc-comment). 3060 = right/collapsed, 3061 = down/expanded.
-    return loadGlyphByIdSelf(theme, dir === 'right' ? 3060 : 3061);
+    return cloneBuffer(await loadGlyphByIdSelf(theme, dir === 'right' ? 3060 : 3061));
   });
 }
 
@@ -514,11 +518,11 @@ export async function composeGrowBox(
   inputTheme: ThemeInput,
   opts: { state?: ControlState } = {},
 ): Promise<PixelBuffer | null> {
-  return withThemeView(inputTheme, async theme => {
+  return cloneBuffer(await withThemeView(inputTheme, async theme => {
     const inactive = opts.state === 'inactive';
     if (inactive) return loadById(theme, 14334);
     return (await loadById(theme, 14333)) ?? (await loadById(theme, 14330));
-  });
+  }));
 }
 
 export interface ProgressOptions {
@@ -887,11 +891,16 @@ async function composeFaceButton(
   if (cicnBody?.kind === 'ready') {
     let paintedPixels = 0;
     const { buffer, side, sourceRect, copy } = cicnBody;
+    const bd = buffer.data, od = out.data;
     for (let y = 0; y < sourceRect.h; y++) for (let x = 0; x < sourceRect.w; x++) {
       if (!controlPointVisible(context, x + side, y + side)) continue;
-      const pixel = buffer.getPixel(x, y);
-      if (copy === 'masked' && pixel[3] === 0) continue;
-      out.setPixel(x + side, y + side, ...pixel); paintedPixels++;
+      const si = (y * buffer.width + x) * 4;
+      const alpha = bd[si + 3]!;
+      if (copy === 'masked' && alpha === 0) continue;
+      const di = ((y + side) * out.width + (x + side)) * 4;
+      if (di < 0 || di + 3 >= od.length) continue;
+      od[di] = bd[si]!; od[di + 1] = bd[si + 1]!; od[di + 2] = bd[si + 2]!; od[di + 3] = alpha;
+      paintedPixels++;
     }
     if (paintedPixels) mode5PaintStep = { ...cicnBody.step, bodyPaint: {
       branch: copy === 'masked' ? 'masked-copy' : 'unmasked-copy', sourceRect, sourceAssetUrl: cicnBody.sourceAssetUrl,
@@ -908,15 +917,17 @@ async function composeFaceButton(
     // Both insets share the original phase. The final face clip clears writes
     // outside the declared port; coverage counts the overlapping union once.
     for (const box of pixelBodyRects) fillPattern(out, box, pattern, { x: -phaseX, y: -phaseY });
-    const paintedPixels = pattern.width > 0 && pattern.height > 0 ? bodyWriteCount(out, pixelBodyRects, clip) : 0;
-    if (opts.trace && body.selection && paintedPixels) {
-      const unionRects = bodyRects.map(r => ({ x: Math.max(0, r.left), y: Math.max(0, r.top),
-        w: Math.max(0, Math.min(innerW, r.right) - Math.max(0, r.left)),
-        h: Math.max(0, Math.min(innerH, r.bottom) - Math.max(0, r.top)) })).filter(r => r.w > 0 && r.h > 0);
-      patternPaint = { branch: 'pattern-fill-union', coordinateSpace: 'face-local-before-ring',
-        unionRects, paintedPixels, sourceAssetUrl: body.selection.resource!.assetUrl,
-        sourceSize: [pattern.width, pattern.height], context,
-        phase: { basis: 'modern-composition-policy', offset: [phaseX, phaseY], originalPatternPhase: 'unverified' } };
+    if (opts.trace && body.selection) {
+      const paintedPixels = pattern.width > 0 && pattern.height > 0 ? bodyWriteCount(out, pixelBodyRects, clip) : 0;
+      if (paintedPixels) {
+        const unionRects = bodyRects.map(r => ({ x: Math.max(0, r.left), y: Math.max(0, r.top),
+          w: Math.max(0, Math.min(innerW, r.right) - Math.max(0, r.left)),
+          h: Math.max(0, Math.min(innerH, r.bottom) - Math.max(0, r.top)) })).filter(r => r.w > 0 && r.h > 0);
+        patternPaint = { branch: 'pattern-fill-union', coordinateSpace: 'face-local-before-ring',
+          unionRects, paintedPixels, sourceAssetUrl: body.selection.resource!.assetUrl,
+          sourceSize: [pattern.width, pattern.height], context,
+          phase: { basis: 'modern-composition-policy', offset: [phaseX, phaseY], originalPatternPhase: 'unverified' } };
+      }
     }
     out.drawOver(await composeControlBorder(resolved, innerW, innerH, opts, (x, y) => controlPointVisible(context, x, y)), 0, 0);
   } else if (faceEl.slice && (sourceBg || validBg)) {
@@ -926,7 +937,7 @@ async function composeFaceButton(
     // so transparent edge samples reveal the body without erasing earlier art.
     const [br, bgc, bb] = sourceBg ?? [cr, cg, cb];
     for (const r of bodyRects) out.fillRect({ x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }, br!, bgc!, bb!, 255);
-    if (cicnBody?.kind === 'missing' && sourceBg) {
+    if (opts.trace && cicnBody?.kind === 'missing' && sourceBg) {
       const paintedPixels = bodyWriteCount(out, pixelBodyRects, clip);
       if (paintedPixels) mode5PaintStep = { role: 'body-fill', requestedId: faceEl.bodyRequest!.resourceId, bodyMode: 5,
         requestedResourceType: 'cicn', basis: 'source-dispatch', usage: 'paint', action: 'missing',
@@ -1036,12 +1047,20 @@ async function composeControlBorder(resolved: ResolvedControlFace, width: number
     const policy = branch === 'copy' ? 'ordinary-raster' : equivalent ? 'equivalent-raster'
       : pixels === sampled ? 'sampled-companion' : 'compatibility-raster';
     const band = PixelBuffer.alloc(x1 - x0, y1 - y0);
+    const pd = pixels.data, bd = band.data, pw = pixels.width, bw = band.width;
     let opaqueUsed = false;
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      if (!visible(x, y)) continue;
-      const pixel = pixels.getPixel(sx + (x - dx) % rw, sy + (y - dy) % rh);
-      if (pixel[3] > 0) opaqueUsed = true;
-      band.setPixel(x - x0, y - y0, ...pixel);
+    for (let y = y0; y < y1; y++) {
+      const py = sy + (y - dy) % rh;
+      for (let x = x0; x < x1; x++) {
+        if (!visible(x, y)) continue;
+        const px = sx + (x - dx) % rw;
+        if (px < 0 || py < 0 || px >= pw || py >= pixels.height) continue;
+        const si = (py * pw + px) * 4;
+        const a = pd[si + 3]!;
+        if (a > 0) opaqueUsed = true;
+        const di = ((y - y0) * bw + (x - x0)) * 4;
+        bd[di] = pd[si]!; bd[di + 1] = pd[si + 1]!; bd[di + 2] = pd[si + 2]!; bd[di + 3] = a;
+      }
     }
     // FEAE's masked blits preserve earlier bands below transparent samples.
     out.drawOver(band, x0, y0);
@@ -1102,7 +1121,7 @@ async function composeBevelButtonWithTrace(theme: ThemeView, opts: BevelButtonOp
   }
   if (!face) return null; // → platinumBevelButton
   face = declaredBodyFace(theme, face, -reqId, opts.label ?? '', trace);
-  const faceOpts: FaceOptions = { composition, trace, fontSize: opts.fontSize!, minWidth: opts.minWidth ?? (opts.small ? 18 : 22) };
+  const faceOpts: FaceOptions = { composition, trace, fontSize: opts.fontSize!, minWidth: Math.max(0, Math.round(opts.minWidth ?? (opts.small ? 18 : 22))) };
   if (opts.label != null) faceOpts.label = opts.label;
   if (opts.disabled != null) faceOpts.disabled = opts.disabled;
   if (opts.fg != null) faceOpts.fg = opts.fg;
@@ -1242,7 +1261,7 @@ export function bufferToCanvas(buf: PixelBuffer, scale = 1): HTMLCanvasElement {
   canvas.width = buf.width;
   canvas.height = buf.height;
   const ctx = canvas.getContext('2d');
-  if (ctx) ctx.putImageData(buf.toImageData(), 0, 0);
+  if (ctx && buf.width > 0 && buf.height > 0) ctx.putImageData(buf.toImageData(), 0, 0);
   Object.assign(canvas.style, {
     width: `${buf.width * scale}px`,
     height: `${buf.height * scale}px`,

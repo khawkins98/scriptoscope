@@ -224,16 +224,7 @@ export const PF_ALERT: readonly PfAlertRow[] = [
 /** §3.5 the alert colour table and the aux-window flag bit. */
 export const PF_ALERT_TABLE = { type: 'actb', id: -14336, entry: 0, auxFlagBit: 4, source: '0x14cc0..0x14d18, 0x14c7a' } as const;
 
-/** One colour-table entry as the adapter supplies it: its value field, stored 16-bit channels and baked 8-bit colour. */
-export interface PfColorTableEntry { readonly value: number; readonly rgb16: readonly [number, number, number]; readonly rgb: readonly [number, number, number] }
-
-/** §3.5 CT1–CT4: "entry n" of a colour table is found by value (`0x10702`). */
-export const PF_COLOR_LOOKUP = {
-  byPosition: { id: 'CT1', source: '0x1070e..0x1071c' },
-  lastZero: { id: 'CT2', source: '0x1071e..0x10728' },
-  search: { id: 'CT3', source: '0x1072c..0x10748' },
-  stored: { id: 'CT4', source: '0x1074a..0x1075c, 0x14cf2..0x14d12' },
-} as const;
+export { PF_COLOR_LOOKUP, type PfColorTableEntry } from './dialogContent.js';
 
 
 export interface PfWidgetIdRow {

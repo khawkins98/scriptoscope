@@ -76,8 +76,31 @@ async function themeProvider(theme: ThemeView, tier: 'archive' | 'base', name: s
   const unmaskedSources = traceProvenance ? new Map<string, { assetUrl: string; derivedPath?: string }>() : undefined;
   const owner = { baseUrl: theme.origin, chainDepth };
   const elementEntries = Object.entries(theme.manifest.chromeElements ?? {});
-  const elements = elementEntries.map(([, element]) => element);
+  const elementsById = new Map<number, [string, ChromeElement][]>();
+  for (const pair of elementEntries) {
+    const cid = pair[1].sourceCicnId;
+    if (typeof cid === 'number' && Number.isFinite(cid)) {
+      let bucket = elementsById.get(cid);
+      if (!bucket) { bucket = []; elementsById.set(cid, bucket); }
+      bucket.push(pair);
+    }
+  }
+  const rawCicnsById = theme.inspector?.cicnResources ? (() => {
+    const m = new Map<number, NonNullable<NonNullable<ThemeView['inspector']>['cicnResources']>[number][]>();
+    for (const r of theme.inspector.cicnResources) {
+      if (!Number.isFinite(r.id)) continue;
+      let bucket = m.get(r.id);
+      if (!bucket) { bucket = []; m.set(r.id, bucket); }
+      bucket.push(r);
+    }
+    return m;
+  })() : undefined;
   const patternEntries = Object.entries(theme.manifest.patterns ?? {});
+  const firstPatternById = new Map<number, (typeof patternEntries)[number]>();
+  for (const pair of patternEntries) {
+    const pid = pair[1].sourcePpatId;
+    if (typeof pid === 'number' && Number.isFinite(pid) && pair[1].asset && !firstPatternById.has(pid)) firstPatternById.set(pid, pair);
+  }
   const icons = theme.inspector?.iconIndex ?? [];
   const validOccurrence = (r: { resourceIndex: number; byteLength: number }) => Number.isInteger(r.resourceIndex)
     && r.resourceIndex >= 0 && Number.isInteger(r.byteLength) && r.byteLength >= 0;
@@ -95,23 +118,24 @@ async function themeProvider(theme: ThemeView, tier: 'archive' | 'base', name: s
         if (traceProvenance) selections.set(key, { owner });
         return [key, { status: 'unknown', reason }];
       };
-      if (theme.inspector?.cicnResources) {
-        const raw = theme.inspector.cicnResources.filter(r => r.id === id);
-        const decoded = elements.filter(e => e.sourceCicnId === id && e.asset);
-        if (raw.length > 1 || raw.length === 1 && (!validOccurrence(raw[0]!) || decoded.length !== 1))
+      const matchingPairs = Number.isFinite(id) ? (elementsById.get(id) ?? []) : [];
+      const decodedPairs = matchingPairs.filter(([, e]) => e.asset);
+      if (rawCicnsById) {
+        const raw = Number.isFinite(id) ? (rawCicnsById.get(id) ?? []) : [];
+        if (raw.length > 1 || raw.length === 1 && (!validOccurrence(raw[0]!) || decodedPairs.length !== 1))
           return unknown('ambiguous or undecoded raw cicn occurrence');
-        if (raw.length === 0 && decoded.length) return unknown('cicn decoded asset contradicts raw census');
-        const el = decoded[0], occurrence = raw[0];
+        if (raw.length === 0 && decodedPairs.length) return unknown('cicn decoded asset contradicts raw census');
+        const el = decodedPairs[0]?.[1], occurrence = raw[0];
         if (el && occurrence && (el.byteProvenance && el.byteProvenance.cicnResourceIndex !== occurrence.resourceIndex
           || el.cicnSource && (el.cicnSource.id !== id || el.cicnSource.resourceIndex !== occurrence.resourceIndex
             || el.cicnSource.byteLength !== occurrence.byteLength)))
           return unknown('decoded cicn occurrence contradicts raw census');
       }
-      if (checkables && elements.filter(e => e.sourceCicnId === id).length > 1) return unknown('ambiguous cicn occurrence');
-      const selected = elementEntries.find(([, e]) => e.sourceCicnId === id && e.asset);
+      if (checkables && matchingPairs.length > 1) return unknown('ambiguous cicn occurrence');
+      const selected = decodedPairs[0];
       const el = selected?.[1];
       if (!el) {
-        if (checkables && elements.some(e => e.sourceCicnId === id)) return unknown('cicn occurrence has no decoded asset');
+        if (checkables && matchingPairs.length > 0) return unknown('cicn occurrence has no decoded asset');
         return null;
       }
       const status = el.samplingEquivalence?.status ?? null;
@@ -232,7 +256,7 @@ async function themeProvider(theme: ThemeView, tier: 'archive' | 'base', name: s
         if (life?.ended()) throw abortError();
         return [key, await binding.source.pixels()];
       }
-      const selected = patternEntries.find(([, e]) => e.sourcePpatId === id && e.asset);
+      const selected = Number.isFinite(id) ? firstPatternById.get(id) : undefined;
       const p = selected?.[1];
       const patternAsset = p?.asset, patternRaster = patternAsset ? theme.asset(patternAsset) : undefined;
       if (traceProvenance && p) {

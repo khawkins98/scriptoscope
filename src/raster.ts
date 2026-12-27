@@ -17,19 +17,21 @@ export type OutsideSource = 'transparent' | 'untouched';
 export interface Region { readonly width: number; readonly height: number; readonly bits: Uint8Array; }
 
 export function pixelIndex(p: Pick<Pixmap, 'width' | 'height'>, x: number, y: number): number {
-  return x < 0 || y < 0 || x >= p.width || y >= p.height ? -1 : (y * p.width + x) * 4;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return -1;
+  const ix = Math.floor(x), iy = Math.floor(y);
+  return ix < 0 || iy < 0 || ix >= p.width || iy >= p.height ? -1 : (iy * p.width + ix) * 4;
 }
 export function getPixel(p: Pixmap, x: number, y: number): Rgba | null {
   const i = pixelIndex(p, x, y);
   if (i < 0) return null;
   const d = p.data;
-  return { r: d[i]!, g: d[i + 1]!, b: d[i + 2]!, a: d[i + 3]! };
+  return { r: d[i] ?? 0, g: d[i + 1] ?? 0, b: d[i + 2] ?? 0, a: d[i + 3] ?? 0 };
 }
 export function readPixel(p: Pixmap, x: number, y: number): [number, number, number, number] {
   const i = pixelIndex(p, x, y);
   if (i < 0) return [0, 0, 0, 0];
   const d = p.data;
-  return [d[i]!, d[i + 1]!, d[i + 2]!, d[i + 3]!];
+  return [d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0, d[i + 3] ?? 0];
 }
 export function setPixel(p: Pixmap, x: number, y: number, r: number, g: number, b: number, a: number): void {
   const i = pixelIndex(p, x, y);
@@ -37,38 +39,88 @@ export function setPixel(p: Pixmap, x: number, y: number, r: number, g: number, 
   const d = p.data;
   d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a;
 }
+const packRgba = new Uint8ClampedArray(4);
+const packU32 = new Uint32Array(packRgba.buffer);
 export function solidRect(p: Pixmap, box: QdRect, c: Pick<Rgba, 'r' | 'g' | 'b'>, a = 255): void {
-  for (let y = box.top; y < box.bottom; y++) for (let x = box.left; x < box.right; x++) setPixel(p, x, y, c.r, c.g, c.b, a);
+  if (!Number.isFinite(box.left) || !Number.isFinite(box.top) || !Number.isFinite(box.right) || !Number.isFinite(box.bottom)) return;
+  const x0 = Math.max(0, Math.ceil(box.left)), y0 = Math.max(0, Math.ceil(box.top));
+  const x1 = Math.min(p.width, Math.ceil(box.right)), y1 = Math.min(p.height, Math.ceil(box.bottom));
+  if (x1 <= x0 || y1 <= y0) return;
+  const d = p.data;
+  if ((d.byteOffset & 3) === 0 && d.length >= p.width * p.height * 4) {
+    packRgba[0] = c.r; packRgba[1] = c.g; packRgba[2] = c.b; packRgba[3] = a;
+    const u32 = new Uint32Array(d.buffer, d.byteOffset, p.width * p.height);
+    const color = packU32[0]!;
+    if (x0 === 0 && x1 === p.width) u32.fill(color, y0 * p.width, y1 * p.width);
+    else for (let y = y0; y < y1; y++) u32.fill(color, y * p.width + x0, y * p.width + x1);
+    return;
+  }
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) setPixel(p, x, y, c.r, c.g, c.b, a);
 }
 export function fillRect(p: Pixmap, box: PixRect, r: number, g: number, b: number, a = 255): void {
   solidRect(p, rectXYWH(box.x, box.y, box.w, box.h), { r, g, b }, a);
 }
 export function axisLine(p: Pixmap, c: Rgba, x0: number, y0: number, x1: number, y1: number): void {
   if (x0 !== x1 && y0 !== y1) throw new Error('lineTo: diagonal lines are not specified for the engine');
-  const { r, g, b } = c;
-  for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
-    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) setPixel(p, x, y, r, g, b, 255);
+  if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) return;
+  solidRect(p, {
+    top: Math.floor(Math.min(y0, y1)),
+    left: Math.floor(Math.min(x0, x1)),
+    bottom: Math.floor(Math.max(y0, y1)) + 1,
+    right: Math.floor(Math.max(x0, x1)) + 1,
+  }, c, 255);
 }
 
 // Immediate writes preserve source alias order, including nonintegral addresses.
 function blit(dst: Pixmap, src: Pixmap, S: QdRect, D: QdRect, masked: boolean, outside: OutsideSource,
   clip?: (x: number, y: number) => boolean, undefinedPixels?: Uint8Array, clipped = false): void {
+  if (!Number.isFinite(D.left) || !Number.isFinite(D.top)
+      || (!clipped && (!Number.isFinite(D.right) || !Number.isFinite(D.bottom)
+        || !Number.isFinite(S.left) || !Number.isFinite(S.top) || !Number.isFinite(S.right) || !Number.isFinite(S.bottom)))) return;
   if (!clipped && (emptyRect(S) || emptyRect(D))) return;
-  const sw = S.right - S.left, sh = S.bottom - S.top, dw = clipped ? src.width : D.right - D.left, dh = clipped ? src.height : D.bottom - D.top;
+  const dLeft = Math.floor(D.left), dTop = Math.floor(D.top);
+  const dRight = clipped ? dLeft + src.width : Math.floor(D.right);
+  const dBottom = clipped ? dTop + src.height : Math.floor(D.bottom);
+  const sLeft = Math.floor(S.left), sTop = Math.floor(S.top);
+  const sw = Math.floor(S.right) - sLeft, sh = Math.floor(S.bottom) - sTop;
+  const dw = dRight - dLeft, dh = dBottom - dTop;
+  if (dw <= 0 || dh <= 0 || (!clipped && (sw <= 0 || sh <= 0))) return;
+  const dy0 = Math.max(0, dTop), dy1 = Math.min(dst.height, dBottom);
+  const dx0 = Math.max(0, dLeft), dx1 = Math.min(dst.width, dRight);
+  if (dy0 >= dy1 || dx0 >= dx1) return;
   const s = src.data, d = dst.data;
-  for (let row = 0; row < dh; row++) {
-    const sy = clipped ? row : S.top + Math.floor(row * sh / dh);
-    for (let col = 0; col < dw; col++) {
-      if (undefinedPixels?.[row * src.width + col] || clipped && !clip!(D.left + col, D.top + row)) continue;
-      const di = pixelIndex(dst, D.left + col, D.top + row);
-      if (di < 0) continue;
-      const si = clipped ? (row * src.width + col) * 4 : pixelIndex(src, S.left + Math.floor(col * sw / dw), sy);
+  if (!clipped && !masked && !undefinedPixels && sw === dw && sh === dh && s.buffer !== d.buffer
+      && s.length >= src.width * src.height * 4 && d.length >= dst.width * dst.height * 4
+      && Number.isSafeInteger(dLeft) && Number.isSafeInteger(dTop) && Number.isSafeInteger(sLeft) && Number.isSafeInteger(sTop)
+      && sLeft + (dx0 - dLeft) >= 0 && sTop + (dy0 - dTop) >= 0
+      && sLeft + (dx1 - dLeft) <= src.width && sTop + (dy1 - dTop) <= src.height) {
+    const colStart = dx0 - dLeft, span = (dx1 - dx0) * 4;
+    for (let dy = dy0; dy < dy1; dy++) {
+      const row = dy - dTop;
+      const si = ((sTop + row) * src.width + (sLeft + colStart)) * 4;
+      const di = (dy * dst.width + dx0) * 4;
+      d.set(s.subarray(si, si + span), di);
+    }
+    return;
+  }
+  const oneToOne = !clipped && sw === dw && sh === dh
+    && Number.isSafeInteger(dLeft) && Number.isSafeInteger(dTop) && Number.isSafeInteger(sLeft) && Number.isSafeInteger(sTop);
+  for (let dy = dy0; dy < dy1; dy++) {
+    const row = dy - dTop;
+    const sy = clipped ? row : oneToOne ? sTop + row : sTop + Math.min(sh - 1, Math.floor(row * sh / dh));
+    const syValid = sy >= 0 && sy < src.height;
+    for (let dx = dx0; dx < dx1; dx++) {
+      const col = dx - dLeft;
+      if (undefinedPixels?.[row * src.width + col] || (clipped && !clip!(dx, dy))) continue;
+      const di = (dy * dst.width + dx) * 4;
+      const sx = clipped ? col : oneToOne ? sLeft + col : sLeft + Math.min(sw - 1, Math.floor(col * sw / dw));
+      const si = syValid && sx >= 0 && sx < src.width ? (sy * src.width + sx) * 4 : -1;
       if (si < 0) {
         if (!masked && outside === 'transparent') d[di] = d[di + 1] = d[di + 2] = d[di + 3] = 0;
       } else {
-        const alpha = s[si + 3]!;
+        const alpha = s[si + 3] ?? 0;
         if (masked && alpha === 0) continue;
-        d[di] = s[si]!; d[di + 1] = s[si + 1]!; d[di + 2] = s[si + 2]!; d[di + 3] = clipped ? s[si + 3]! : alpha;
+        d[di] = s[si] ?? 0; d[di + 1] = s[si + 1] ?? 0; d[di + 2] = s[si + 2] ?? 0; d[di + 3] = alpha;
       }
     }
   }
@@ -122,14 +174,33 @@ export function sourceLines(dst: Pixmap, mask: Pixmap, colours: Pixmap, S: QdRec
 
 const mod = (x: number, n: number): number => ((x % n) + n) % n;
 function patternRect(dst: Pixmap, D: QdRect, pattern: Pixmap, phase: QdPoint, clear?: { src: Pixmap; S: QdRect }): void {
-  if (emptyRect(clear?.S ?? D) || pattern.width <= 0 || pattern.height <= 0) return;
-  const d = dst.data, s = pattern.data, box = clear?.S ?? D;
-  for (let sy = box.top; sy < box.bottom; sy++) for (let sx = box.left; sx < box.right; sx++) {
-    if (clear) { const i = pixelIndex(clear.src, sx, sy); if (i >= 0 && clear.src.data[i + 3] !== 0) continue; }
-    const x = clear ? D.left + (sx - box.left) : sx, y = clear ? D.top + (sy - box.top) : sy;
-    const di = pixelIndex(dst, x, y), si = pixelIndex(pattern, mod(x - phase.x, pattern.width), mod(y - phase.y, pattern.height));
-    if (di < 0) continue;
-    d[di] = s[si]!; d[di + 1] = s[si + 1]!; d[di + 2] = s[si + 2]!; d[di + 3] = s[si + 3]!;
+  const box = clear?.S ?? D;
+  if (!Number.isFinite(D.left) || !Number.isFinite(D.top) || !Number.isFinite(D.right) || !Number.isFinite(D.bottom)
+      || !Number.isFinite(phase.x) || !Number.isFinite(phase.y)
+      || (clear && (!Number.isFinite(box.left) || !Number.isFinite(box.top) || !Number.isFinite(box.right) || !Number.isFinite(box.bottom)))) return;
+  if (emptyRect(box) || pattern.width <= 0 || pattern.height <= 0) return;
+  const dLeft = Math.floor(D.left), dTop = Math.floor(D.top);
+  const sLeft = Math.floor(box.left), sTop = Math.floor(box.top);
+  const dRight = clear ? dLeft + (Math.floor(box.right) - sLeft) : Math.floor(D.right);
+  const dBottom = clear ? dTop + (Math.floor(box.bottom) - sTop) : Math.floor(D.bottom);
+  const dy0 = Math.max(0, dTop), dy1 = Math.min(dst.height, dBottom);
+  const dx0 = Math.max(0, dLeft), dx1 = Math.min(dst.width, dRight);
+  if (dy0 >= dy1 || dx0 >= dx1) return;
+  const d = dst.data, s = pattern.data, pw = pattern.width, ph = pattern.height;
+  const px = Math.floor(phase.x), py = Math.floor(phase.y);
+  const cols = new Int32Array(dx1 - dx0);
+  for (let x = dx0; x < dx1; x++) cols[x - dx0] = mod(x - px, pw) * 4;
+  for (let y = dy0; y < dy1; y++) {
+    const rowOff = mod(y - py, ph) * pw * 4;
+    const sy = sTop + (y - dTop);
+    for (let x = dx0; x < dx1; x++) {
+      if (clear) {
+        const i = pixelIndex(clear.src, sLeft + (x - dLeft), sy);
+        if (i >= 0 && (clear.src.data[i + 3] ?? 0) !== 0) continue;
+      }
+      const di = (y * dst.width + x) * 4, si = rowOff + cols[x - dx0]!;
+      d[di] = s[si] ?? 0; d[di + 1] = s[si + 1] ?? 0; d[di + 2] = s[si + 2] ?? 0; d[di + 3] = s[si + 3] ?? 0;
+    }
   }
 }
 export function fillPattern(dst: Pixmap, D: QdRect, pattern: Pixmap, phase: QdPoint, trace?: EngineTrace, row?: string): void {
@@ -156,11 +227,25 @@ function maskRect(r: Region, box: QdRect, value: number): void {
 export function regionAddRect(r: Region, box: QdRect): void { maskRect(r, box, 1); }
 export function regionSubtractRect(r: Region, box: QdRect): void { maskRect(r, box, 0); }
 export function regionAddMappedMask(r: Region, src: Pixmap, S: QdRect, D: QdRect): void {
+  if (!Number.isFinite(S.left) || !Number.isFinite(S.top) || !Number.isFinite(S.right) || !Number.isFinite(S.bottom)
+      || !Number.isFinite(D.left) || !Number.isFinite(D.top) || !Number.isFinite(D.right) || !Number.isFinite(D.bottom)) return;
   if (emptyRect(S) || emptyRect(D)) return;
-  for (let row = 0; row < D.bottom - D.top; row++) for (let col = 0; col < D.right - D.left; col++) {
-    const si = pixelIndex(src, S.left + Math.floor(col * (S.right - S.left) / (D.right - D.left)), S.top + Math.floor(row * (S.bottom - S.top) / (D.bottom - D.top)));
-    const x = D.left + col, y = D.top + row;
-    if (si >= 0 && src.data[si + 3] !== 0 && x >= 0 && y >= 0 && x < r.width && y < r.height) r.bits[y * r.width + x] = 1;
+  const dLeft = Math.floor(D.left), dTop = Math.floor(D.top);
+  const dRight = Math.floor(D.right), dBottom = Math.floor(D.bottom);
+  const dw = dRight - dLeft, dh = dBottom - dTop;
+  const sLeft = Math.floor(S.left), sTop = Math.floor(S.top);
+  const sw = Math.floor(S.right) - sLeft, sh = Math.floor(S.bottom) - sTop;
+  if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
+  const dy0 = Math.max(0, dTop), dy1 = Math.min(r.height, dBottom);
+  const dx0 = Math.max(0, dLeft), dx1 = Math.min(r.width, dRight);
+  for (let dy = dy0; dy < dy1; dy++) {
+    const row = dy - dTop;
+    const sy = sTop + Math.min(sh - 1, Math.floor(row * sh / dh));
+    for (let dx = dx0; dx < dx1; dx++) {
+      const col = dx - dLeft;
+      const si = pixelIndex(src, sLeft + Math.min(sw - 1, Math.floor(col * sw / dw)), sy);
+      if (si >= 0 && (src.data[si + 3] ?? 0) !== 0) r.bits[dy * r.width + dx] = 1;
+    }
   }
 }
 /** The masked source repeated 1:1 at its own pitch on both axes, clipped to `D`: forward from D's top-left,
@@ -193,13 +278,37 @@ export function iconBlit(dst: Pixmap, icon: IconSource, S: QdRect, D: QdRect, tr
 }
 
 export function drawOver(dst: Pixmap, src: Pixmap, dx: number, dy: number, clip?: PixRect): void {
-  for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) {
-    if (clip && (dx + x < clip.x || dy + y < clip.y || dx + x >= clip.x + clip.w || dy + y >= clip.y + clip.h)) continue;
-    const [r, g, b, a] = readPixel(src, x, y);
-    if (a === 0) continue;
-    if (a === 255) { setPixel(dst, dx + x, dy + y, r, g, b, 255); continue; }
-    const [dr, dg, db, da] = readPixel(dst, dx + x, dy + y), sa = a / 255;
-    setPixel(dst, dx + x, dy + y, Math.round(r * sa + dr * (1 - sa)), Math.round(g * sa + dg * (1 - sa)), Math.round(b * sa + db * (1 - sa)), Math.max(a, da));
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  const ox = Math.floor(dx), oy = Math.floor(dy);
+  let x0 = Math.max(0, -ox), y0 = Math.max(0, -oy);
+  let x1 = Math.min(src.width, dst.width - ox), y1 = Math.min(src.height, dst.height - oy);
+  if (clip) {
+    if (!Number.isFinite(clip.x) || !Number.isFinite(clip.y) || !Number.isFinite(clip.w) || !Number.isFinite(clip.h)) return;
+    x0 = Math.max(x0, Math.ceil(clip.x - dx));
+    y0 = Math.max(y0, Math.ceil(clip.y - dy));
+    x1 = Math.min(x1, Math.ceil(clip.x + clip.w - dx));
+    y1 = Math.min(y1, Math.ceil(clip.y + clip.h - dy));
+  }
+  if (x0 >= x1 || y0 >= y1) return;
+  const s = src.data, d = dst.data, sw = src.width, dw = dst.width;
+  for (let y = y0; y < y1; y++) {
+    let si = (y * sw + x0) * 4;
+    let di = ((oy + y) * dw + (ox + x0)) * 4;
+    for (let x = x0; x < x1; x++, si += 4, di += 4) {
+      const a = s[si + 3] ?? 0;
+      if (a === 0) continue;
+      const r = s[si] ?? 0, g = s[si + 1] ?? 0, b = s[si + 2] ?? 0;
+      if (a === 255) {
+        d[di] = r; d[di + 1] = g; d[di + 2] = b; d[di + 3] = 255;
+        continue;
+      }
+      const sa = a / 255, inv = 1 - sa;
+      d[di] = Math.round(r * sa + (d[di] ?? 0) * inv);
+      d[di + 1] = Math.round(g * sa + (d[di + 1] ?? 0) * inv);
+      d[di + 2] = Math.round(b * sa + (d[di + 2] ?? 0) * inv);
+      const da = d[di + 3] ?? 0;
+      d[di + 3] = a > da ? a : da;
+    }
   }
 }
 export function nineSlice(dst: Pixmap, src: Pixmap, S: PixRect, ins: { l: number; t: number; r: number; b: number }, D: PixRect, mode: 'stretch' | 'tile' = 'stretch'): void {

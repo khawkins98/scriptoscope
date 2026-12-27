@@ -151,6 +151,9 @@ function paintHeaderSurface(port: Pixmap, input: HeaderSurfacePaintInput, prepar
     : samplingEquivalent ? 'equivalent-current-display' : 'unverified';
   const reject = (unsupported: HeaderSurfaceUnsupportedReason): HeaderSurfacePaintResult => ({ painted: false, unsupported, lineSampling, sampledRegions: [] });
   if (!plan.effectiveClip) return reject('unknown-clip');
+  if (nonempty(clip) && (port.width < clip.x + clip.w || port.height < clip.y + clip.h)) {
+    throw new RangeError('Header port is smaller than effective clip');
+  }
   if (plan.kind === 'window-header' && plan.requestedRect.x === -1 && plan.requestedRect.y === -1) return reject('special-window-origin');
   const sourceRejection = headerSourceRejection(source, geometry);
   if (sourceRejection) return reject(sourceRejection);
@@ -209,8 +212,8 @@ export function planHeaderColumns(input: HeaderColumnsInput): HeaderColumnsPlan 
   const x = validBg ? bg[0] : text ? Math.max(0, Math.min(source.width - 1, text[0] - C.textSampleOffset)) : corner;
   const y = validBg ? bg[1] : text ? Math.max(0, Math.min(source.height - 1, text[1])) : corner;
   const background = getPixel(source, x, y) ?? { r: 0, g: 0, b: 0, a: 0 };
-  const height = Math.max(C.minHeight, input.height ?? (source.height <= C.maxTemplateHeight ? source.height : C.defaultHeight));
-  const columns = (input.columns ?? C.defaults).map(column => ({ ...column }));
+  const height = Math.max(C.minHeight, Math.round(input.height ?? (source.height <= C.maxTemplateHeight ? source.height : C.defaultHeight)));
+  const columns = (input.columns ?? C.defaults).map(column => ({ ...column, width: Math.max(0, Math.round(column.width)) }));
   const luminance = background.r * C.luminance[0] + background.g * C.luminance[1] + background.b * C.luminance[2];
   return { width: columns.reduce((sum, col) => sum + col.width, 0), height, corner, side, tile: !!slice?.tile,
     background, fontSize: Math.max(C.minFont, Math.round(height * C.fontFactor)), foreground: luminance < C.contrastThreshold ? C.light : C.dark, columns };
@@ -225,6 +228,7 @@ function drawColumnCell(port: PixelBuffer, source: Pixmap, plan: HeaderColumnsPl
 export function drawHeaderColumns(port: Pixmap, input: HeaderColumnsPaintInput): void {
   let x = 0;
   for (const [index, column] of input.plan.columns.entries()) {
+    if (column.width <= 0) continue;
     const cell = PixelBuffer.alloc(column.width, input.plan.height);
     drawColumnCell(cell, input.source, input.plan);
     const glyph = input.glyphs[index];

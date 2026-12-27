@@ -6,9 +6,16 @@ export type { PixRect } from './raster.js';
 
 /** Public pixel value; painting is implemented by the shared immediate raster backend. */
 export class PixelBuffer implements Pixmap {
+  readonly width: number;
+  readonly height: number;
   readonly data: Uint8ClampedArray;
-  constructor(readonly width: number, readonly height: number, data?: Uint8ClampedArray) {
-    this.data = data ?? new Uint8ClampedArray(width * height * 4);
+  constructor(width: number, height: number, data?: Uint8ClampedArray) {
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 0 || height < 0) {
+      throw new RangeError(`Invalid PixelBuffer dimensions: ${width}x${height}`);
+    }
+    this.width = Math.trunc(width);
+    this.height = Math.trunc(height);
+    this.data = data ?? new Uint8ClampedArray(this.width * this.height * 4);
     registerPixelBuffer(this);
   }
   static alloc(width: number, height: number): PixelBuffer { return new PixelBuffer(width, height); }

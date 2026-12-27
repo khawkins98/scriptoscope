@@ -215,3 +215,24 @@ test('resource ids are table-derived: the AC5 icon-blit set equals both orientat
   for (const id of blit) assert.ok(engineIconBlitCicnIds().includes(id), 'the engine-wide loader set includes the scroll-bar set');
   assert.ok(blit.has(-8286) && blit.has(-8286 + 18) && blit.has(-8285 - 1) && blit.has(-8288 + 22 - 4));
 });
+
+test('value < min and proportional minLen > trackLen bound offscreen segment allocation to visible port', () => {
+  const e = fork1138();
+  const out = port(120, 16);
+  const under = drawScrollbar(out, chainOf(e), { rect: H120, hilite: 0, min: 10, max: 13, value: 9, finderWindow: true, options: { proportional: 1 } });
+  assert.equal(under.drawn, true);
+  assert.ok(under.geometry.Th.left > 1_000_000_000, 'unsigned 32-bit §5.7 thumb offset is preserved in geometry');
+  // Offscreen thumb (> 2^30) must not wrap (Ds + De) >> 1 negative and smear cap lines over arrows.
+  const inRange = port(120, 16);
+  drawScrollbar(inRange, chainOf(e), { rect: H120, hilite: 0, min: 10, max: 13, value: 13, finderWindow: true, options: { proportional: 1 } });
+  assert.deepEqual(Array.from(out.data.slice(0, 15 * 4)), Array.from(inRange.data.slice(0, 15 * 4)));
+
+  const shortOut = port(40, 16);
+  const shortProp = drawScrollbar(shortOut, chainOf(e), {
+    rect: rect(0, 0, 16, 40), hilite: 0, min: 0, max: 100, value: 50,
+    finderWindow: true, options: { proportional: 1 },
+  });
+  assert.equal(shortProp.drawn, true);
+  assert.equal(shortProp.geometry.state.proportional, true);
+  assert.ok(shortProp.geometry.len > 10);
+});

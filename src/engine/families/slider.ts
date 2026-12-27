@@ -22,7 +22,7 @@ import type { EngineTrace } from '../trace.js';
 import type { ResourceChain, ResourceHit } from '../resources/chain.js';
 import type { IconSource } from '../../raster.js';
 import { emptyRect, insetRect, offsetRect, rect } from '../qd/rect.js';
-import { transferBits } from '../../raster.js';
+import { solidRect, transferBits } from '../../raster.js';
 import { tileBlit } from '../../raster.js';
 import { axis, alongLength, pixmapBounds, type Axis } from '../qd/axis.js';
 import { expandIdGrid } from '../resources/ids.js';
@@ -322,7 +322,7 @@ export function drawSlider(port: Pixmap, chain: ResourceChain, record: SliderRec
       case 'O4': {
         trace?.drawOps.push({ op: 'erase', row: 'O4,OS4', dst: R });
         const { r, g, b, a } = opts.background;
-        for (let i = 0; i < w * h; i++) off.data.set([r, g, b, a], i * 4);
+        if (r !== 0 || g !== 0 || b !== 0 || a !== 0) solidRect(off, rect(0, 0, h, w), opts.background, a);
         break;
       }
       case 'O5': drawTrack(chain, st, ax, off, local, blit, trace); break;

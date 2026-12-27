@@ -102,10 +102,10 @@ function nominalAscent(actualAscent: number, style: TitleFontStyle): number {
 }
 
 function textMetrics(ctx: CanvasRenderingContext2D, text: string, style: TitleFontStyle, request?: TitleRequest): TextMetrics {
-  setStyle(ctx, style);
   const last = request?.last;
   if (last?.text === text && last.style.family === style.family && last.style.size === style.size &&
       last.style.bold === style.bold && last.style.spacing === style.spacing) return last.metrics;
+  setStyle(ctx, style);
   const measured = ctx.measureText(text);
   if (request) request.last = { text, style: { ...style }, metrics: measured };
   return measured;
@@ -213,7 +213,7 @@ export function resolveTitleStyle(text: string, px: number,
         const pen = translated(x, horizontal.origin), baselineRow = translated(baseline, vertical.origin);
         setStyle(tile.ctx, style);
         tile.ctx.textBaseline = 'alphabetic';
-        tile.ctx.clearRect(0, 0, TILE_WIDTH, TILE_HEIGHT);
+        tile.ctx.clearRect(0, 0, horizontal.size, vertical.size);
         tile.ctx.fillStyle = '#000000';
         tile.ctx.globalAlpha = 1;
         tile.ctx.fillText(text, pen, baselineRow);
@@ -284,7 +284,7 @@ export function paintTitle(target: PixelBuffer, text: string, px: number, hex: s
         const end = Math.min(column + QUERY_WIDTH, endX);
         const horizontal = paintInterval(column, end, bounds.metricLeft, bounds.metricRight, TILE_WIDTH);
         setStyle(ctx, style);
-        ctx.clearRect(0, 0, TILE_WIDTH, TILE_HEIGHT);
+        ctx.clearRect(0, 0, horizontal.size, vertical.size);
         ctx.fillStyle = hex;
         ctx.globalAlpha = 1;
         ctx.fillText(text, translated(x, horizontal.origin), translated(baseline, vertical.origin));
