@@ -6,6 +6,12 @@ import { chromium } from '@playwright/test';
 
 const origin = process.env.PERF_URL ?? 'http://127.0.0.1:5173';
 const selection = process.env.PERF_THEMES ?? 'dolphin-som,platinum-8';
+try {
+  const preflight = await fetch(origin, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+  await preflight.body?.cancel();
+} catch (cause) {
+  throw new Error(`Benchmark target ${origin} is unreachable. Start "npm run dev" first or set PERF_URL.`, { cause });
+}
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });

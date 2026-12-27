@@ -24,6 +24,7 @@ export function wireSchemeDrop({ handle, dropTarget, switcher, statusEl }) {
   let active = true;
   let generation = 0;
   const owners = new Set();
+  const byRef = new Map();
   const zone = attachThemeDropZone(dropTarget, {
     onFile: async (file) => {
       const token = ++generation;
@@ -40,26 +41,56 @@ export function wireSchemeDrop({ handle, dropTarget, switcher, statusEl }) {
       }
 
       if (!active || token !== generation) { theme.dispose(); return; }
-      owners.add(theme);
       const ref = `${REF_PREFIX}${file.name}`;
+      owners.add(theme);
+      byRef.set(ref, theme);
       handle.registerTheme(ref, theme);
 
-      if (switcher) {
-        // Drop newer wins: if the same file was dropped before, replace the old option's label
-        // rather than appending a duplicate. The resolver cache was overwritten by registerTheme.
-        let opt = switcher.querySelector(`option[value="${CSS.escape(ref)}"]`);
-        if (!opt) {
-          opt = document.createElement('option');
-          opt.value = ref;
-          switcher.appendChild(opt);
+      let committed = false;
+      const onRetheme = (e) => {
+        if (e.detail?.ref === ref && byRef.get(ref) === theme) committed = true;
+      };
+      handle.addEventListener?.('retheme', onRetheme);
+      try {
+        if (switcher) {
+          // Drop newer wins: if the same file was dropped before, replace the old option's label
+          // rather than appending a duplicate. The resolver cache was overwritten by registerTheme.
+          let opt = switcher.querySelector(`option[value="${CSS.escape(ref)}"]`);
+          if (!opt) {
+            opt = document.createElement('option');
+            opt.value = ref;
+            switcher.appendChild(opt);
+          }
+          opt.textContent = `📂 ${file.name}`;
+          switcher.value = ref;
+          switcher.dispatchEvent(new Event('change', { bubbles:true }));
+          await handle.whenReady();
+        } else {
+          // No switcher in this page — apply directly via the handle's retheme.
+          await handle.retheme(ref);
         }
-        opt.textContent = `📂 ${file.name}`;
-        switcher.value = ref;
-        switcher.dispatchEvent(new Event('change', { bubbles:true }));
-        await handle.whenReady();
-      } else {
-        // No switcher in this page — apply directly via the handle's retheme.
-        await handle.retheme(ref);
+      } catch (err) {
+        if (!active || token !== generation) return;
+        setStatus('err', `Couldn't apply “${file.name}” — ${err?.message ?? err}`);
+        console.error('[demo] retheme failed:', err);
+        return;
+      } finally {
+        handle.removeEventListener?.('retheme', onRetheme);
+      }
+
+      if (committed && active && handle.activeRef === ref && byRef.get(ref) === theme) {
+        if (!switcher && token === generation) {
+          for (const key of [...byRef.keys()]) {
+            if (key !== ref) byRef.delete(key);
+          }
+        }
+        const keep = new Set(byRef.values());
+        for (const owned of [...owners]) {
+          if (!keep.has(owned)) {
+            owners.delete(owned);
+            owned.dispose();
+          }
+        }
       }
 
       if (!active || token !== generation) return;
@@ -73,6 +104,6 @@ export function wireSchemeDrop({ handle, dropTarget, switcher, statusEl }) {
   return {
     detach() { active=false; ++generation; zone.detach(); },
     // Call only after the host has released its dependent faces.
-    disposeThemes() { for(const theme of owners)theme.dispose(); owners.clear(); },
+    disposeThemes() { byRef.clear(); for(const theme of owners)theme.dispose(); owners.clear(); },
   };
 }

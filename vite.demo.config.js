@@ -24,6 +24,8 @@ export default defineConfig({
   // using the same import path the landing models for consumers.
   resolve: {
     alias: {
+      '@khawkins98/scriptoscope/declarative': resolve(import.meta.dirname, 'src/declarative/index.ts'),
+      '@khawkins98/scriptoscope/renderer': resolve(import.meta.dirname, 'src/renderer.ts'),
       '@khawkins98/scriptoscope': resolve(import.meta.dirname, 'src/index.ts'),
     },
   },

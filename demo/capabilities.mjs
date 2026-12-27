@@ -46,15 +46,19 @@ function schedule(action) {
     $('main').setAttribute('aria-busy', 'true');
     try {
       await action();
+      if (disposed) return;
       $('load-status').textContent = promotionFailures.length
         ? `Partial results · ${promotionFailures.map(error => `${error.kind}: ${error.message}`).join('; ')}`
         : `Ready · ${themes.find(t => t.slug === slug)?.name ?? slug} · standalone theme, no base scheme`;
     } catch (error) {
+      if (disposed) return;
       $('load-status').textContent = `Could not finish these examples: ${error.message ?? error}. Choose a scheme to retry.`;
       console.error('[capabilities]', error);
     } finally {
-      $('main').removeAttribute('aria-busy');
-      updateOverflowFocus();
+      if (!disposed) {
+        $('main').removeAttribute('aria-busy');
+        updateOverflowFocus();
+      }
     }
   });
   return work;
@@ -205,14 +209,14 @@ async function assets() {
     $('patterns').append(figure);
   }
   $('asset-evidence').textContent = json({ source: themes.find(t => t.slug === slug)?.source,
-    baseChain: theme.base ? 'Present' : 'None', displayPolicy: source.manifest.displayProfile?.policy ?? 'Default loader policy (no explicit displayProfile supplied)',
+    baseChain: theme.base ? 'Present' : 'None', displayPolicy: source.manifest.displayProfile?.id ?? 'Default loader policy (no explicit displayProfile supplied)',
     windowKinds: Object.keys(source.manifest.windowTypes), chromeCatalogEntries: Object.keys(source.manifest.chromeElements).length,
     decodedIcons: icons?.length ?? 'unknown', decodedPatterns: patterns.map(([key]) => key),
     note: 'Catalog counts are availability observations, not implemented-family or native-fidelity counts.' });
 }
 
 function mountOptions() {
-  return { root: $('live-root'), themeBaseUrl: baseUrl, themes, pageThemeDefault: slug,
+  return { root: $('live-root'), resolver, themeBaseUrl: baseUrl, themes, pageThemeDefault: slug,
     bootAffordance: 'none', rejectOnEmptyMount: true,
     onPromoteError: error => { promotionFailures.push({ kind: error.kind, message: String(error.cause) }); } };
 }
@@ -224,8 +228,14 @@ async function selectTheme(next) {
   theme = loaded;
   source = loaded.source ?? loaded;
   slug = next;
-  if (!mount) mount = await mountExplicitPage(mountOptions());
-  else await mount.retheme(slug);
+  if (!mount) {
+    const mounted = await mountExplicitPage(mountOptions());
+    if (disposed) { mounted.disconnect(); return; }
+    mount = mounted;
+  } else {
+    await mount.retheme(slug);
+    if (disposed) return;
+  }
   const url = new URL(location.href);
   url.searchParams.set('theme', slug);
   history.replaceState(null, '', url);
@@ -236,9 +246,13 @@ async function selectTheme(next) {
   if ([...$('window-kind').options].some(o => o.value === previousKind)) $('window-kind').value = previousKind;
   else if ([...$('window-kind').options].some(o => o.value === 'document-window')) $('window-kind').value = 'document-window';
   await windowPreview();
+  if (disposed) return;
   await states();
+  if (disposed) return;
   await headers();
+  if (disposed) return;
   await assets();
+  if (disposed) return;
   $('integration-config').textContent = `const handle = await mountExplicitPage({\n  themeBaseUrl: ${JSON.stringify(baseUrl)},\n  pageThemeDefault: ${JSON.stringify(slug)},\n  themes, // Your catalog, including source filenames\n  root: document.querySelector('#your-content'),\n});\nawait handle.retheme(${JSON.stringify(slug)});\n// After the last consumer unmounts:\nhandle.disconnect();`;
 }
 

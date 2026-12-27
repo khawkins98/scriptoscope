@@ -45,13 +45,17 @@ if (params.has('theme')) {
   });
   let selectedTheme = null;
   let rebuilding = false;
+  let disposed = false;
+  const life = new AbortController();
   let lastWidth = space.clientWidth;
   let pending = Promise.resolve();
 
   // Serialize rethemes, reset and responsive layout so an async theme load
   // never repaints a host while reassembly is replacing it.
   function run(update) {
+    if (disposed) return pending;
     pending = pending.then(async () => {
+      if (disposed) return;
       const focusedControl = [reset, retry, ...schemeButtons].includes(document.activeElement)
         ? document.activeElement : null;
       reset.disabled = true;
@@ -63,17 +67,20 @@ if (params.has('theme')) {
       try {
         await update();
       } catch (error) {
+        if (disposed) return;
         status.textContent = 'Could not update the windows. Please try again.';
         errorMessage.hidden = false;
         console.warn('[scriptoscope] Advertisement chrome unavailable:', error);
       } finally {
-        reset.disabled = false;
-        retry.disabled = false;
-        collage.inert = false;
-        collage.removeAttribute('aria-busy');
-        for (const button of schemeButtons) button.disabled = false;
-        if (focusedControl && document.activeElement === document.body) {
-          focusedControl.focus({ preventScroll: true });
+        if (!disposed) {
+          reset.disabled = false;
+          retry.disabled = false;
+          collage.inert = false;
+          collage.removeAttribute('aria-busy');
+          for (const button of schemeButtons) button.disabled = false;
+          if (focusedControl && document.activeElement === document.body) {
+            focusedControl.focus({ preventScroll: true });
+          }
         }
       }
     });
@@ -93,6 +100,7 @@ if (params.has('theme')) {
   // Reuse decoded themes on reset. Unmount restores even closed/shaded panels'
   // source elements; promotion restores geometry while keeping the chosen scheme.
   async function reassemble(nextTheme = selectedTheme) {
+    if (disposed) return;
     lastWidth = space.clientWidth;
     const scale = lastWidth / 500;
     collage.style.setProperty('--portrait-scale', String(scale));
@@ -120,13 +128,18 @@ if (params.has('theme')) {
     portrait.style.setProperty('--collage-progress', '0');
     if (loadingLabel) loadingLabel.textContent = 'Unpacking the original schemes…';
     const loads = new Map(slugs.map(slug => [slug, resolver.load(slug).then(theme => {
+      if (disposed) return theme;
       decoded += 1;
       portrait.style.setProperty('--collage-progress', String(decoded / slugs.length));
       if (loadingLabel) loadingLabel.textContent = `Unpacking the original schemes… ${decoded} of ${slugs.length}`;
       return theme;
     })]));
     const promote = async (panel, theme) => {
-      const window = await ScriptoscopeWindow.promote(panel.el, { manager, theme });
+      const window = await ScriptoscopeWindow.promote(panel.el, { manager, theme, signal: life.signal });
+      if (disposed) {
+        window.unmount();
+        return window;
+      }
       window.host.dataset.scriptoscopeTheme = nextTheme ?? panel.theme;
       initialPositions.set(window.host, { left: window.host.style.left, top: window.host.style.top });
       return window;
@@ -154,8 +167,13 @@ if (params.has('theme')) {
       try {
         await Promise.all(panels.map((panel, index) => loads.get(nextTheme ?? panel.theme)
           .then(theme => (promotions = promotions.then(async () => {
-            if (!abandoned) mounted[index] = await promote(panel, theme);
+            if (!abandoned && !disposed) mounted[index] = await promote(panel, theme);
           })))));
+        if (disposed) {
+          for (const window of mounted) window?.unmount();
+          initialPositions.clear();
+          return;
+        }
         windows = mounted;
         assembled();
       } catch (error) {
@@ -167,21 +185,31 @@ if (params.has('theme')) {
         throw error;
       } finally {
         rebuilding = false;
-        portrait.dataset.revealing = '';
-        delete portrait.dataset.loading;
-        setTimeout(() => { delete portrait.dataset.revealing; }, 500);
+        if (!disposed) {
+          portrait.dataset.revealing = '';
+          delete portrait.dataset.loading;
+          setTimeout(() => { delete portrait.dataset.revealing; }, 500);
+        }
       }
       return;
     }
     // Resolve before teardown: a failed fetch must leave the current face intact.
     const resolved = await Promise.all(panels.map(panel => loads.get(nextTheme ?? panel.theme)));
+    if (disposed) return;
     rebuilding = true;
     try {
       for (const window of windows) window.unmount();
       windows = [];
       initialPositions.clear();
       for (const [index, panel] of panels.entries()) {
+        if (disposed) break;
         windows.push(await promote(panel, resolved[index]));
+      }
+      if (disposed) {
+        for (const window of windows) window.unmount();
+        windows = [];
+        initialPositions.clear();
+        return;
       }
       assembled();
     } catch (error) {
@@ -235,7 +263,10 @@ if (params.has('theme')) {
         } else {
           // The window manager preserves positions, user sizes, shading and
           // closed windows. Only the chrome changes; the portrait stays live.
-          await manager.retheme(await resolver.load(slug));
+          const loadedTheme = await resolver.load(slug);
+          if (disposed) return;
+          await manager.retheme(loadedTheme, life.signal);
+          if (disposed) return;
           selectedTheme = slug;
           for (const window of windows) window.host.dataset.scriptoscopeTheme = slug;
           syncSelection();
@@ -251,9 +282,23 @@ if (params.has('theme')) {
 
   // Native-size windows keep pointer movement accurate at phone widths.
   let resizeTimer;
-  new ResizeObserver(() => {
+  const resizeObserver = new ResizeObserver(() => {
     if (space.clientWidth === lastWidth) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { void run(reassemble); }, 120);
-  }).observe(space);
+  });
+  resizeObserver.observe(space);
+
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted) return;
+    disposed = true;
+    life.abort();
+    clearTimeout(resizeTimer);
+    resizeObserver.disconnect();
+    for (const window of windows) window.unmount();
+    windows = [];
+    initialPositions.clear();
+    manager.dispose();
+    resolver.dispose();
+  });
 }

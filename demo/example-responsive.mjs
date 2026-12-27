@@ -1,3 +1,5 @@
+import { createOwnedThemeResolver } from '@khawkins98/scriptoscope';
+import { createPickerIconLoader } from '@khawkins98/scriptoscope/declarative';
 import { mountExplicitPage } from './explicit-host.mjs';
 
 // The renderer's width is its content width: real scheme borders add to it.
@@ -5,15 +7,19 @@ import { mountExplicitPage } from './explicit-host.mjs';
 // the actual painted border rather than scaling or clipping native pixels.
 export async function mountResponsiveExample(options, prepare = () => {}) {
   const facade = new EventTarget();
+  const resolver = options.resolver ?? createOwnedThemeResolver(options);
+  const loadIcon = options.loadIcon ?? (!options.resolver ? createPickerIconLoader(options) : undefined);
   const sources = [...document.querySelectorAll('.page [data-scriptoscope-window]')];
   sources.forEach((source, index) => { source.dataset.exampleResponsiveId = String(index); });
   const authoredWidths = new Map(sources.map(el => [el, el.getAttribute('data-scriptoscope-width')]));
   const authoredTitles = new Map(sources.map(el => [el, el.getAttribute('data-scriptoscope-title')]));
   const borders = new Map();
   let handle;
+  let desiredRef = options.pageThemeDefault;
   let running = false;
   let pending = false;
   let disposed = false;
+  let finalized = false;
   let viewportWidth = innerWidth;
   let timer;
 
@@ -21,6 +27,16 @@ export async function mountResponsiveExample(options, prepare = () => {}) {
     for (const [el, width] of authoredWidths) {
       if (width === null) el.removeAttribute('data-scriptoscope-width');
       else el.setAttribute('data-scriptoscope-width', width);
+    }
+  };
+  const finalizeDisconnect = () => {
+    if (finalized) return;
+    finalized = true;
+    if (!options.resolver) resolver.dispose();
+    restoreWidths();
+    for (const [source, title] of authoredTitles) {
+      if (title === null) source.removeAttribute('data-scriptoscope-title');
+      else source.setAttribute('data-scriptoscope-title', title);
     }
   };
   const measureBorders = () => {
@@ -55,6 +71,7 @@ export async function mountResponsiveExample(options, prepare = () => {}) {
   });
   const wire = () => {
     handle.addEventListener('retheme', event => {
+      if (event.detail?.ref) desiredRef = event.detail.ref;
       measureBorders();
       facade.dispatchEvent(new CustomEvent('retheme', { detail: event.detail }));
       if (overflows()) schedule();
@@ -66,19 +83,35 @@ export async function mountResponsiveExample(options, prepare = () => {}) {
     running = true;
     const focused = document.activeElement;
     try {
+      const currentRef = handle?.activeRef ?? desiredRef;
+      if (currentRef) desiredRef = currentRef;
       measureBorders();
-      handle.disconnect();
+      handle?.disconnect();
+      handle = undefined;
       fitWidths();
-      handle = await mountExplicitPage({...options, measureReusedSources:true});
-      if (disposed) { handle.disconnect(); return; }
+      const nextHandle = await mountExplicitPage({
+        ...options,
+        resolver,
+        ...(loadIcon ? { loadIcon } : {}),
+        ...(currentRef ? { pageThemeDefault: currentRef } : {}),
+        measureReusedSources: true,
+      });
+      if (disposed) { nextHandle.disconnect(); finalizeDisconnect(); return; }
+      handle = nextHandle;
+      if (handle.activeRef) desiredRef = handle.activeRef;
       wire();
       if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
     } catch (error) {
       // Teardown restores real HTML; keep it usable if a reload fails.
-      console.error('[examples] Could not reflow native windows:', error);
+      if (!disposed) console.error('[examples] Could not reflow native windows:', error);
     } finally {
       running = false;
-      if (pending) { pending = false; schedule(); }
+      if (disposed) {
+        finalizeDisconnect();
+      } else if (pending) {
+        pending = false;
+        schedule();
+      }
     }
   }
   function schedule() {
@@ -97,16 +130,23 @@ export async function mountResponsiveExample(options, prepare = () => {}) {
   window.addEventListener('resize', resize);
   prepare();
   try {
-    handle = await mountExplicitPage({...options, measureReusedSources:true});
+    handle = await mountExplicitPage({
+      ...options,
+      resolver,
+      ...(loadIcon ? { loadIcon } : {}),
+      measureReusedSources: true,
+    });
   } catch (error) {
     disposed = true;
     clearTimeout(timer);
     window.removeEventListener('resize', resize);
+    finalizeDisconnect();
     throw error;
   } finally {
     running = false;
   }
-  if (disposed) { handle.disconnect(); return; }
+  if (disposed) { handle.disconnect(); finalizeDisconnect(); return Object.assign(facade, { retheme: () => Promise.resolve(), disconnect: () => {} }); }
+  if (handle.activeRef) desiredRef = handle.activeRef;
   wire();
   measureBorders();
   if (pending || overflows()) {
@@ -115,17 +155,16 @@ export async function mountResponsiveExample(options, prepare = () => {}) {
     await reflow();
   }
   return Object.assign(facade, {
-    retheme: ref => handle.retheme(ref),
+    retheme: ref => {
+      desiredRef = ref;
+      return handle?.retheme(ref);
+    },
     disconnect: () => {
       disposed = true;
       clearTimeout(timer);
       window.removeEventListener('resize', resize);
-      handle.disconnect();
-      restoreWidths();
-      for (const [source, title] of authoredTitles) {
-        if (title === null) source.removeAttribute('data-scriptoscope-title');
-        else source.setAttribute('data-scriptoscope-title', title);
-      }
+      handle?.disconnect();
+      if (!running) finalizeDisconnect();
     },
   });
 }
