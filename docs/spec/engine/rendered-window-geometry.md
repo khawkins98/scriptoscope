@@ -96,3 +96,10 @@ the shaded vertical extent using the same units and minimum as expanded
 sizing. Preserve the saved width and expanded cache behavior (#566).
 Restoring refits all bounded axes to the expanded frame. Avoid an additional
 paint when the requested size is already correct.
+
+For the built-in side strip the vertical extent is unchanged by collapse
+(UG1–UG3). Use the expanded extent to fit a bounded height before painting
+the shaded strip. On a new theme with both bounds this needs only the one
+expanded measurement and one shaded render. A cached extent needs no new
+measurement. Preserve the width-only caching rule and the existing behavior
+of all other kinds. Retain the saved width for restoration.

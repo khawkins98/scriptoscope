@@ -1565,38 +1565,37 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     // title and active state: the verify pass corrects any variant whose frame differs,
     // so every window of one type in a scheme shares one guess.
     const cacheKey = `${base}|${entry.opts.scale ?? 1}`;
-    let byTheme = this.extentCache.get(theme as object);
-    if (!byTheme) this.extentCache.set(theme as object, byTheme = new Map());
+    const cachedExtents = this.extentCache.get(theme as object);
+    const byTheme = cachedExtents ?? new Map<string, ChromeExtent>();
+    if (!cachedExtents) this.extentCache.set(theme as object, byTheme);
     if (collapsed || !outer) {
+      const expandedExtent = async (): Promise<ChromeExtent> => {
+        const cached = byTheme.get(cacheKey);
+        if (cached) return cached;
+        const expanded = await prepare(entry.opts, false);
+        const extent = measureExtent(getWindowGeometry(expanded)!);
+        byTheme.set(cacheKey, extent);
+        return extent;
+      };
+      if (collapsed && outer?.height !== undefined) {
+        const selected = resolveWindowSelection(themeView(theme), slug, state);
+        if (selected?.wt.model === 'corner-sprite' && SIDE_TITLED_TYPES.has(selected.renderedType)) {
+          // UG1–UG3: shading preserves the vertical extent. Fit the bar before painting
+          // and keep the expanded content width for restoration (#566, #698).
+          const opts = contentFor(entry.opts, { height: outer.height }, await expandedExtent());
+          return { win: await prepare(opts), collapsed, opts };
+        }
+      }
       const win = await prepare(entry.opts);
       const geometry = getWindowGeometry(win)!;
       if (!collapsed) return { win, collapsed, opts: entry.opts, extent: measureExtent(geometry) };
-      if (!outer) return { win, collapsed, opts: entry.opts };
-      const hidden = win.querySelector<HTMLElement>('.scriptoscope-content')!.hidden;
+      if (outer?.width === undefined) return { win, collapsed, opts: entry.opts };
       const extent = measureExtent(geometry);
       // Hidden frames still cache the expanded extent on a width bound (#542, #566).
       // Refit only when the shaded frame keeps the expanded horizontal extent.
       let width = geometry.body.w === 0 ? undefined : outer.width;
-      if (hidden && outer.width !== undefined) {
-        let full = byTheme.get(cacheKey);
-        if (!full) {
-          const expanded = await prepare(entry.opts, false);
-          full = measureExtent(getWindowGeometry(expanded)!);
-          byTheme.set(cacheKey, full);
-        }
-        if (full.x !== extent.x) width = undefined;
-      }
-      // A shaded built-in side bar retains its height. When both axes are empty,
-      // only the resolved type distinguishes it from a zero-width top bar.
-      if (hidden && outer.height !== undefined && geometry.body.w === 0) {
-        const side = geometry.body.h > 0 ||
-          SIDE_TITLED_TYPES.has(resolveWindowSelection(themeView(theme), slug, state)?.renderedType ?? '');
-        if (side) {
-          const opts = contentFor(entry.opts, { height: outer.height }, extent);
-          const fits = Math.round(opts.height!) * geometry.scale === geometry.body.h;
-          return { win: fits ? win : await prepare(opts), collapsed, opts };
-        }
-      }
+      if (win.querySelector<HTMLElement>('.scriptoscope-content')!.hidden &&
+          (await expandedExtent()).x !== extent.x) width = undefined;
       const opts = width === undefined ? entry.opts : contentFor(entry.opts, { width }, extent);
       return { win: opts.width === entry.opts.width ? win : await prepare(opts), collapsed, opts };
     }
