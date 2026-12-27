@@ -5,18 +5,23 @@ import type { ThemeBootstrapOpts } from './theme.js';
 
 /** Per-picker lightweight cache. Values are self-contained PNG data URLs, so
  * retained OFF-mode tiles need no global blob lifetime or full theme cache. */
-export function createPickerIconLoader(opts: ThemeBootstrapOpts) {
+export function createPickerIconLoader(opts: ThemeBootstrapOpts = {}): (slug: string, primaryId: number, fallbackId: number) => Promise<string | null> {
   const displayProfile = opts.displayProfile;
   displayRealizer(displayProfile);
+  const themeBaseUrl = opts.themeBaseUrl ?? '/themes';
+  const normalizeUrl = (u: string): string => u.replace(/\/+$/, '') || u;
+  const resolveUrl = (ref: string): string => normalizeUrl(themeRefToUrl(ref, themeBaseUrl));
+  const slugOfUrl = (url: string): string => url.replace(/\/+$/, '').split('/').pop() ?? '';
+  const baseUrl = opts.baseSlug ? resolveUrl(opts.baseSlug) : null;
   const hints = new Map((opts.themes ?? []).map((theme) => [theme.slug, theme]));
   const cache = new Map<string, Promise<string | null>>();
   const load = (slug: string, primaryId: number, fallbackId: number): Promise<string | null> => {
-    const key = `${slug}:${primaryId}:${fallbackId}`;
+    const url = resolveUrl(slug);
+    const key = `${url}:${primaryId}:${fallbackId}`;
     const hit = cache.get(key);
     if (hit) return hit;
     const pending = (async () => {
-      const url = themeRefToUrl(slug, opts.themeBaseUrl ?? '/themes').replace(/\/$/, '');
-      const hint = hints.get(slug);
+      const hint = hints.get(slug) ?? hints.get(slugOfUrl(url));
       const candidates = hint?.source ? [hint.source] : ['scheme.sit', 'scheme.rsrc'];
       let foundSource = false;
       for (const file of candidates) {
@@ -36,7 +41,7 @@ export function createPickerIconLoader(opts: ThemeBootstrapOpts) {
         }
       }
       if (!foundSource) throw new Error(`No readable icon source for ${slug}`);
-      if (opts.baseSlug && slug !== opts.baseSlug) return load(opts.baseSlug, primaryId, fallbackId);
+      if (opts.baseSlug && url !== baseUrl) return load(opts.baseSlug, primaryId, fallbackId);
       return null;
     })();
     cache.set(key, pending);

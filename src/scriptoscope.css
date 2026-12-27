@@ -89,6 +89,7 @@
    gets focus when the user clicks empty content area; this rule makes
    that focus visible without overriding consumer styles for non-Aaron
    focusable elements. */
+[data-scriptoscope-window-host]:focus-visible,
 [data-scriptoscope-promoted]:focus-visible {
   outline: var(--scriptoscope-focus-width) solid var(--scriptoscope-focus-color);
   outline-offset: 2px;
@@ -110,6 +111,7 @@ input[type="range"][data-scriptoscope-promoted]:focus + .scriptoscope-slider {
    over the body), the cursor reads as draggable. The runtime owns
    pointer-events on .scriptoscope-chrome and overlay elements; this only affects
    the host's default cursor when hovering empty chrome zones. */
+[data-scriptoscope-window-host],
 [data-scriptoscope-promoted] {
   cursor: default;
 }
@@ -122,6 +124,8 @@ input[type="range"][data-scriptoscope-promoted]:focus + .scriptoscope-slider {
   [data-scriptoscope-window-host]::part(window) {
     box-shadow: none;
   }
+  [data-scriptoscope-window-host]::part(chrome),
+  [data-scriptoscope-window-host]::part(growbox),
   [data-scriptoscope-promoted] canvas.scriptoscope-chrome {
     display: none;
   }

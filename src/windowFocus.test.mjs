@@ -5,7 +5,7 @@ const { WindowManager } = await import('./interactive.ts');
 
 function fixture(states = [true, false]) {
   const manager = new WindowManager(), requests = [], commits = [];
-  const windows = states.map(active => ({ active, z: 0, renderEpoch: 0, theme: {}, opts: {}, host: { style: {}, isConnected: true } }));
+  const windows = states.map(active => ({ active, z: 0, renderEpoch: 0, theme: {}, opts: {}, host: { style: {}, dataset: {}, isConnected: true } }));
   manager.windows = windows;
   manager.prepareRender = (entry, theme) => new Promise(resolve => requests.push({ entry, active: entry.active, theme, resolve }));
   manager.commitRender = (entry, prepared) => commits.push({ entry, active: prepared.active, theme: prepared.theme });
@@ -86,4 +86,25 @@ test('a held focus render cannot overwrite a completed retheme', async () => {
   assert.equal(commits.length, 2);
   assert.ok(commits.every(c => c.theme === theme));
   assert.ok(manager.windows.every(w => w.theme === theme));
+});
+
+test('retheme updates off-DOM initializing windows so concurrent promotions adopt the new theme', async () => {
+  const { manager, windows: [a], requests, commits, finish } = fixture([true]);
+  const initEntry = { active: false, initializing: true, z: 1, renderEpoch: 1, theme: {}, opts: {}, host: { style: {}, dataset: {}, isConnected: false } };
+  const readyToInsert = { active: false, initializing: true, z: 2, renderEpoch: 1, theme: {}, opts: {}, host: { style: {}, dataset: {}, isConnected: false } };
+  manager.windows.push(initEntry, readyToInsert);
+  const nextTheme = { name: 'next' };
+  const retheme = manager.retheme(nextTheme, undefined, 'next-slug');
+  // Simulate readyToInsert finishing add()'s initial render before its caller inserts host into DOM.
+  readyToInsert.initializing = false;
+  await finish(requests[0]);
+  await finish(requests[1]);
+  await retheme;
+  assert.equal(a.theme, nextTheme);
+  assert.equal(initEntry.theme, nextTheme);
+  assert.equal(initEntry.renderEpoch, 2);
+  assert.equal(initEntry.host.dataset.scriptoscopeTheme, 'next-slug');
+  assert.equal(readyToInsert.theme, nextTheme);
+  assert.equal(readyToInsert.host.dataset.scriptoscopeTheme, 'next-slug');
+  assert.equal(commits.some(c => c.entry === readyToInsert && c.theme === nextTheme), true);
 });

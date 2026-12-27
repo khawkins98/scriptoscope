@@ -67,3 +67,19 @@ test('explicit complete metadata skips the sidecar without losing origin', async
   assert.deepEqual(requested, ['/themes/1138/scheme.rsrc']);
   assert.partialDeepStrictEqual(theme.manifest.origin, meta.origin);
 });
+
+test('resolver deduplicates trailing-slash and slug theme URLs in one cache entry', async (t) => {
+  const requested = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requested.push(String(url));
+    return new Response(String(url).endsWith('meta.json') ? '{}' : bytes);
+  });
+  const resolver = createThemeResolver({ themes: [{ slug: '1138', source: 'scheme.rsrc' }] });
+  const a = resolver.load('1138');
+  const b = resolver.load('/themes/1138/');
+  const c = resolver.load('/themes/1138');
+  assert.equal(a, b);
+  assert.equal(b, c);
+  await a;
+  assert.equal(requested.length, 2);
+});

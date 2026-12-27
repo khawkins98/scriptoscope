@@ -17,12 +17,15 @@ import type { ThemeInput } from '../ownedTheme.js';
 import { debug } from '../debug.js';
 import { OwnedMutations } from './restoration.js';
 
-const restorations = new WeakMap<HTMLElement, OwnedMutations>();
+const restorations = new WeakMap<HTMLElement, { mutations: OwnedMutations; disconnect(): void }>();
 
 /** Release field chrome while preserving the live native field. */
 export function restoreField(el: HTMLInputElement | HTMLTextAreaElement): void {
-  restorations.get(el)?.restore();
+  const entry = restorations.get(el);
+  if (!entry) return;
   restorations.delete(el);
+  entry.disconnect();
+  entry.mutations.restore();
 }
 
 /** The input types we'll style. Excludes the ones already handled by data-scriptoscope-control
@@ -105,12 +108,39 @@ export function promoteField(el: HTMLInputElement | HTMLTextAreaElement, _theme:
   if (!isFieldEligible(el)) return;
   ensureFieldCSS();
   const mutations = new OwnedMutations();
-  restorations.set(el, mutations);
   mutations.classToken(el, 'scriptoscope-field', true);
   mutations.attribute(el, 'data-scriptoscope-field-promoted', '');
-  // Mirror aria-disabled for AT consistency when the disabled attribute is dynamically toggled
-  // (the CSS selector covers the static case; this side handles consumers that prefer aria).
-  if (el.disabled) mutations.attribute(el, 'aria-disabled', 'true');
+  const isDisabled = (): boolean => typeof el.matches === 'function' ? el.matches(':disabled') : !!el.disabled;
+  let lastDisabled: boolean | undefined;
+  const syncDisabled = (): void => {
+    const disabled = isDisabled();
+    if (disabled === lastDisabled) return;
+    const initial = lastDisabled === undefined;
+    lastDisabled = disabled;
+    // Preserve consumer-authored soft aria-disabled on initial promotion until native :disabled transitions.
+    if (initial && !disabled) return;
+    mutations.attribute(el, 'aria-disabled', disabled ? 'true' : null);
+  };
+  syncDisabled();
+  let disconnect = (): void => {};
+  if (typeof MutationObserver !== 'undefined') {
+    const observe = (): void => {
+      observer.disconnect();
+      observer.observe(el, { attributes: true, attributeFilter: ['disabled'] });
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        observer.observe(parent, { childList: true,
+          ...(typeof HTMLFieldSetElement !== 'undefined' && parent instanceof HTMLFieldSetElement
+            ? { attributes: true, attributeFilter: ['disabled'] } : {}) });
+      }
+    };
+    const observer = new MutationObserver(records => {
+      if (records.some(r => r.type === 'childList')) observe();
+      syncDisabled();
+    });
+    observe();
+    disconnect = () => observer.disconnect();
+  }
+  restorations.set(el, { mutations, disconnect });
   const tag = el.tagName.toLowerCase();
   const typeSuffix = tag === 'input' ? `[type=${(el as HTMLInputElement).type ?? 'text'}]` : '';
   debug('promote', `field: ${tag}${typeSuffix}`);

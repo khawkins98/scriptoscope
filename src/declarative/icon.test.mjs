@@ -33,3 +33,27 @@ for (const cancel of ['signal', 'superseded', 'legacy', 'removed', 'attributes']
     assert.equal(el.src, cancel === 'superseded' ? 'blob:new' : cancel === 'legacy' ? 'blob:legacy' : 'initial');
   });
 }
+
+test('promoteIcon and promoteIconAsync resolve inherited icons across base theme chains and suppress aborted disposal', async t => {
+  const { theme: base, owner: baseOwner } = owned(() => 'blob:base-folder');
+  t.after(baseOwner.dispose);
+  const sparseOwner = createRasterAssetOwner([], () => 'blob:unused');
+  t.after(sparseOwner.dispose);
+  const sparseSource = { manifest: {}, inspector: { iconIndex: [] }, base: base.source };
+  bindRasterOwner(sparseSource, sparseOwner);
+  const sparse = { kind: 'owned-theme', source: sparseSource, origin: '', base, imageUrl: sparseOwner.imageUrl, dispose: sparseOwner.dispose };
+
+  const el = element();
+  assert.equal(await promoteIconAsync(el, sparse), true);
+  assert.equal(el.src, 'blob:base-folder');
+
+  // Aborting signal alongside OwnedTheme disposal returns false instead of rejecting with AbortError.
+  const { theme: doomed, owner: doomedOwner } = owned(() => new Promise((_r, reject) => {
+    setImmediate(() => reject(new DOMException('Raster owner disposed', 'AbortError')));
+  }));
+  const ac = new AbortController();
+  const pending = promoteIconAsync(element(), doomed, ac.signal);
+  ac.abort();
+  doomedOwner.dispose();
+  assert.equal(await pending, false);
+});

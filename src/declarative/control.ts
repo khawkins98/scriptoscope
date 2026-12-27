@@ -140,7 +140,7 @@ async function prepareControl(el: Promotable, theme: ThemeInput, signal?: AbortS
       if (!el.hasAttribute('autocomplete')) setAttributeOwned(el, 'autocomplete', 'off', restore);
       if (kind === 'select' || checkable) {
         setStyleOwned(el, {
-          position: 'absolute', inset: '0', opacity: '0', cursor: el.disabled ? 'default' : 'pointer',
+          position: 'absolute', inset: '0', opacity: '0', cursor: 'inherit',
           zIndex: '2', width: '100%', height: '100%', font: 'inherit', margin: '0', padding: '0',
           border: '0', appearance: 'none',
         }, restore);
@@ -256,17 +256,25 @@ async function prepareCheckable(input: HTMLInputElement, kind: 'checkbox' | 'rad
 // The native select remains the sole keyboard/AT target. Prepare its decorative
 // button before moving the source; refreshes are scoped to this face's lifetime.
 async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: AbortController, canCommit?: () => boolean): Promise<HTMLElement> {
+  const isDisabled = (): boolean => typeof el.matches === 'function' ? el.matches(':disabled') : el.disabled;
   const wrap = document.createElement('span');
   wrap.className = 'scriptoscope-select';
   Object.assign(wrap.style, { position: 'relative', display: 'inline-block', verticalAlign: 'middle',
-    cursor: el.disabled ? 'default' : 'pointer' });
+    cursor: isDisabled() ? 'default' : 'pointer' });
+  const readText = (): string => {
+    const opt = el.selectedOptions[0];
+    return (opt?.label || opt?.textContent || '').trim();
+  };
   let version = 0;
   let displayed: HTMLElement | undefined;
+  let lastText = '';
+  let lastDisabled: boolean | undefined;
   const render = async (): Promise<void> => {
     const request = ++version;
     while (!events.signal.aborted) {
-      const text = (el.selectedOptions[0]?.textContent ?? '').trim();
-      const disabled = el.disabled;
+      const text = readText();
+      const disabled = isDisabled();
+      if (displayed && text === lastText && disabled === lastDisabled) return;
       let button: HTMLElement;
       try {
         const painter = await prepareButtonPainter(theme, { label: `${text}  ▾`, disabled }, 1, events.signal);
@@ -285,10 +293,13 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       if (events.signal.aborted || request !== version) return;
       // Native state can change while the first face is preparing, before
       // listeners are installed. Commit only a face for the current selection.
-      if (text !== (el.selectedOptions[0]?.textContent ?? '').trim() || disabled !== el.disabled) {
+      if (text !== readText() || disabled !== isDisabled()) {
         continue;
       }
       if (displayed && canCommit?.() === false) return;
+      lastText = text;
+      lastDisabled = disabled;
+      wrap.style.cursor = disabled ? 'default' : 'pointer';
       button.setAttribute('aria-label', `${text}  ▾`);
       button.tabIndex = -1;
       button.setAttribute('aria-hidden', 'true');
@@ -300,8 +311,30 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
   };
   await render();
   if (!events.signal.aborted) {
-    listenUntilAborted(events.signal, el, 'change', () => { void render(); });
-    listenUntilAborted(events.signal, window, 'pageshow', e => { if (e.persisted) void render(); });
+    const sync = (): void => { void render(); };
+    listenUntilAborted(events.signal, el, 'change', sync);
+    listenUntilAborted(events.signal, window, 'pageshow', e => { if (e.persisted) sync(); });
+    let root: Node | undefined;
+    let unlistenReset: (() => void) | undefined;
+    const observer = new MutationObserver(() => { observe(); sync(); });
+    const observe = (): void => {
+      if (root !== el.getRootNode()) {
+        unlistenReset?.();
+        root = el.getRootNode();
+        unlistenReset = listenUntilAborted(events.signal, root, 'reset', event => {
+          if (event.target === el.form) queueMicrotask(sync);
+        }, true);
+      }
+      observer.disconnect();
+      observer.observe(el, { attributes: true, attributeFilter: ['disabled', 'selected', 'label'], childList: true, subtree: true, characterData: true });
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        if (parent === wrap) continue;
+        observer.observe(parent, { childList: true,
+          ...(parent instanceof HTMLFieldSetElement ? { attributes: true, attributeFilter: ['disabled'] } : {}) });
+      }
+    };
+    observe();
+    events.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
   }
   return wrap;
 }

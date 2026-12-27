@@ -19,6 +19,7 @@ export {
   promoteThemePicker, syncThemePickerActive,
   type PickerThemeEntry, type PickerDeps,
 } from './themePicker.js';
+export { createPickerIconLoader } from './pickerIcons.js';
 export { promoteTabs, restoreTabs } from './tabs.js';
 export {
   attachThemeDropZone,

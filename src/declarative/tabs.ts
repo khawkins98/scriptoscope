@@ -108,8 +108,8 @@ export async function promoteTabs(
 ): Promise<void> {
   if (!opts.forceRescan && el.dataset.scriptoscopeTabsPromoted != null) return;
   ensureTabsCSS();
-  let lifetime = lifetimes.get(el);
-  if (!lifetime) lifetimes.set(el, lifetime = {});
+  const lifetime = {};
+  lifetimes.set(el, lifetime);
 
   const tabs = Array.from(el.querySelectorAll<HTMLElement>(':scope > [data-scriptoscope-tab], :scope > [data-scriptoscope-tablist] > [data-scriptoscope-tab]'));
   const panels = Array.from(el.querySelectorAll<HTMLElement>(':scope > [data-scriptoscope-panel]'));
@@ -123,9 +123,14 @@ export async function promoteTabs(
   const selectedNow = (): string => tabs.find(t => t.getAttribute('aria-selected') === 'true')?.dataset.scriptoscopeTab ?? selectedId;
   let buffers;
   for (;;) {
-    buffers = await Promise.all(tabs.map(tab => composeTab(theme, {
-      label: tab.textContent ?? '', selected: panelIdFor(tab) === selectedId,
-    })));
+    try {
+      buffers = await Promise.all(tabs.map(tab => composeTab(theme, {
+        label: tab.textContent ?? '', selected: panelIdFor(tab) === selectedId,
+      })));
+    } catch (error) {
+      if (opts.signal?.aborted || lifetimes.get(el) !== lifetime) return;
+      throw error;
+    }
     if (opts.signal?.aborted || lifetimes.get(el) !== lifetime) return;
     if (!opts.forceRescan || selectedNow() === selectedId) break;
     selectedId = selectedNow();
@@ -194,11 +199,11 @@ export async function promoteTabs(
    *  the canvas face for the new selected state. */
   let selectionEpoch = 0;
   const setSelected = async (newId: string): Promise<void> => {
-    if (generations.get(el) !== generation || (opts.signal && !el.isConnected)) return;
+    if (generations.get(el) !== generation || (opts.signal && (opts.signal.aborted || !el.isConnected))) return;
     const epoch = ++selectionEpoch;
-    const stale = (): boolean => epoch !== selectionEpoch || generations.get(el) !== generation || !!(opts.signal && !el.isConnected);
+    const stale = (): boolean => epoch !== selectionEpoch || generations.get(el) !== generation || !!(opts.signal && (opts.signal.aborted || !el.isConnected));
     selectedId = newId;
-    // Publish semantic selection together before any raster preparation yields.
+    // Publish semantic selection and panel visibility together before any raster preparation yields.
     for (const s of skinned) {
       const isSel = s.panelId === newId;
       set(s.tab, 'aria-selected', isSel ? 'true' : 'false');
@@ -207,6 +212,9 @@ export async function promoteTabs(
         s.face.setAttribute('aria-selected', isSel ? 'true' : 'false');
         s.face.setAttribute('tabindex', isSel ? '0' : '-1');
       }
+    }
+    for (const panel of panels) {
+      set(panel, 'hidden', (panel.dataset.scriptoscopePanel ?? '') !== newId ? '' : null);
     }
     for (const s of skinned) {
       const isSel = s.panelId === newId;
@@ -223,9 +231,6 @@ export async function promoteTabs(
           else s.face.replaceChildren(bufferToCanvas(buf, 1));
         }
       }
-    }
-    for (const panel of panels) {
-      set(panel, 'hidden', (panel.dataset.scriptoscopePanel ?? '') !== newId ? '' : null);
     }
   };
 

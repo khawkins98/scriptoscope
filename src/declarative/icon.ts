@@ -51,8 +51,8 @@ export const ICON_NAMES: Readonly<Record<string, number>> = {
 const pending = new WeakMap<HTMLElement, object>();
 export function promoteIcon(el: HTMLImageElement | HTMLElement, theme: LoadedTheme): boolean {
   pending.delete(el);
-  const url = iconReference(el, theme);
-  return url ? applyIcon(el, url) : false;
+  const hit = iconReference(el, theme);
+  return hit ? applyIcon(el, hit.url) : false;
 }
 
 /** Async image boundary for either theme contract; superseded preparations cannot publish. */
@@ -66,19 +66,30 @@ export async function promoteIconAsync(el: HTMLElement, theme: ThemeInput,
     const view = themeView(theme);
     const request = () => [el.dataset.scriptoscopeIcon, el.dataset.scriptoscopeIconId, el.dataset.scriptoscopeIconSize].join('\0');
     while (alive()) {
-      const before = request(), ref = iconReference(el, view);
-      if (!ref) return false;
-      const url = await view.asset(ref).imageUrl();
+      const before = request(), hit = iconReference(el, view);
+      if (!hit) return false;
+      let url: string;
+      try {
+        url = await hit.owner.asset(hit.url).imageUrl();
+      } catch (error) {
+        if (!alive()) return false;
+        throw error;
+      }
       if (!alive()) return false;
       if (request() !== before) continue;
-      assertThemeAlive(view);
+      assertThemeAlive(hit.owner);
       return applyIcon(el, url);
     }
     return false;
   } finally { if (pending.get(el) === token) pending.delete(el); }
 }
 
-function iconReference(el: HTMLElement, theme: { readonly inspector?: LoadedTheme['inspector'] }): string | undefined {
+interface IconOwnerChain {
+  readonly inspector?: LoadedTheme['inspector'];
+  readonly base?: this | undefined;
+}
+
+function iconReference<T extends IconOwnerChain>(el: HTMLElement, theme: T): { owner: T; url: string } | undefined {
   // Resolve the requested id: explicit data-scriptoscope-icon-id wins, else the named key.
   const rawId = el.dataset.scriptoscopeIconId;
   const id = rawId != null
@@ -89,9 +100,14 @@ function iconReference(el: HTMLElement, theme: { readonly inspector?: LoadedThem
   // canonical Finder thumbnail size). Falls back through to any size if the
   // exact one isn't shipped — better a 16px icon than a missing one.
   const wantSize = el.dataset.scriptoscopeIconSize ? parseInt(el.dataset.scriptoscopeIconSize, 10) : 32;
-  const idx = theme.inspector?.iconIndex ?? [];
-  const hit = idx.find((i) => i.id === id && i.size === wantSize) ?? idx.find((i) => i.id === id);
-  return hit?.url;
+  const seen = new Set<IconOwnerChain>();
+  for (let cur: T | undefined = theme; cur && !seen.has(cur); cur = cur.base) {
+    seen.add(cur);
+    const idx = cur.inspector?.iconIndex ?? [];
+    const hit = idx.find((i) => i.id === id && i.size === wantSize) ?? idx.find((i) => i.id === id);
+    if (hit?.url) return { owner: cur, url: hit.url };
+  }
+  return undefined;
 }
 
 function applyIcon(el: HTMLElement, url: string): boolean {

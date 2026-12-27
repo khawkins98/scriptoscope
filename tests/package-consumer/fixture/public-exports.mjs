@@ -28,5 +28,5 @@ export const rootExports = [...rendererExports, ...sharedHostExports,
 ].sort();
 export const declarativeExports = [...sharedHostExports,
   'SCRIPTOSCOPE_SLOT_CLASS', 'SCRIPTOSCOPE_READY_CLASS', 'SCRIPTOSCOPE_PROMOTED_ATTR', 'SCRIPTOSCOPE_LOADING_ATTR',
-  'promoteIcon', 'promoteIconAsync', 'ICON_NAMES', 'promoteThemePicker', 'syncThemePickerActive', 'openModal',
+  'promoteIcon', 'promoteIconAsync', 'ICON_NAMES', 'promoteThemePicker', 'syncThemePickerActive', 'createPickerIconLoader', 'openModal',
 ].sort();

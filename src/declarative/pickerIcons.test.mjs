@@ -34,6 +34,7 @@ test('folder loader honors source hints, deduplicates and retries failed attempt
   const url = await load('1138', -3983, -3999);
   assert.match(url, /^data:image\/png;base64,/);
   assert.equal(await load('1138', -3983, -3999), url);
+  assert.equal(await load('/themes/1138/', -3983, -3999), url);
   assert.deepEqual(requests, ['/themes/1138/scheme.rsrc', '/themes/1138/scheme.rsrc']);
   assert.equal(encodes(), 1);
 });

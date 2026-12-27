@@ -130,5 +130,5 @@ export function isThemeUrl(ref: string): boolean {
 
 /** Resolve a `data-scriptoscope-theme` value (slug OR url) to a bundle URL under `themeBaseUrl`. */
 export function themeRefToUrl(ref: string, themeBaseUrl: string): string {
-  return isThemeUrl(ref) ? ref : `${themeBaseUrl.replace(/\/$/, '')}/${ref}`;
+  return isThemeUrl(ref) ? ref : `${themeBaseUrl.replace(/\/+$/, '')}/${ref}`;
 }

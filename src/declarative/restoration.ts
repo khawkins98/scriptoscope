@@ -15,7 +15,7 @@ export class OwnedMutations {
       entries.set(key, change);
     }
     change.owned = value;
-    write(value);
+    change.write(value);
   }
 
   attribute(el: HTMLElement, name: string, value: string | null): void {
