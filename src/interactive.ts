@@ -2689,7 +2689,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
           for (const type of ['pointerdown', 'keydown', 'contextmenu'])
             doc.addEventListener(type, clear, { capture: true, signal: gesture.signal });
         }
-        if (entry.inertClick || (e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary || !onWidget(e)) return;
+        if (entry.inertClick || (e.button ?? 0) !== 0 || (e.pointerType !== '' && !e.isPrimary) || !onWidget(e)) return;
         e.preventDefault(); e.stopPropagation(); void pressArt?.();
       }, { signal });
       if (chrome && cctx) {
