@@ -62,3 +62,29 @@ skip expanded measurement. A hidden built-in body still needs its expanded
 extent cached on the first sizing pass for a new theme, even if its composed
 width is zero. Measure once on a cache miss, reuse on restore and leave the
 saved content width unchanged when the shaded body has zero width.
+
+## Built-in side utility shading (#698)
+
+This is the browser policy for the built-in frame. Apply the title axis of
+the **resolved** type ([HP48](hit-regions.md)), including its equivalent
+names. For a side utility, the title runs vertically along the left edge.
+[Procedural frame UI4 and UG1–UG3](procedural-frame.md) describe its bar
+and the degenerate content rectangle at the left edge. Preserve the
+expanded content height so the bar spans the same height when shaded.
+
+| Built-in side utility input | Content size before display scaling |
+| --- | --- |
+| Expanded type and ordinary state, flag absent or false | Expanded width and height |
+| Collapse flag true, collapsed type, or collapsed state | Zero width and expanded height |
+| Any combination of collapse selectors | Zero width and expanded height |
+
+A false flag does not cancel an explicitly collapsed state or record.
+Preserve activation and use the same shaded composition for direct rendering,
+managed shading and pressed artwork. The content stays mounted and hidden.
+Restore uses the saved expanded dimensions. Derive the frame, button and
+hit geometry from that composition without clipping or shifting a widget
+to compensate for an incorrect title span.
+
+This supersedes the zero-height flag exception for built-in side utilities
+only. Keep top-titled built-ins, recipe windows, popups and the CSS fallback
+on their existing policies. Retain the bounded retheme and cache rules above.
