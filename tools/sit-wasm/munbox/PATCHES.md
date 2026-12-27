@@ -113,9 +113,6 @@ well-formed archives take the same path as before and decode to the same bytes.
 | `sit13.c` `tree_to_value` | A bit pattern with no code in an incomplete tree dereferenced a `NULL` child | Returns −1, which the callers report as an error |
 | `sit13.c` `new_tree_node`, `sit13_free` | Tree nodes were never freed (about 1,300 per fork, plus the metacode tree): roughly 7 MB per pass over the 13 bundled archives, never returned. `malloc` failure was not checked | `free_tree()` releases the three trees on `sit13_free`, on every failed setup, and the metacode tree after use; allocation failure fails the build. The one-shot `sit13()` wrapper, unused here, now goes through the same init/read/free path |
 | `sit15.c` zero-run decoding | The run counters overflowed `int` after about 31 run symbols; a negative count then passed the block-size check ahead of a `memset` | The run is checked against the block size as it grows. `1 << i` for the top bit is now an unsigned shift |
-| `sit15.c` `reconstruct_byte_from_bwt` | An empty block skipped `prepare_inverse_bwt_transform`, then indexed uninitialized `bwt_transform_array` before checking `bwt_current_index >= bytes_decoded_in_block` | Check `bwt_current_index` against `[0, bytes_decoded_in_block)` before and after the table lookup |
-| `cpt.c` `cpt_parse_directory_mem`, `cpt_layer_open` | `dir_offset + 7 + comment_len` and `file_offset + rsrc_comp_len + comp_len` were summed in 32-bit `uint32_t`/`size_t`, allowing wraparound on `wasm32` | Summed in 64 bits (`uint64_t`) before bounds comparison |
-| `hqx.c` `crc16_ccitt_update`, header big-endian loads | Non-`static` 256-entry CRC table copied onto the stack on every call; `uint8_t << 24` signed shift into sign bit | `static const` CRC table; unsigned `(uint32_t)` shifts |
 | `cpt.c` `cpt_pfx_build` | With over-subscribed code lengths the insertion walk stepped through a leaf, whose fields hold a symbol value, and used that value as a node index | A leaf or already-occupied node on the path rejects the table; the partly built table is freed |
 | `cpt.c` `cpt_walk_dir_mem` | Directory nesting came from the input with no limit (about 1 KB of stack per level) | At most 64 levels; error `CPT directory nesting too deep` |
 | `munbox.c` `munbox_process_new` | Wrappers nested without limit; every read recurses once per layer | At most 16 layers, the limit `munbox_probe()` already had |
@@ -147,3 +144,11 @@ For environments without an Emscripten install on PATH, the project's docker-bas
 ```sh
 docker run --rm -v "$(pwd):/src" -w /src emscripten/emsdk:latest bash build.sh
 ```
+
+## 5. 2026-12-26 — Additional `sit15`, `cpt`, and `hqx` bounds and shift hardening
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `sit15.c` `reconstruct_byte_from_bwt` | An empty block skipped `prepare_inverse_bwt_transform`, then indexed uninitialized `bwt_transform_array` before checking `bwt_current_index >= bytes_decoded_in_block` | Check `bwt_current_index` against `[0, bytes_decoded_in_block)` before and after the table lookup |
+| `cpt.c` `cpt_parse_directory_mem`, `cpt_layer_open` | `dir_offset + 7 + comment_len` and `file_offset + rsrc_comp_len + comp_len` were summed in 32-bit `uint32_t`/`size_t`, allowing wraparound on `wasm32` | Summed in 64 bits (`uint64_t`) before bounds comparison |
+| `hqx.c` `crc16_ccitt_update`, header big-endian loads | Non-`static` 256-entry CRC table copied onto the stack on every call; `uint8_t << 24` signed shift into sign bit | `static const` CRC table; unsigned `(uint32_t)` shifts |
