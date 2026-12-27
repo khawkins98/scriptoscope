@@ -97,7 +97,7 @@ import { SLIDER_HOST_BODY_BACKGROUND } from './engine/tables/slider.js';
 import { platinumSliderWithLayout, platinumScrollbar } from './platinum.js';
 import { findPositionedAncestor, offsetInContainingBlock, pointInElement, viewportFrame } from './positioning.js';
 import { debug } from './debug.js';
-import { parseHit, regionGeometry, targetIntersections, type RegionGeometry, type NativeRect, type HitMode } from './hitRegion.js';
+import { parseHit, regionGeometry, SIDE_TITLED_TYPES, targetIntersections, type RegionGeometry, type NativeRect, type HitMode } from './hitRegion.js';
 import { adoptWindowLayout, getWindowGeometry, renderWindow, resolveTitleWidgetRects, type RenderWindowOptions, type WindowGeometry } from './renderWindow.js';
 import type { PixelBuffer } from './pixelBuffer.js';
 import type { SliderComposition, SliderLayout } from './sliderLayout.js';
@@ -1565,32 +1565,41 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     // title and active state: the verify pass corrects any variant whose frame differs,
     // so every window of one type in a scheme shares one guess.
     const cacheKey = `${base}|${entry.opts.scale ?? 1}`;
-    let byTheme = this.extentCache.get(theme as object);
-    if (!byTheme) this.extentCache.set(theme as object, byTheme = new Map());
+    const cachedExtents = this.extentCache.get(theme as object);
+    const byTheme = cachedExtents ?? new Map<string, ChromeExtent>();
+    if (!cachedExtents) this.extentCache.set(theme as object, byTheme);
     if (collapsed || !outer) {
+      const expandedExtent = async (): Promise<ChromeExtent> => {
+        const cached = byTheme.get(cacheKey);
+        if (cached) return cached;
+        const expanded = await prepare(entry.opts, false);
+        const extent = measureExtent(getWindowGeometry(expanded)!);
+        byTheme.set(cacheKey, extent);
+        return extent;
+      };
+      if (collapsed && outer?.height !== undefined) {
+        const selected = resolveWindowSelection(themeView(theme), slug, state);
+        if (selected?.wt.model === 'corner-sprite' && SIDE_TITLED_TYPES.has(selected.renderedType)) {
+          // UG1–UG3: a side utility keeps its vertical extent, but a custom name
+          // can select a different expanded frame. Verify without replacing its cache.
+          const bound = { height: outer.height };
+          const guess = contentFor(entry.opts, bound, await expandedExtent());
+          const win = await prepare(guess);
+          const opts = contentFor(guess, bound, measureExtent(getWindowGeometry(win)!));
+          return { win: opts.height === guess.height ? win : await prepare(opts), collapsed, opts };
+        }
+      }
       const win = await prepare(entry.opts);
       const geometry = getWindowGeometry(win)!;
       if (!collapsed) return { win, collapsed, opts: entry.opts, extent: measureExtent(geometry) };
       if (outer?.width === undefined) return { win, collapsed, opts: entry.opts };
-      // A collapsed render has no content height to resolve. A visible content box gives
-      // the frame's width directly (wnd# frames). The built-in frame hides it, so compare
-      // with the theme's expanded extent (one hidden expanded preparation if none is cached
-      // yet, which the next expand then reuses): a document title bar keeps the expanded
-      // frame width and is refit; a side utility's bare bar does not follow its content
-      // width, so it keeps the last expanded content size (#542, #566).
-      let ext: ChromeExtent | undefined = measureExtent(geometry);
-      if (win.querySelector<HTMLElement>('.scriptoscope-content')!.hidden) {
-        let full = byTheme.get(cacheKey);
-        if (!full) {
-          const expanded = await prepare(entry.opts, false);
-          full = measureExtent(getWindowGeometry(expanded)!);
-          byTheme.set(cacheKey, full);
-        }
-        if (full.x !== ext.x) ext = undefined;
-      }
-      // Preserve the expanded width of a side bar after caching any hidden frame's extent.
-      if (geometry.body.w === 0) return { win, collapsed, opts: entry.opts };
-      const opts = ext ? contentFor(entry.opts, { width: outer.width }, ext) : entry.opts;
+      const extent = measureExtent(geometry);
+      // Hidden frames still cache the expanded extent on a width bound (#542, #566).
+      // Refit only when the shaded frame keeps the expanded horizontal extent.
+      let width = geometry.body.w === 0 ? undefined : outer.width;
+      if (win.querySelector<HTMLElement>('.scriptoscope-content')!.hidden &&
+          (await expandedExtent()).x !== extent.x) width = undefined;
+      const opts = width === undefined ? entry.opts : contentFor(entry.opts, { width }, extent);
       return { win: opts.width === entry.opts.width ? win : await prepare(opts), collapsed, opts };
     }
     // Guess from the cache, then verify against the prepared footprint and re-prepare

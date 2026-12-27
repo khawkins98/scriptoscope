@@ -37,8 +37,8 @@ export interface RenderWindowOptions {
   /** The window is collapsed (window-shade). WindowManager sets it; pass the EXPANDED content size.
    *  The content rect is emptied on the rendered type's title axis (window-widgets §2.1 `C`,
    *  hit-regions HP48): zero height for top-titled types, zero width for side-titled ones (the
-   *  height is kept). A `wnd#` layout then draws only the title-axis sides (WD4, SR6). The
-   *  built-in frame and the procedural fallback keep their zero-height collapse. Default false. */
+   *  height is kept). A `wnd#` layout then draws only the title-axis sides (WD4, SR6). The CSS
+   *  fallback keeps its zero-height collapse. Default false. */
   collapsed?: boolean;
   /** Optional canvas element to REUSE for the chrome painting (saves a per-render
    *  allocation). Width and height are reset to the new chrome size, which clears
@@ -122,7 +122,7 @@ export async function renderWindow(
   const state: WindowState = opts.state ?? 'active';
   const title = opts.title ?? '';
   const expandedH = Math.max(0, Math.round(opts.height ?? 120));
-  let contentW = Math.max(0, Math.round(opts.width ?? 240));
+  const expandedW = Math.max(0, Math.round(opts.width ?? 240));
   const scale = Math.max(1, Math.round(opts.scale ?? 1));
 
   // Find the first theme in the base chain with renderable chrome for this slug.
@@ -136,7 +136,11 @@ export async function renderWindow(
   const key = resolved?.renderedType ?? slug;
   // PM2: normalize before emptying either content dimension.
   const collapsed = opts.collapsed === true && key !== 'popup-window';
-  let contentH = collapsed ? 0 : expandedH;
+  // HP48 and UG3: keep the full vertical title bar when shading a resolved side utility.
+  const renderedSlug = canonicalWindowTypeSlug(key);
+  const sideTitle = !!resolved && SIDE_TITLED_TYPES.has(renderedSlug);
+  const contentW = collapsed && sideTitle ? 0 : expandedW;
+  const contentH = collapsed && !sideTitle ? 0 : expandedH;
   if (!resolved) {
     const utility = /utility|mini|floating|palette/.test(slug); // (no-chrome baseline window; not the title gate)
     return buildBaselineWindow(theme, { title, state, contentW, contentH, scale, utility, slug });
@@ -203,8 +207,11 @@ export async function renderWindow(
     // The built-in utility frame derives its bar height from the title (procedural-frame §9.1
     // UI10), and collapsing does not change the window record, so the collapsed titled utility
     // keeps its title. Scoped to the built-in frame; wnd# schemes keep the showTitle gate.
-    const builtInTitled = !!title && /^(collapsed-)?titled-utility/.test(canonicalWindowTypeSlug(key));
-    composed = await composeProceduralFrameChrome(owner, canonicalWindowTypeSlug(key), state, contentW, contentH, {
+    const builtInTitled = !!title && /^(collapsed-)?titled-utility/.test(renderedSlug);
+    const frameState = collapsed && sideTitle
+      ? (state.endsWith('inactive') ? 'collapsed-inactive' : 'collapsed-active')
+      : state;
+    composed = await composeProceduralFrameChrome(owner, renderedSlug, frameState, contentW, contentH, {
       title: showTitle || builtInTitled ? title : '',
       ...(opts.pressedWidget ? { pressedWidget: opts.pressedWidget } : {}),
     });
@@ -217,14 +224,9 @@ export async function renderWindow(
     // buttons so keyboard and assistive-technology users can act on background windows. Pointer
     // presses follow the decode in the interactive layer instead (#614 IP1). Widget art still
     // follows the decode.
-    // hit-regions HP48: the title axis comes from the type that rendered, never from a layout default.
-    // It is the layout's one `sideTitle` flag (window-widgets §2.3), so the widget-cicn ids read it too.
-    const sideTitle = SIDE_TITLED_TYPES.has(canonicalWindowTypeSlug(key));
     const widgetFlags = { sideTitle, altWidgets };
     const ids = widgetCicnIds(widgetFlags);
     const strip = probeWidgetStrip<IconSource>(await themeResourceChain(owner, ids.map((id) => ({ type: 'cicn', id }))), widgetFlags);
-    // window-widgets §2.1 `C`: a collapsed side-titled window empties its width, not its height.
-    if (collapsed && sideTitle) { contentW = 0; contentH = expandedH; }
     const chromeOptions = {
       cinf: wt.cinf ?? null, popupFamily: key === 'popup-window',
       widgetCicn: strip?.value.pixmap ?? null, collapsed, ...widgetFlags,

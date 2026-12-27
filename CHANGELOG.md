@@ -14,6 +14,11 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
   uses the same bounds for title buttons. See the [host integration guide](./docs/runtime-api.md#host-owned-windows)
   (#695).
 
+### Fixed
+
+- Shading a built-in side utility now preserves its height and keeps the
+  restore button on the vertical title strip, including in Platinum 8 (#698).
+
 ## [0.11.0] — 2026-12-26
 
 This release prepares `@khawkins98/scriptoscope` for its first public npm

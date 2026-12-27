@@ -133,8 +133,8 @@ for (const engine of engines) {
         console.log(engine.name(), deviceScaleFactor, scheme || 'Reference', 'passed');
       }
       // Built-in frames can collapse through a state or type without the flag.
-      const collapsed = await page.evaluate(async () => {
-        const { WindowManager, loadOwnedTheme, renderWindow, getWindowGeometry } = await import('@khawkins98/scriptoscope');
+      const documents = await page.evaluate(async () => {
+        const { loadOwnedTheme, renderWindow, getWindowGeometry } = await import('@khawkins98/scriptoscope');
         const theme = await loadOwnedTheme('../../themes/platinum-8', { source: 'scheme.sit' });
         const size = { width: 380, height: 174, scale: 2 };
         const documents = [];
@@ -142,29 +142,13 @@ for (const engine of engines) {
           const frame = await renderWindow(theme, { ...size, ...selector });
           documents.push(getWindowGeometry(frame).body);
         }
-        const manager = new WindowManager();
-        const host = await manager.add(theme, { ...size, windowType: 'side-floating-utility-window' });
-        document.body.append(host);
-        const readSide = () => getWindowGeometry(host.shadowRoot.querySelector('[part~=window]'));
-        const expanded = readSide();
-        await manager.applyState(host, { collapsed: true });
-        const side = readSide();
-        await manager.applyState(host, { collapsed: false });
-        const restored = readSide();
-        const direct = await renderWindow(theme, {
-          ...size, windowType: 'side-floating-utility-window', state: 'collapsed-active',
-        });
-        const directBody = getWindowGeometry(direct).body;
-        manager.dispose();
-        host.remove();
         theme.dispose();
-        return { documents, expanded, side, restored, directBody };
+        return documents;
       });
-      for (const body of collapsed.documents) assert.deepEqual([body.w, body.h], [760, 0]);
-      // Track the current managed collapse separately from the direct state (#698).
-      assert.deepEqual([collapsed.side.body.w, collapsed.side.body.h], [0, 0]);
-      assert.deepEqual([collapsed.directBody.w, collapsed.directBody.h], [0, 348]);
-      assert.deepEqual(collapsed.restored, collapsed.expanded);
+      for (const body of documents) assert.deepEqual([body.w, body.h], [760, 0]);
+
+      // Pair renderer scale with DPR for the side-utility cases (#698).
+      await checkSideUtilities(page, deviceScaleFactor);
 
       // Narrow layouts report the original rectangles, including collisions and overflow.
       const narrow = await page.evaluate(async () => {
@@ -232,4 +216,99 @@ for (const engine of engines) {
   } finally {
     await browser.close();
   }
+}
+
+async function checkSideUtilities(page, scale) {
+  const palette = await page.evaluateHandle(async scale => {
+    const { WindowManager, loadOwnedTheme, getWindowGeometry } = await import('@khawkins98/scriptoscope');
+    const theme = await loadOwnedTheme('../../themes/platinum-8', { source: 'scheme.sit' });
+    const options = { title: 'Note', width: 380, height: 174, scale, windowType: 'side-floating-utility-window' };
+    const manager = new WindowManager();
+    const host = await manager.add(theme, options);
+    const field = document.createElement('textarea');
+    field.value = 'Draft';
+    host.append(field);
+    document.body.append(host);
+    manager.setPosition(host, 40, 40);
+    const read = () => getWindowGeometry(host.shadowRoot.querySelector('[part~=window]'));
+    return { theme, options, manager, host, field, read };
+  }, scale);
+  const expanded = await palette.evaluate(p => p.read());
+  assert.deepEqual([expanded.width, expanded.height], [399 * scale, 183 * scale]);
+  const collapse = page.getByRole('button', { name: 'Collapse window' });
+  for (const action of ['keyboard', 'pointer']) {
+    await palette.evaluate(p => p.manager.applyState(p.host, { collapsed: true }));
+    const shaded = await palette.evaluate(p => p.read());
+    assert.deepEqual([shaded.width, shaded.height, shaded.body.w, shaded.body.h],
+      [15 * scale, expanded.height, 0, 174 * scale]);
+    const button = await collapse.boundingBox();
+    const frame = await page.locator('[part~=window]').boundingBox();
+    assert.deepEqual([frame.width, frame.height, button.y - frame.y],
+      [shaded.width, shaded.height, 170 * scale]);
+    assert.equal(await page.locator('textarea').isVisible(), false);
+    if (action === 'keyboard') await collapse.press('Enter');
+    else await collapse.click();
+    await page.locator('textarea').waitFor();
+    assert.deepEqual(await palette.evaluate(p => p.read()), expanded);
+    assert.ok(await palette.evaluate(p => p.host.firstElementChild === p.field && p.field.value === 'Draft'));
+  }
+
+  await palette.evaluate(async ({ manager, host, theme, options }) => {
+    manager.dispose();
+    host.remove();
+    const { renderWindow, loadOwnedTheme, getWindowGeometry, WindowManager } = await import('@khawkins98/scriptoscope');
+    if (options.scale === 2) {
+      // A height bound applies both on initial shade and when resized while shaded.
+      const bounded = new WindowManager();
+      const side = await bounded.add(theme, options, {}, { collapsed: true, outerSize: { height: 100 } });
+      document.body.append(side);
+      const read = () => getWindowGeometry(side.shadowRoot.querySelector('[part~=window]'));
+      const checkRestore = async (width, height) => {
+        const shaded = read();
+        const { x, y, w, h } = shaded.widgets.find(widget => widget.role === 'collapse').rect;
+        if (side.getBoundingClientRect().height !== height || shaded.height !== height ||
+            shaded.width !== 30 || x < 0 || y < 0 || x + w > shaded.width || y + h > shaded.height) {
+          throw Error(JSON.stringify({ width, height, shaded }));
+        }
+        await bounded.applyState(side, { collapsed: false });
+        const restored = read();
+        if (restored.width !== width || restored.height !== height) {
+          throw Error(JSON.stringify({ width, height, restored }));
+        }
+      };
+      await checkRestore(798, 200);
+      await bounded.applyState(side, { collapsed: true });
+      await bounded.setOuterSize(side, { width: 300, height: 120 });
+      await checkRestore(600, 240);
+      bounded.dispose();
+      side.remove();
+    }
+    for (const scheme of ['platinum-8', 'apple-platinum-2', '1138']) {
+      const recipe = scheme === '1138';
+      const source = scheme === 'platinum-8' ? theme :
+        await loadOwnedTheme('../../themes/' + scheme, { source: recipe ? 'scheme.rsrc' : 'scheme.sit' });
+      const render = async change => getWindowGeometry(await renderWindow(source, { ...options, ...change }));
+      for (const state of ['active', 'inactive']) {
+        const expanded = await render({ state });
+        const type = { windowType: 'collapsed-side-floating-utility-window' };
+        const shaded = { state: 'collapsed-' + state };
+        const flag = { collapsed: true };
+        const selectors = recipe ? [flag] : [
+          flag, type, shaded, { ...type, ...flag }, { ...shaded, ...flag },
+          { ...type, ...shaded }, { ...type, ...shaded, ...flag },
+        ];
+        for (const selector of selectors) {
+          const frame = await render({ state, ...selector });
+          const { x, y, w, h } = frame.widgets.find(widget => widget.role === 'collapse').rect;
+          if (frame.height !== expanded.height || (recipe ? frame.width >= expanded.width : frame.width !== 15 * options.scale) ||
+              frame.body.w !== 0 || frame.body.h !== options.height * options.scale ||
+              x < 0 || y < 0 || x + w > frame.width || y + h > frame.height) {
+            throw Error(JSON.stringify({ scheme, state, selector, frame }));
+          }
+        }
+      }
+      source.dispose();
+    }
+  });
+  await palette.dispose();
 }

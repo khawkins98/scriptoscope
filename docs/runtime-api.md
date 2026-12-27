@@ -99,10 +99,11 @@ to get the new snapshot. Previous snapshots stay immutable.
 - `width` and `height` describe the outer frame. `body` and each widget's
   `rect` contain `x`, `y`, `w`, `h` from its top left, before external CSS
   or transforms. All values are CSS pixels with `scale` already applied.
-  Do not multiply by device pixel ratio. A shaded body can have zero height
-  or zero width, sometimes both. For example, a managed Platinum 8 side
-  utility can [shrink to 15 × 9 with a 0 × 0 body](https://github.com/khawkins98/scriptoscope/issues/698). Keep the expanded dimensions
-  for restore. Equal left and right insets cannot be assumed (try 1984).
+  Do not multiply by device pixel ratio. A shaded side utility keeps its
+  content height and has zero content width. For example, a 380 × 174
+  Platinum 8 side utility at 1× shades to a 15 × 183 frame with a 0 × 174
+  body. Keep the expanded dimensions for restore. Equal left and right
+  insets cannot be assumed (try 1984).
 - `widgets` lists available title regions. Roles are `close`, `zoom` and
   `collapse`. The CSS fallback has no managed widgets. A region can persist
   without visible inactive art, as in Platinum 8. The note uses a visible
