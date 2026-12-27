@@ -88,3 +88,11 @@ to compensate for an incorrect title span.
 This supersedes the zero-height flag exception for built-in side utilities
 only. Keep top-titled built-ins, recipe windows, popups and the CSS fallback
 on their existing policies. Retain the bounded retheme and cache rules above.
+
+For a shaded built-in side utility the retained height still follows the
+manager's outer height bound. This applies at add, resize and retheme, with
+or without a width bound. Compute the content height from that bound and
+the shaded vertical extent using the same units and minimum as expanded
+sizing. Preserve the saved width and expanded cache behavior (#566).
+Restoring refits all bounded axes to the expanded frame. Avoid an additional
+paint when the requested size is already correct.

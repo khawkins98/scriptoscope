@@ -256,7 +256,33 @@ async function checkSideUtilities(page, scale) {
   await palette.evaluate(async ({ manager, host, theme, options }) => {
     manager.dispose();
     host.remove();
-    const { renderWindow, loadOwnedTheme, getWindowGeometry } = await import('@khawkins98/scriptoscope');
+    const { renderWindow, loadOwnedTheme, getWindowGeometry, WindowManager } = await import('@khawkins98/scriptoscope');
+    if (options.scale === 2) {
+      // A height bound applies both on initial shade and when resized while shaded.
+      const bounded = new WindowManager();
+      const side = await bounded.add(theme, options, {}, { collapsed: true, outerSize: { height: 100 } });
+      document.body.append(side);
+      const read = () => getWindowGeometry(side.shadowRoot.querySelector('[part~=window]'));
+      const checkRestore = async (width, height) => {
+        const shaded = read();
+        const { x, y, w, h } = shaded.widgets.find(widget => widget.role === 'collapse').rect;
+        if (side.getBoundingClientRect().height !== height || shaded.height !== height ||
+            shaded.width !== 30 || x < 0 || y < 0 || x + w > shaded.width || y + h > shaded.height) {
+          throw Error(JSON.stringify({ width, height, shaded }));
+        }
+        await bounded.applyState(side, { collapsed: false });
+        const restored = read();
+        if (restored.width !== width || restored.height !== height) {
+          throw Error(JSON.stringify({ width, height, restored }));
+        }
+      };
+      await checkRestore(798, 200);
+      await bounded.applyState(side, { collapsed: true });
+      await bounded.setOuterSize(side, { width: 300, height: 120 });
+      await checkRestore(600, 240);
+      bounded.dispose();
+      side.remove();
+    }
     for (const scheme of ['platinum-8', 'apple-platinum-2', '1138']) {
       const recipe = scheme === '1138';
       const source = scheme === 'platinum-8' ? theme :
