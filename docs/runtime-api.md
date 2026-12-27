@@ -69,7 +69,9 @@ latest successful request, keeping the previous view on failure. Close
 invalidates pending results. Release the owned theme once all paints settle
 and the frame is disconnected.
 
-Keep passing expanded content dimensions when shaded. Make the editor inert
+Keep passing expanded content dimensions when shaded. The example requests
+`windowType: 'collapsed-document-window'` with `collapsed: true` so built-in
+frames select shaded artwork and omit the grow box. Make the editor inert
 and hide it explicitly since borders can outlive a zero-height body. Keep
 Restore reachable outside the host. Move focus out before shading a focused
 editor and avoid stealing it back when restoring.

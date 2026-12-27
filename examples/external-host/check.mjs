@@ -9,7 +9,8 @@ for (const engine of engines) {
     for (const deviceScaleFactor of [1, 2]) {
       const page = await browser.newPage({ deviceScaleFactor });
       page.setDefaultTimeout(15000);
-      page.on('pageerror', error => console.error(error));
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
       await page.route('http://localhost/**', route => {
         const { pathname, search } = new URL(route.request().url());
         // Hold or reject a real completed candidate without changing the app.
@@ -85,6 +86,7 @@ for (const engine of engines) {
         await page.evaluate(() => document.querySelector('#shade').onclick());
         assert.equal(await page.locator('#shade').evaluate(el => el === document.activeElement), true);
         assert.equal((await layout()).geometry.body.h, 0);
+        if (scheme === 'platinum-8') assert.equal(await page.locator('[part~=growbox]').count(), 0);
         await page.keyboard.type('X');
         await page.keyboard.press('Tab');
         assert.equal(await field.evaluate(el => el === document.activeElement), false);
@@ -130,6 +132,28 @@ for (const engine of engines) {
         assert.equal(await page.getByRole('status').innerText(), 'Note closed.');
         console.log(engine.name(), deviceScaleFactor, scheme || 'Reference', 'passed');
       }
+      // Built-in frames can collapse through a state or type without the flag.
+      const collapsed = await page.evaluate(async () => {
+        const { WindowManager, loadOwnedTheme, renderWindow, getWindowGeometry } = await import('@khawkins98/scriptoscope');
+        const theme = await loadOwnedTheme('../../themes/platinum-8', { source: 'scheme.sit' });
+        const size = { width: 380, height: 174, scale: 2 };
+        const documents = [];
+        for (const selector of [{ state: 'collapsed-active' }, { windowType: 'collapsed-document-window' }]) {
+          const frame = await renderWindow(theme, { ...size, ...selector });
+          documents.push(getWindowGeometry(frame).body);
+        }
+        const manager = new WindowManager();
+        const host = await manager.add(theme, { ...size, windowType: 'side-floating-utility-window' });
+        document.body.append(host);
+        await manager.applyState(host, { collapsed: true });
+        const side = getWindowGeometry(host.shadowRoot.querySelector('[part~=window]'));
+        manager.dispose();
+        host.remove();
+        theme.dispose();
+        return { documents, side };
+      });
+      for (const body of collapsed.documents) assert.deepEqual([body.w, body.h], [760, 0]);
+      assert.equal(collapsed.side.body.w, 0);
       // Managed repaints retain the root, while previous snapshots stay immutable.
       await page.evaluate(async () => {
         const { WindowManager, loadOwnedTheme, loadTheme, getWindowGeometry } = await import('@khawkins98/scriptoscope');
@@ -171,6 +195,7 @@ for (const engine of engines) {
       await page.goto('http://localhost/examples/external-host/index.html');
       await page.getByText(/Theme unavailable/).waitFor();
       await page.locator('textarea').fill('Still editable');
+      assert.deepEqual(errors, []);
       await page.close();
     }
   } finally {

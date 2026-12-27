@@ -298,7 +298,12 @@ export async function renderWindow(
   const background = await bodyBackgroundStyle(owner, scale, slug);
   assertThemeAlive(theme);
   const win = windowRoot(title, state, isUtility, slug);
-  const body = Object.freeze({ x: frame.left * scale, y: frame.top * scale, w: contentW * scale, h: contentH * scale });
+  // A shaded built-in frame can empty one axis while the hidden slot keeps its requested size.
+  const body = Object.freeze({
+    x: frame.left * scale, y: frame.top * scale,
+    w: (contentCollapsed ? fullWidth - frame.left - frame.right : contentW) * scale,
+    h: (contentCollapsed ? fullHeight - frame.top - frame.bottom : contentH) * scale,
+  });
   const widgets = resolveTitleWidgetRects(wt, composed, scale);
   for (const widget of widgets) {
     Object.freeze(widget.rect);
@@ -368,8 +373,8 @@ export async function renderWindow(
     position: 'absolute',
     left: `${body.x}px`,
     top: `${body.y}px`,
-    width: `${body.w}px`,
-    height: `${body.h}px`,
+    width: `${contentW * scale}px`,
+    height: `${contentH * scale}px`,
     boxSizing: 'border-box',
     overflow: 'auto',
     zIndex: '1',

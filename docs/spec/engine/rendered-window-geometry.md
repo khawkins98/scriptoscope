@@ -46,3 +46,12 @@ and sizing retries. Keep measurements of externally styled live elements
 separate. Pressed art must still use the applicable collapsed variant.
 Keep the selected shaded variant and activation state consistent throughout
 all sizing passes of one asynchronous preparation.
+
+## Collapsed records
+
+A built-in frame can collapse through a shaded state or a collapsed window
+type even when the caller supplied expanded dimensions and omitted the
+collapse flag. For a composition with hidden content, publish the actual
+composed body dimensions (outer size less the corresponding frame insets,
+then scaled). This preserves the retained axis and empties the shaded axis.
+Keep the existing pixels, hidden content and manager interaction policy.

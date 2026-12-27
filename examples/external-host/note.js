@@ -26,6 +26,7 @@ async function paint() {
   const settings = { inactive: inactive.checked, narrow: narrow.checked, double: double.checked };
   const collapsed = requestedShade;
   const options = {
+    windowType: collapsed ? 'collapsed-document-window' : 'document-window',
     title: 'Note', state: inactive.checked ? 'inactive' : 'active',
     width: narrow.checked ? 190 : 380, height: 174,
     scale: double.checked ? 2 : 1, collapsed,
