@@ -1578,9 +1578,6 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       // yet, which the next expand then reuses): a document title bar keeps the expanded
       // frame width and is refit; a side utility's bare bar does not follow its content
       // width, so it keeps the last expanded content size (#542, #566).
-      // A side-titled wnd# window collapses to zero content width (window-widgets §2.1 `C`):
-      // its bar does not follow the content width either, so it keeps the expanded size.
-      if (geometry.body.w === 0) return { win, collapsed, opts: entry.opts };
       let ext: ChromeExtent | undefined = measureExtent(geometry);
       if (win.querySelector<HTMLElement>('.scriptoscope-content')!.hidden) {
         let full = byTheme.get(cacheKey);
@@ -1591,6 +1588,8 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
         }
         if (full.x !== ext.x) ext = undefined;
       }
+      // Preserve the expanded width of a side bar after caching any hidden frame's extent.
+      if (geometry.body.w === 0) return { win, collapsed, opts: entry.opts };
       const opts = ext ? contentFor(entry.opts, { width: outer.width }, ext) : entry.opts;
       return { win: opts.width === entry.opts.width ? win : await prepare(opts), collapsed, opts };
     }

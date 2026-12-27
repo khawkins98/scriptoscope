@@ -55,3 +55,10 @@ collapse flag. For a composition with hidden content, publish the actual
 composed body dimensions (outer size less the corresponding frame insets,
 then scaled). This preserves the retained axis and empties the shaded axis.
 Keep the existing pixels, hidden content and manager interaction policy.
+
+For a shaded window with an outer width bound, distinguish visible empty
+side bodies from hidden built-in content. A visible zero-width body can
+skip expanded measurement. A hidden built-in body still needs its expanded
+extent cached on the first sizing pass for a new theme, even if its composed
+width is zero. Measure once on a cache miss, reuse on restore and leave the
+saved content width unchanged when the shaded body has zero width.
