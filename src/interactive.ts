@@ -1580,10 +1580,13 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       if (collapsed && outer?.height !== undefined) {
         const selected = resolveWindowSelection(themeView(theme), slug, state);
         if (selected?.wt.model === 'corner-sprite' && SIDE_TITLED_TYPES.has(selected.renderedType)) {
-          // UG1–UG3: shading preserves the vertical extent. Fit the bar before painting
-          // and keep the expanded content width for restoration (#566, #698).
-          const opts = contentFor(entry.opts, { height: outer.height }, await expandedExtent());
-          return { win: await prepare(opts), collapsed, opts };
+          // UG1–UG3: a side utility keeps its vertical extent, but a custom name
+          // can select a different expanded frame. Verify without replacing its cache.
+          const bound = { height: outer.height };
+          const guess = contentFor(entry.opts, bound, await expandedExtent());
+          const win = await prepare(guess);
+          const opts = contentFor(guess, bound, measureExtent(getWindowGeometry(win)!));
+          return { win: opts.height === guess.height ? win : await prepare(opts), collapsed, opts };
         }
       }
       const win = await prepare(entry.opts);

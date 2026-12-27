@@ -103,3 +103,9 @@ the shaded strip. On a new theme with both bounds this needs only the one
 expanded measurement and one shaded render. A cached extent needs no new
 measurement. Preserve the width-only caching rule and the existing behavior
 of all other kinds. Retain the saved width for restoration.
+
+Use the cached expanded extent as a sizing estimate. If a custom name
+resolves to unlike expanded and shaded frame kinds, the estimate can differ
+from the actual strip. Check the prepared strip's vertical extent against
+the estimate and refit only if the resulting content height differs.
+Keep the expanded measurement in the cache for restoration.
