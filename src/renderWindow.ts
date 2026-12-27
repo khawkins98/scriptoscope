@@ -1,3 +1,4 @@
+import type { ControlRect } from './controlComposition.js';
 import type { WindowState, WindowType } from './types.js';
 import { publishPixels } from './canvasPublication.js';
 import { themeView, assertThemeAlive, type ThemeInput, type ThemeView } from './ownedTheme.js';
@@ -53,7 +54,7 @@ export interface RenderWindowOptions {
 export type { TitleWidgetRole };
 
 /**
- * Title-bar widget hit areas (UNSCALED, composed-buffer pixels), shared by press
+ * Title-bar widget hit areas (native pixels by default), shared by press
  * feedback and WindowManager. Rect-list types 1 close, 2 zoom, 3 collapse keep
  * their roles wherever a scheme places them. The built-in frame reports its
  * widgets as one `edge: 'widget'` placement; a wnd# window reports the widgets
@@ -65,14 +66,42 @@ export type { TitleWidgetRole };
 export function resolveTitleWidgetRects(
   _wt: WindowType,
   composed: ComposedChrome,
-): { role: TitleWidgetRole; rect: { x: number; y: number; w: number; h: number } }[] {
+  scale = 1,
+) {
+  const widget = (role: TitleWidgetRole, { x, y, w, h }: ControlRect) => ({
+    role, rect: { x: x * scale, y: y * scale, w: w * scale, h: h * scale },
+  });
   const ws = composed.placement.find((s) => s.edge === 'widget');
-  if (!ws?.rects.length) return composed.widgets ?? [];
+  if (!ws?.rects.length) return (composed.widgets ?? []).map(({ role, rect }) => widget(role, rect));
   const roles = ws.role.split('/');
   return ws.rects.flatMap((r, i) => {
     const role = roles[i];
-    return role === 'close' || role === 'zoom' || role === 'collapse' ? [{ role, rect: { x: r.x, y: r.y, w: r.w, h: r.h } }] : [];
+    return role === 'close' || role === 'zoom' || role === 'collapse' ? [widget(role, r)] : [];
   });
+}
+
+/** Rendered CSS pixels from the outer top left, before external styling or transforms. */
+export interface WindowGeometry {
+  readonly scale: number;
+  readonly width: number;
+  readonly height: number;
+  readonly body: ControlRect;
+  /** Focus rectangles only. Pointer activation also respects the chrome mask. */
+  readonly widgets: readonly { readonly role: TitleWidgetRole; readonly rect: ControlRect }[];
+}
+
+const geometries = new WeakMap<Element, WindowGeometry>();
+
+/** Latest immutable layout of a renderWindow root, or null for any other element. */
+export function getWindowGeometry(element: Element): WindowGeometry | null {
+  return geometries.get(element) ?? null;
+}
+
+/** Commit a prepared window's layout and diagnostics to the retained managed root. */
+export function adoptWindowLayout(live: HTMLElement, prepared: HTMLElement): void {
+  Object.assign(live, { _scriptoscopeComposed:
+    (prepared as HTMLElement & { _scriptoscopeComposed?: ComposedChrome })._scriptoscopeComposed });
+  geometries.set(live, geometries.get(prepared)!);
 }
 
 /**
@@ -269,6 +298,21 @@ export async function renderWindow(
   const background = await bodyBackgroundStyle(owner, scale, slug);
   assertThemeAlive(theme);
   const win = windowRoot(title, state, isUtility, slug);
+  // A shaded built-in frame can empty one axis while the hidden slot keeps its requested size.
+  const body = Object.freeze({
+    x: frame.left * scale, y: frame.top * scale,
+    w: (contentCollapsed ? fullWidth - frame.left - frame.right : contentW) * scale,
+    h: (contentCollapsed ? fullHeight - frame.top - frame.bottom : contentH) * scale,
+  });
+  const widgets = resolveTitleWidgetRects(wt, composed, scale);
+  for (const widget of widgets) {
+    Object.freeze(widget.rect);
+    Object.freeze(widget);
+  }
+  const geometry = Object.freeze({
+    scale, width: fullWidth * scale, height: fullHeight * scale, body, widgets: Object.freeze(widgets),
+  });
+  geometries.set(win, geometry);
   Object.assign(win.style, {
     position: 'relative',
     // touch-action: none — block the browser's default touch gestures
@@ -279,8 +323,8 @@ export async function renderWindow(
     // consumer content inside still scrolls naturally. FE-reviewer
     // follow-up 2026-05-31.
     touchAction: 'none',
-    width: `${fullWidth * scale}px`,
-    height: `${fullHeight * scale}px`,
+    width: `${geometry.width}px`,
+    height: `${geometry.height}px`,
   } satisfies Partial<CSSStyleDeclaration>);
 
   // ── chrome canvas: native-res buffer, CSS-scaled, behind content ──
@@ -302,8 +346,8 @@ export async function renderWindow(
     position: 'absolute',
     left: '0',
     top: '0',
-    width: `${fullWidth * scale}px`,
-    height: `${fullHeight * scale}px`,
+    width: `${geometry.width}px`,
+    height: `${geometry.height}px`,
     imageRendering: 'pixelated',
     zIndex: '0',
     pointerEvents: 'none',
@@ -327,8 +371,8 @@ export async function renderWindow(
   Object.assign(content.style, {
     ...(contentCollapsed ? { display: 'none' } : {}),
     position: 'absolute',
-    left: `${frame.left * scale}px`,
-    top: `${frame.top * scale}px`,
+    left: `${body.x}px`,
+    top: `${body.y}px`,
     width: `${contentW * scale}px`,
     height: `${contentH * scale}px`,
     boxSizing: 'border-box',
@@ -443,13 +487,19 @@ async function buildBaselineWindow(
   // — `width`/`height` match the cicn path, e.g. the scene sizes its desk to it.
   const fullW = contentW + 2; // 1px frame each side
   const fullH = titleH + 1 + contentH + 2; // bar + bar border-bottom + top/bottom frame
+  // Only the title and content scale. The frame and title rule stay one CSS pixel each.
+  const body = Object.freeze({ x: 1, y: titleH * scale + 2, w: contentW * scale, h: contentH * scale });
+  const geometry = Object.freeze({
+    scale, width: fullW * scale, height: fullH * scale, body, widgets: Object.freeze([]),
+  });
+  geometries.set(win, geometry);
   Object.assign(win.style, {
     position: 'relative',
     border: `1px solid ${frameC}`,
     background: fill,
     boxSizing: 'border-box',
-    width: `${fullW * scale}px`,
-    height: `${fullH * scale}px`,
+    width: `${geometry.width}px`,
+    height: `${geometry.height}px`,
   } satisfies Partial<CSSStyleDeclaration>);
 
   // titlebar: horizontal pinstripe (Platinum racing stripes) in the header
@@ -493,7 +543,7 @@ async function buildBaselineWindow(
   content.className = 'scriptoscope-content';
   content.tabIndex = -1;
   Object.assign(content.style, {
-    position: 'relative', width: `${contentW * scale}px`, height: `${contentH * scale}px`,
+    position: 'relative', width: `${body.w}px`, height: `${body.h}px`,
     overflow: 'hidden', boxSizing: 'border-box',
     ...background,
   } satisfies Partial<CSSStyleDeclaration>);

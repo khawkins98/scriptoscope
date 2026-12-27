@@ -1,7 +1,7 @@
 // Explicit approved public surface. Keep unrelated renderer and host exports pinned.
 export const rendererExports = [
   'VERSION', 'setDebug', 'isDebug', 'debug', 'assetUrl', 'findChromeElement', 'themeImageUrl',
-  'renderWindow', 'PixelBuffer', 'loadCicnBuffer', 'rasterizeText',
+  'renderWindow', 'getWindowGeometry', 'PixelBuffer', 'loadCicnBuffer', 'rasterizeText',
   'platinumCheckable', 'platinumSlider', 'platinumButton', 'platinumScrollbar',
   'platinumDisclosure', 'platinumBevelButton', 'platinumMenuBar', 'platinumMenu',
   'platinumPopupMenu', 'platinumListHeader', 'composeScrollbar', 'composeSlider',

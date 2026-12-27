@@ -8,6 +8,7 @@ your application already has.
 |---|---|
 | A URL for a theme bundle | [Load and render a window](#load-and-render), [select the archive](#choose-the-archive) or [split decode work](#shorter-decode-tasks-yieldbetweenstages) |
 | A loaded theme | [Render directly](#renderer-only-entry) or [manage owned assets](#owned-raster-loading) |
+| An external window manager | [Keep focus and commands in your app](#host-owned-windows) |
 | Existing DOM | [Attach controls](#attach-native-form-controls) or [promote and restore a window](#guarded-promotion-and-restoration) |
 | A managed window | [Update its state](#managed-window-state) or [observe changes](./interaction.md#callbacks-imperative) |
 | A rendering issue | [Title fitting and errors](#title-fitting-and-errors), [header surfaces](#whole-header-pixel-surfaces) or [button labels](#button-label-sizing) |
@@ -28,6 +29,127 @@ async function showWindow(theme: ThemeInput, container: HTMLElement) {
   }));
 }
 ```
+
+## Host-owned windows
+
+Try the [plain HTML note](../examples/external-host/index.html) from a checkout.
+With Node 24 and dependencies installed, run `npm run build`, then
+`python3 -m http.server 8000 --bind 127.0.0.1` from the repository root.
+Open [the note](http://127.0.0.1:8000/examples/external-host/). Scheme links
+start fresh notes. The import map points public package names at the local build.
+With Playwright Chromium and Firefox installed, run
+`node examples/external-host/check.mjs` from the root to exercise the example.
+
+Choose who should handle interaction before choosing a renderer.
+
+- **Your app** can call `renderWindow` for artwork and own placement, stacking,
+  activation, keyboard focus and commands. Inactive artwork alone changes no
+  input policy. The note aligns a native Close button
+  over active artwork and keeps Shade in the toolbar.
+- **Scriptoscope** can [manage the window](#managed-window-state) if you need
+  [aligned widget buttons, keyboard controls and frame pass-through](./interaction.md).
+  Wire handlers with `WindowManager.add`. Use `retheme` to repaint the manager's
+  windows in place. `chromeExtent` gives expanded frame totals for sizing,
+  insufficient to locate an asymmetric body. Remove hosts and dispose the manager
+  before releasing borrowed themes.
+
+### Keep the editor mounted
+
+The [note script](../examples/external-host/note.js) leaves the textarea in
+light DOM. Mount the entire returned element inside the host's shadow root.
+Its default slot places the field inside the content area, including at 2×.
+This relies on observed slot behavior. Moving the field between frames can
+blur it. Copying one canvas loses layers such as Platinum 8's grow box.
+Use exposed parts such as `::part(window)`, `::part(chrome)` and
+`::part(growbox)` for styling where present. They give no widget coordinates.
+
+Render each candidate separately. Supplying the live canvas as `reuseCanvas`
+can resize or detach it before you decide which paint wins. Commit only the
+latest successful request, keeping the previous view on failure. Close
+invalidates pending results. Release the owned theme once all paints settle
+and the frame is disconnected.
+
+Keep passing expanded content dimensions when shaded. The example requests
+`windowType: 'collapsed-document-window'` with `collapsed: true` so built-in
+frames select shaded artwork and omit the grow box. Make the editor inert
+and hide it explicitly since borders can outlive a zero-height body. Keep
+Restore reachable outside the host. Move focus out before shading a focused
+editor and avoid stealing it back when restoring.
+
+### Align a host control with a painted window
+
+Both the full package and the renderer export `getWindowGeometry` and the
+`WindowGeometry` type. Read the result before mounting and commit the frame
+and controls together. The example uses a positioned parent and a sibling
+button so replacing the frame preserves keyboard focus.
+
+```ts
+import { getWindowGeometry, renderWindow } from '@khawkins98/scriptoscope/renderer';
+
+const frame = await renderWindow(theme, { title: 'Note', scale: 2 });
+const layout = getWindowGeometry(frame);
+const close = layout?.widgets.find(item => item.role === 'close')?.rect;
+```
+
+Pass the exact root from the same package instance. Unrelated elements,
+clones and the manager's outer host return `null`. The accessor reads the
+last rendered layout even when detached. Read again after a managed repaint
+to get the new snapshot. Previous snapshots stay immutable.
+
+- `width` and `height` describe the outer frame. `body` and each widget's
+  `rect` contain `x`, `y`, `w`, `h` from its top left, before external CSS
+  or transforms. All values are CSS pixels with `scale` already applied.
+  Do not multiply by device pixel ratio. A shaded body can have zero height
+  or zero width, sometimes both. For example, a managed Platinum 8 side
+  utility can [shrink to 15 × 9 with a 0 × 0 body](https://github.com/khawkins98/scriptoscope/issues/698). Keep the expanded dimensions
+  for restore. Equal left and right insets cannot be assumed (try 1984).
+- `widgets` lists available title regions. Roles are `close`, `zoom` and
+  `collapse`. The CSS fallback has no managed widgets. A region can persist
+  without visible inactive art, as in Platinum 8. The note uses a visible
+  standalone button when inactive or missing Close.
+- Widget rectangles can overlap or extend outside the frame. In Reference
+  at 1×, a 65 px content width puts Close and Collapse in the same rectangle.
+  At 40 px, Zoom starts at x = −2. Check for intersections and out-of-bounds
+  rectangles before placing buttons. Enforce a usable minimum size or move
+  affected commands to a keyboard-accessible toolbar. The renderer preserves
+  the artwork's coordinates.
+- These rectangles align controls and focus outlines. The example accepts
+  rectangular clicks. Use WindowManager for mask-aware hits, activation
+  policy and transparent frame pass-through. Applications already using
+  `composeWindowChrome` can continue to call `titleWidgetHits` directly.
+
+### Size a window from host measurements
+
+Pass the **expanded content size** to `renderWindow` in native pixels. If
+your host measures the editor in CSS pixels, divide each dimension by the
+renderer scale once and round to whole pixels. For example, a 760 × 348 CSS
+pixel editor at 2× takes `{ width: 380, height: 174, scale: 2 }`. Keep those
+inputs while shaded. Feeding the decorated outer size back as content size
+adds the frame again on every repaint.
+
+For a host that needs CSS padding around its content, use the expanded
+snapshot from the matching theme, state and scale.
+
+```ts
+if (layout) {
+  const { body, width, height } = layout;
+  const left = body.x, top = body.y;
+  const right = width - left - body.w;
+  const bottom = height - top - body.h;
+}
+```
+
+With a slotted editor the renderer already positions the content. Skip the
+extra padding in that case.
+
+A future Classicy adapter can map these roles to its own commands and retain
+control of focus and stacking without duplicating theme selection or layout.
+See [#695](https://github.com/khawkins98/scriptoscope/issues/695).
+
+Thanks to Robbie Byrd and the [Classicy contributors](https://github.com/robbiebyrd/classicy).
+Their [appearance packages](https://classicy.ing/docs/appearance-packages/writing-a-package)
+and [window architecture](https://classicy.ing/docs/contributing/architecture/windows)
+inspired this separation of artwork, layout and host commands.
 
 ## Owned raster loading
 

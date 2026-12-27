@@ -7,6 +7,13 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+### Added
+
+- Read an immutable snapshot of a rendered window’s content and title widget
+  bounds with `getWindowGeometry` from the main or renderer entry. WindowManager
+  uses the same bounds for title buttons. See the [host integration guide](./docs/runtime-api.md#host-owned-windows)
+  (#695).
+
 ## [0.11.0] — 2026-12-26
 
 This release prepares `@khawkins98/scriptoscope` for its first public npm
