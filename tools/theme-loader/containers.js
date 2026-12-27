@@ -21,10 +21,16 @@
 //   AppleSingle/Double: RFC 1740 (the entry table + entry ids)
 //   BinHex 4.0:    RFC 1741 (the 6-bit alphabet, RLE90, the fork layout)
 
-/** @typedef {'macbinary'|'applesingle'|'appledouble'|'binhex'|'stuffit'|'raw'} ContainerKind */
+/** @typedef {'macbinary'|'applesingle'|'appledouble'|'binhex'|'stuffit'|'compactpro'|'raw'} ContainerKind */
 
-const u32 = (b, o) => (b[o] * 0x1000000) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]; // big-endian, unsigned
-const u16 = (b, o) => (b[o] << 8) | b[o + 1];
+const u32 = (b, o) => {
+  if (o < 0 || o + 4 > b.length) throw new RangeError('Container header truncated');
+  return (b[o] * 0x1000000) + ((b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]);
+};
+const u16 = (b, o) => {
+  if (o < 0 || o + 2 > b.length) throw new RangeError('Container header truncated');
+  return (b[o] << 8) | b[o + 1];
+};
 
 /** ASCII-decode the first `n` bytes (for sniffing text headers / magic strings). */
 function asciiHead(bytes, n = 128) {
@@ -32,6 +38,27 @@ function asciiHead(bytes, n = 128) {
   const lim = Math.min(n, bytes.length);
   for (let i = 0; i < lim; i++) s += String.fromCharCode(bytes[i]);
   return s;
+}
+
+/** Classic StuffIt (SIT! / ST46..STi4 + rLau) or StuffIt 5 signature. */
+export function isStuffItHeader(bytes) {
+  if (!bytes || bytes.length < 16) return false;
+  const head = asciiHead(bytes, 16);
+  if (head.startsWith('SIT!') || head.startsWith('StuffIt')) return true;
+  return /^ST(?:46|50|60|65|in|i[234])/.test(head) && head.slice(10, 14) === 'rLau';
+}
+
+/** Single-volume Compact Pro (.cpt) header: magic 0x01, volume 0x01, valid directory offset. */
+export function isCompactProHeader(bytes) {
+  if (!bytes || bytes.length < 15 || bytes[0] !== 0x01 || bytes[1] !== 0x01) return false;
+  if (bytes.length >= 16) {
+    const dataOff = u32(bytes, 0), mapOff = u32(bytes, 4), dataLen = u32(bytes, 8), mapLen = u32(bytes, 12);
+    if (dataOff >= 16 && dataOff + dataLen <= bytes.length && mapOff >= 16 && mapOff + mapLen <= bytes.length) {
+      return false;
+    }
+  }
+  const dirOffset = u32(bytes, 4);
+  return dirOffset >= 8 && dirOffset <= 0x10000000 && dirOffset + 7 <= bytes.length;
 }
 
 /**
@@ -42,17 +69,18 @@ function asciiHead(bytes, n = 128) {
  * @returns {ContainerKind}
  */
 export function detectContainer(bytes) {
-  if (!bytes || bytes.length < 16) return 'raw';
+  if (!bytes || bytes.length < 15) return 'raw';
 
-  // AppleSingle (0x00051600) / AppleDouble (0x00051607): exact 4-byte magic.
-  const magic = u32(bytes, 0);
-  if (magic === 0x00051600) return 'applesingle';
-  if (magic === 0x00051607) return 'appledouble';
+  if (bytes.length >= 16) {
+    // AppleSingle (0x00051600) / AppleDouble (0x00051607): exact 4-byte magic.
+    const magic = u32(bytes, 0);
+    if (magic === 0x00051600) return 'applesingle';
+    if (magic === 0x00051607) return 'appledouble';
 
-  // StuffIt: classic archives start with "SIT!" (+ "rLau" at offset 10) or the
-  // StuffIt 5 signature "StuffIt (c)1997-".
-  const head = asciiHead(bytes, 16);
-  if (head.startsWith('SIT!') || head.startsWith('StuffIt')) return 'stuffit';
+    // StuffIt: classic archives ("SIT!" or "ST46".."STi4" + "rLau" at offset 10) or
+    // StuffIt 5 ("StuffIt (c)1997-").
+    if (isStuffItHeader(bytes)) return 'stuffit';
+  }
 
   // BinHex 4.0: a text file whose preamble names BinHex, with a ':'-delimited stream.
   const textHead = asciiHead(bytes, 256);
@@ -60,13 +88,22 @@ export function detectContainer(bytes) {
 
   // MacBinary: no magic. Heuristic per the MacBinary II spec — byte[0] (old version)
   // and byte[74] (zero) are 0, the filename length (byte[1]) is 1..63, and the
-  // declared fork sizes fit the file. (CRC at 124 confirms II/III but isn't required.)
-  if (bytes[0] === 0 && bytes[74] === 0 && bytes[1] >= 1 && bytes[1] <= 63) {
+  // declared fork sizes fit the file. Also accepts data-fork-only MacBinary when the
+  // data fork wraps a StuffIt or Compact Pro archive (.sit.bin / .cpt.bin).
+  if (bytes.length >= 128 && bytes[0] === 0 && bytes[74] === 0 && bytes[1] >= 1 && bytes[1] <= 63) {
     const dataLen = u32(bytes, 83);
     const rsrcLen = u32(bytes, 87);
     const total = 128 + roundUp128(dataLen) + roundUp128(rsrcLen);
-    if (rsrcLen > 0 && total <= bytes.length + 128) return 'macbinary';
+    if (total <= bytes.length + 128) {
+      if (rsrcLen > 0) return 'macbinary';
+      if (dataLen >= 15 && 128 + dataLen <= bytes.length) {
+        const inner = bytes.subarray(128, 128 + dataLen);
+        if (isStuffItHeader(inner) || isCompactProHeader(inner)) return 'macbinary';
+      }
+    }
   }
+
+  if (isCompactProHeader(bytes)) return 'compactpro';
 
   return 'raw';
 }
@@ -74,9 +111,8 @@ export function detectContainer(bytes) {
 const roundUp128 = (n) => Math.ceil(n / 128) * 128;
 
 /**
- * Recover the raw resource-fork bytes from any supported container. A raw fork passes
- * through unchanged. Throws a clear error for StuffIt (not yet supported) or a malformed
- * wrapper.
+ * Recover the raw resource-fork bytes from any pure-JS container. A raw fork passes
+ * through unchanged. Throws a clear error for StuffIt / Compact Pro or a malformed wrapper.
  * @param {Uint8Array} bytes
  * @param {ContainerKind} [kind] precomputed kind (else auto-detected)
  * @returns {Uint8Array} the resource fork
@@ -92,13 +128,47 @@ export function unwrapToResourceFork(bytes, kind = detectContainer(bytes)) {
       // Reached only if called DIRECTLY on .sit bytes — loadKaleidoscopeScheme handles .sit via
       // the munbox WASM decoder (tools/sit-wasm/) before calling here, to keep this module pure.
       throw new Error('StuffIt (.sit) must be decoded via tools/sit-wasm (loadKaleidoscopeScheme does this automatically); unwrapToResourceFork handles only .hqx / MacBinary / AppleSingle·Double / raw forks.');
+    case 'compactpro':
+      throw new Error('Compact Pro (.cpt) must be decoded via tools/sit-wasm (loadKaleidoscopeScheme does this automatically); unwrapToResourceFork handles only .hqx / MacBinary / AppleSingle·Double / raw forks.');
     default:
       throw new Error(`unwrapToResourceFork: unknown container kind "${kind}"`);
   }
 }
 
+/**
+ * Unwrap a pure-JS transfer wrapper, or return `{ wasmBytes }` when the input (or an
+ * outer BinHex / MacBinary data fork, e.g. `.sit.hqx` / `.sit.bin`) holds a StuffIt or
+ * Compact Pro archive for `tools/sit-wasm`.
+ * @param {Uint8Array} bytes
+ * @param {ContainerKind} [kind]
+ * @returns {{ fork?: Uint8Array, wasmBytes?: Uint8Array }}
+ */
+export function unwrapContainerOrWasmPayload(bytes, kind = detectContainer(bytes)) {
+  if (kind === 'stuffit' || kind === 'compactpro') return { wasmBytes: bytes };
+  if (kind === 'macbinary') {
+    if (!bytes || bytes.length < 128) throw new Error('MacBinary: header truncated (< 128 bytes)');
+    const dataLen = u32(bytes, 83);
+    if (dataLen >= 15 && 128 + dataLen <= bytes.length) {
+      const inner = bytes.subarray(128, 128 + dataLen);
+      if (isStuffItHeader(inner) || isCompactProHeader(inner)) return { wasmBytes: inner };
+    }
+    return { fork: unwrapMacBinary(bytes) };
+  }
+  if (kind === 'binhex') {
+    const decoded = decodeBinHex(bytes);
+    if (decoded.data.length >= 15
+        && (isStuffItHeader(decoded.data) || isCompactProHeader(decoded.data))) {
+      return { wasmBytes: decoded.data };
+    }
+    if (decoded.rsrc.length === 0) throw new Error('BinHex: this file has no resource fork (data-fork only)');
+    return { fork: decoded.rsrc };
+  }
+  return { fork: unwrapToResourceFork(bytes, kind) };
+}
+
 /** MacBinary: 128-byte header → data fork (padded to 128) → resource fork (padded). */
 export function unwrapMacBinary(bytes) {
+  if (!bytes || bytes.length < 128) throw new Error('MacBinary: header truncated (< 128 bytes)');
   const dataLen = u32(bytes, 83);
   const rsrcLen = u32(bytes, 87);
   const rsrcStart = 128 + roundUp128(dataLen);
@@ -110,7 +180,9 @@ export function unwrapMacBinary(bytes) {
 /** AppleSingle/AppleDouble: entry table → resource fork is entry id 2. */
 export function unwrapAppleSingleDouble(bytes) {
   // magic(4) version(4) filler(16) numEntries(2) @24, then 12-byte entries @26.
+  if (!bytes || bytes.length < 26) throw new Error('AppleSingle/Double: header truncated (< 26 bytes)');
   const numEntries = u16(bytes, 24);
+  if (26 + numEntries * 12 > bytes.length) throw new Error('AppleSingle/Double: entry table runs past end of file');
   for (let i = 0; i < numEntries; i++) {
     const o = 26 + i * 12;
     const id = u32(bytes, o);
@@ -139,9 +211,12 @@ const BINHEX_DECODE = (() => { const m = new Int8Array(128).fill(-1); for (let i
  */
 export function decodeBinHex(bytes) {
   const text = asciiHead(bytes, bytes.length);
-  // The encoded payload lives between the first ':' and the final ':'.
-  const start = text.indexOf(':');
-  const end = text.lastIndexOf(':');
+  // Anchor after the RFC 1741 preamble line when present so colons in mail headers
+  // or trailing footers cannot corrupt the ':'-delimited payload slice.
+  const preamble = /\(This file must be converted with BinHex[^\r\n]*|BinHex 4\.0[^\r\n]*/i.exec(text);
+  const searchFrom = preamble ? preamble.index + preamble[0].length : 0;
+  const start = text.indexOf(':', searchFrom);
+  const end = start >= 0 ? text.indexOf(':', start + 1) : -1;
   if (start < 0 || end <= start) throw new Error('BinHex: no ":"-delimited data stream found');
   const payload = text.slice(start + 1, end);
 
@@ -162,9 +237,15 @@ export function decodeBinHex(bytes) {
   for (let i = 0; i < sixbit.length; i++) {
     const b = sixbit[i];
     if (b === 0x90) {
+      if (i + 1 >= sixbit.length) throw new Error('BinHex: truncated RLE90 escape at end of stream');
       const count = sixbit[++i];
       if (count === 0) { out.push(0x90); } // escaped literal
-      else { const last = out[out.length - 1]; for (let k = 1; k < count; k++) out.push(last); }
+      else if (count === 1) { throw new Error('BinHex: invalid RLE90 repeat count 1'); }
+      else {
+        if (out.length === 0) throw new Error('BinHex: RLE90 repeat before any literal byte');
+        const last = out[out.length - 1];
+        for (let k = 1; k < count; k++) out.push(last);
+      }
     } else {
       out.push(b);
     }
@@ -172,8 +253,10 @@ export function decodeBinHex(bytes) {
   const buf = Uint8Array.from(out);
 
   // 3) Parse the header + forks.
+  if (buf.length < 1) throw new Error('BinHex: empty decoded stream');
   let p = 0;
   const nameLen = buf[p++];
+  if (buf.length < 22 + nameLen) throw new Error('BinHex: header truncated');
   let name = '';
   for (let i = 0; i < nameLen; i++) name += String.fromCharCode(buf[p++]);
   p++; // version byte (0x00)
@@ -183,9 +266,10 @@ export function decodeBinHex(bytes) {
   const dataLen = u32(buf, p); p += 4;
   const rsrcLen = u32(buf, p); p += 4;
   p += 2; // header CRC
+  if (p + dataLen + 2 > buf.length) throw new Error('BinHex: data fork truncated (declared longer than stream)');
   const data = buf.slice(p, p + dataLen); p += dataLen;
   p += 2; // data CRC
+  if (p + rsrcLen + 2 > buf.length) throw new Error('BinHex: resource fork truncated (declared longer than stream)');
   const rsrc = buf.slice(p, p + rsrcLen); p += rsrcLen;
-  if (rsrc.length !== rsrcLen) throw new Error('BinHex: resource fork truncated (declared longer than stream)');
   return { name, data, rsrc };
 }

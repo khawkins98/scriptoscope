@@ -27,7 +27,12 @@ export function fitPalette(raster, max = 254) {
     throw new Error(`fitPalette: ${locked.size} protected swatch colours exceed the ${max}-colour limit`);
   }
   const rgb = (k) => [(k >> 16) & 255, (k >> 8) & 255, k & 255];
-  const dist = (a, b) => { const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b); return 2 * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + 3 * (b1 - b2) ** 2; };
+  const dist = (a, b) => {
+    const dr = ((a >> 16) & 255) - ((b >> 16) & 255);
+    const dg = ((a >> 8) & 255) - ((b >> 8) & 255);
+    const db = (a & 255) - (b & 255);
+    return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+  };
   const map = new Map();
   const alive = new Set(count.keys());
   const order = [...count.keys()].filter((k) => !locked.has(k)).sort((a, b) => count.get(a) - count.get(b));
@@ -37,7 +42,6 @@ export function fitPalette(raster, max = 254) {
     let best = null, bd = Infinity;
     for (const o of alive) { const d = dist(k, o); if (d < bd) { bd = d; best = o; } }
     map.set(k, best);
-    count.set(best, count.get(best) + count.get(k));
   }
   const resolve = (k) => { while (map.has(k)) k = map.get(k); return k; };
   for (let i = 0; i < rgba.length; i += 4) {

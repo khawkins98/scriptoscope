@@ -112,3 +112,47 @@ test('StuffIt is detected but unwrap throws a clear, actionable message', () => 
   assert.equal(detectContainer(sit), 'stuffit');
   assert.throws(() => unwrapToResourceFork(sit), /StuffIt .* must be decoded via tools\/sit-wasm/);
 });
+
+test('classic ST65..STi4 StuffIt and Compact Pro headers are detected and guarded', () => {
+  const st65 = Uint8Array.from('ST65\0\0\0\0\0\0rLau\0\0\0\0', (c) => c.charCodeAt(0));
+  assert.equal(detectContainer(st65), 'stuffit');
+  const cpt = new Uint8Array(15);
+  cpt[0] = 1; cpt[1] = 1; cpt.set(be32(8), 4);
+  assert.equal(detectContainer(cpt), 'compactpro');
+  assert.throws(() => unwrapToResourceFork(cpt), /Compact Pro .* must be decoded via tools\/sit-wasm/);
+});
+
+test('wrapped .sit.bin and .sit.hqx archives decode end-to-end via loadKaleidoscopeScheme (including Finder custom-icon resource forks)', async () => {
+  const { loadKaleidoscopeScheme, loadOwnedKaleidoscopeScheme } = await import('./loadKaleidoscopeScheme.js');
+  const sit = new Uint8Array(readFileSync(resolve(root, 'themes', '1984', 'scheme.sit')));
+  const customIconRsrc = new Uint8Array(64);
+  const sitBin = wrapMacBinary(customIconRsrc, sit);
+  const sitHqx = wrapBinHex(customIconRsrc, { name: '1984.sit', data: sit });
+  assert.equal(detectContainer(sitBin), 'macbinary');
+  assert.equal(detectContainer(sitHqx), 'binhex');
+  const direct = await loadKaleidoscopeScheme(sit, { encodeAssets: false });
+  const fromBin = await loadKaleidoscopeScheme(sitBin, { encodeAssets: false });
+  const fromHqx = await loadKaleidoscopeScheme(sitHqx, { encodeAssets: false });
+  assert.equal(Object.keys(fromBin.manifest.chromeElements).length, Object.keys(direct.manifest.chromeElements).length);
+  assert.equal(Object.keys(fromHqx.manifest.chromeElements).length, Object.keys(direct.manifest.chromeElements).length);
+  const owned = await loadOwnedKaleidoscopeScheme(sitBin);
+  try {
+    assert.equal(typeof owned.source.inspector.resourceRoles, 'object');
+    owned.source.inspector.resourceRoles = null;
+    assert.equal(owned.source.inspector.resourceRoles, null);
+  } finally {
+    owned.dispose();
+  }
+});
+
+test('truncated AppleSingle, MacBinary and BinHex inputs reject instead of bypassing bounds via NaN', () => {
+  const shortAppleSingle = new Uint8Array(34);
+  shortAppleSingle.set(be32(0x00051600), 0);
+  shortAppleSingle[25] = 1;
+  shortAppleSingle.set(be32(2), 26);
+  shortAppleSingle.set(be32(34), 30);
+  assert.throws(() => unwrapAppleSingleDouble(shortAppleSingle), /truncated|past end of file/i);
+  assert.throws(() => unwrapMacBinary(new Uint8Array(64)), /truncated/i);
+  const badRle1 = Uint8Array.from('(This file must be converted with BinHex 4.0)\n:!$%0!:\n', (c) => c.charCodeAt(0));
+  assert.throws(() => decodeBinHex(badRle1), /BinHex:/);
+});

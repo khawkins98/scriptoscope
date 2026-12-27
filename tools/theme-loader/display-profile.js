@@ -1,8 +1,11 @@
 import { macRgbToSrgb } from './mac-gamma.js';
 
 export const LEGACY_DISPLAY_POLICY = 'mac-1.8-to-2.2-high-byte';
-const prepared = new WeakMap();
-const preparedDirectRgb8 = new WeakMap();
+const registry = globalThis[Symbol.for('scriptoscope.displayProfile.v1')] ??= {
+  prepared: new WeakMap(),
+  preparedDirectRgb8: new WeakMap(),
+};
+const { prepared, preparedDirectRgb8 } = registry;
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 const triple = (v, max) => Array.isArray(v) && v.length === 3 && v.every(x => Number.isInteger(x) && x >= 0 && x <= max);
 const jsonSnapshot = (value, seen = new Set()) => {
@@ -20,8 +23,20 @@ const jsonSnapshot = (value, seen = new Set()) => {
 };
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+const ERROR_TAG = Symbol.for('scriptoscope.DisplayProfileError.v1');
 export class DisplayProfileError extends Error {
-  constructor(message, code = 'INVALID_PROFILE') { super(message); this.name = 'DisplayProfileError'; this.code = code; }
+  constructor(message, code = 'INVALID_PROFILE') {
+    super(message);
+    this.name = 'DisplayProfileError';
+    this.code = code;
+    this[ERROR_TAG] = true;
+  }
+  static [Symbol.hasInstance](instance) {
+    if (this === DisplayProfileError && instance && typeof instance === 'object' && instance[ERROR_TAG] === true) {
+      return true;
+    }
+    return Function.prototype[Symbol.hasInstance].call(this, instance);
+  }
 }
 /** Finite joint mapping only. Snapshot before the digest await; no interpolation or fallback. */
 export async function prepareDisplayProfile(input) {

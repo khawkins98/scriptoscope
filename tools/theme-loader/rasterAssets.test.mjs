@@ -91,16 +91,26 @@ test('failed image requests can retry while the owner lives', async t => {
   assert.equal(attempts, 2);
 });
 
-test('eager compatibility exports preserve duplicate path occurrences and last-result selection', async t => {
-  const seen = [];
-  const owner = createRasterAssetOwner([asset([1, 2, 3, 255]), asset([4, 5, 6, 255])], rgba => {
-    seen.push([...rgba]); return `blob:occurrence-${seen.length}`;
+test('eager compatibility exports preserve duplicate path occurrences, revoke only unreferenced URLs, and never double-revoke', async t => {
+  const seen = [], revoked = [];
+  t.mock.method(URL, 'revokeObjectURL', url => revoked.push(url));
+  const owner = createRasterAssetOwner([asset([1, 2, 3, 255]), asset([4, 5, 6, 255]), asset([1, 2, 3, 255], 'aliased')], rgba => {
+    seen.push([...rgba]);
+    return rgba[0] === 1 ? 'blob:shared' : 'blob:override';
   });
   t.after(owner.dispose);
   const images = await owner.imageUrls();
-  assert.deepEqual(seen, [[1, 2, 3, 255], [4, 5, 6, 255]]);
-  assert.equal(images.get('face'), 'blob:occurrence-2');
-  assert.equal(owner.usage().rasters, 2);
+  assert.equal(images.get('face'), 'blob:override');
+  assert.equal(images.get('aliased'), 'blob:shared');
+  assert.deepEqual(revoked, [], 'URL still referenced by a later entry must not be revoked');
+
+  const owner2 = createRasterAssetOwner([asset([1, 2, 3, 255]), asset([4, 5, 6, 255])], rgba => `blob:occ-${rgba[0]}`);
+  t.after(owner2.dispose);
+  const first = await owner2.imageUrls();
+  const second = await owner2.imageUrls();
+  assert.equal(first.get('face'), 'blob:occ-4');
+  assert.equal(second.get('face'), 'blob:occ-4');
+  assert.deepEqual(revoked, ['blob:occ-1'], 'superseded duplicate URL revokes once across repeated imageUrls() calls');
 });
 
 

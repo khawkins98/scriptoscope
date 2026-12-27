@@ -11,7 +11,7 @@ export async function beginLoadProvenance(bytes, container) {
   if (!globalThis.crypto?.subtle || !globalThis.crypto?.getRandomValues) throw new Error('Byte provenance requires Web Crypto in a secure context');
   const loadId = hex(globalThis.crypto.getRandomValues(new Uint8Array(16)));
   const input = { container, byteLength: bytes.length, sha256: await digest(bytes) };
-  const resources = [], pending = [], failures = [], assetBindings = new Map();
+  const resources = [], byIndex = new Map(), pending = [], failures = [], assetBindings = new Map();
   let fork;
   return {
     async selectedFork(bytes, selection) {
@@ -23,6 +23,7 @@ export async function beginLoadProvenance(bytes, container) {
         const record = { resourceIndex, type: entry.type, signedId: entry.id, byteLength: entry.data.length,
           sha256: null, status: 'pending' };
         resources.push(record);
+        byIndex.set(resourceIndex, record);
         // Web Crypto snapshots the exact byte view passed to the decoder next.
         // Attach rejection immediately; parse/validation failures cannot orphan it.
         pending.push(digest(entry.data).then(hash => { record.sha256 = hash; }, error => { failures.push(error); }));
@@ -30,11 +31,11 @@ export async function beginLoadProvenance(bytes, container) {
       },
       bindAsset(reference, path) {
         if (!reference) return;
-        if (assetBindings.has(path)) throw new Error(`Byte provenance unsupported: duplicate ${resources.find(record => record.resourceIndex === reference.resourceIndex).type} asset binding`);
+        if (assetBindings.has(path)) throw new Error(`Byte provenance unsupported: duplicate ${byIndex.get(reference.resourceIndex).type} asset binding`);
         assetBindings.set(path, reference.resourceIndex);
       },
       end(reference, status) {
-        if (reference) resources.find(record => record.resourceIndex === reference.resourceIndex).status = status;
+        if (reference) byIndex.get(reference.resourceIndex).status = status;
       },
     },
     async settle() { await Promise.all(pending); },

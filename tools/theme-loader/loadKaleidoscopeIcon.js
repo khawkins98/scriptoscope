@@ -3,16 +3,17 @@ import { displayRealizer } from './display-profile.js';
 // Narrow browser path for picker previews: decode requested icon families only,
 // then encode one chosen icon. Full chrome/inspector conversion waits for selection.
 import { convertIcons } from './convert.js';
-import { detectContainer, unwrapToResourceFork } from './containers.js';
+import { detectContainer, unwrapContainerOrWasmPayload } from './containers.js';
 
 export async function loadKaleidoscopeIcon(bytes, ids, assetUrlFactory = iconDataUrl, displayProfile) {
   displayRealizer(displayProfile);
+  const unwrapped = unwrapContainerOrWasmPayload(bytes, detectContainer(bytes));
   let fork;
-  if (detectContainer(bytes) === 'stuffit') {
+  if (unwrapped.wasmBytes) {
     const { stuffItResourceFork } = await import('../sit-wasm/index.mjs');
-    fork = await stuffItResourceFork(bytes);
+    fork = await stuffItResourceFork(unwrapped.wasmBytes);
   } else {
-    fork = unwrapToResourceFork(bytes);
+    fork = unwrapped.fork;
   }
   const { assets, index } = convertIcons(fork, { ids, displayProfile });
   for (const id of ids) {
@@ -31,6 +32,10 @@ async function iconDataUrl(rgba, width, height) {
   const canvas = typeof OffscreenCanvas !== 'undefined'
     ? new OffscreenCanvas(width, height) : document.createElement('canvas');
   const blob = await encodeRasterPng(canvas, rgba, width, height);
-  const encoded = btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())));
-  return `data:image/png;base64,${encoded}`;
+  const raw = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < raw.length; i += 0x8000) {
+    binary += String.fromCharCode(...raw.subarray(i, i + 0x8000));
+  }
+  return `data:image/png;base64,${btoa(binary)}`;
 }

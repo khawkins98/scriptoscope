@@ -181,28 +181,38 @@ async function fetchFirst(
  *  a positive sniff for "is this NOT an HTML/JSON/text document". Not an exhaustive
  *  validator — the real decoder is the source of truth — just enough to fall through. */
 function looksLikeArchiveOrFork(b: Uint8Array): boolean {
-  if (b.length < 16) return false;
+  if (b.length < 15) return false;
   // Reject the unmistakable HTML preambles a misconfigured CDN serves.
-  const head = String.fromCharCode(...b.subarray(0, Math.min(64, b.length))).toLowerCase();
+  const rawHead = String.fromCharCode(...b.subarray(0, Math.min(64, b.length)));
+  const head = rawHead.toLowerCase();
   if (head.includes('<!doctype') || head.includes('<html') || head.startsWith('{')) return false;
   // Positive sniff for known containers / forks.
-  // StuffIt: 'SIT!' / 'StuffIt' magic at offset 0.
+  // StuffIt: 'SIT!', 'ST46'..'STi4' (+ 'rLau' at offset 10), or 'StuffIt' magic at offset 0.
   if (b[0] === 0x53 && b[1] === 0x49 && b[2] === 0x54 && b[3] === 0x21) return true; // 'SIT!'
   if (b[0] === 0x53 && b[1] === 0x74 && b[2] === 0x75 && b[3] === 0x66) return true; // 'Stuf'
+  if (b.length >= 16 && /^ST(?:46|50|60|65|in|i[234])/.test(rawHead) && rawHead.slice(10, 14) === 'rLau') return true;
   // MacBinary: byte 0 = 0x00, byte 1 = filename length (1..63), byte 74 = 0x00.
-  if (b[0] === 0x00 && (b[1] ?? 0) >= 1 && (b[1] ?? 0) <= 63 && b.length > 128 && b[74] === 0x00) return true;
+  if (b[0] === 0x00 && (b[1] ?? 0) >= 1 && (b[1] ?? 0) <= 63 && b.length >= 128 && b[74] === 0x00) return true;
   // AppleSingle/Double: magic 0x00051600 (single) or 0x00051607 (double) at offset 0.
-  if (b[0] === 0x00 && b[1] === 0x05 && b[2] === 0x16 && (b[3] === 0x00 || b[3] === 0x07)) return true;
-  // BinHex: ASCII '(This file must be converted with BinHex…' preamble.
-  if (head.startsWith('(this file must be converted')) return true;
+  if (b.length >= 16 && b[0] === 0x00 && b[1] === 0x05 && b[2] === 0x16 && (b[3] === 0x00 || b[3] === 0x07)) return true;
+  // BinHex: RFC 1741 allows arbitrary preamble lines before '(This file must be converted…'.
+  const textHead = String.fromCharCode(...b.subarray(0, Math.min(256, b.length))).toLowerCase();
+  if (textHead.includes('(this file must be converted with binhex') || textHead.includes('binhex 4.0')) return true;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   // Raw resource fork: a Mac resource fork header is { dataOffset, mapOffset, dataLen,
   // mapLen }, four big-endian u32 — usually with dataOffset=0x100 and small. Sanity-check
   // that dataOffset + dataLen fits within file length.
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const dataOffset = dv.getUint32(0); const mapOffset = dv.getUint32(4);
-  const dataLength = dv.getUint32(8); const mapLength = dv.getUint32(12);
-  if (dataOffset >= 16 && dataOffset + dataLength <= b.length
-      && mapOffset >= 16 && mapOffset + mapLength <= b.length) return true;
+  if (b.length >= 16) {
+    const dataOffset = dv.getUint32(0); const mapOffset = dv.getUint32(4);
+    const dataLength = dv.getUint32(8); const mapLength = dv.getUint32(12);
+    if (dataOffset >= 16 && dataOffset + dataLength <= b.length
+        && mapOffset >= 16 && mapOffset + mapLength <= b.length) return true;
+  }
+  // Compact Pro (.cpt): magic 0x01, single-volume 0x01, big-endian directory offset at @4.
+  if (b[0] === 0x01 && b[1] === 0x01) {
+    const dirOffset = dv.getUint32(4);
+    if (dirOffset >= 8 && dirOffset + 7 <= b.length) return true;
+  }
   return false;
 }
 

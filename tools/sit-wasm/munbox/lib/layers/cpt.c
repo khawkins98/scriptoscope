@@ -848,16 +848,17 @@ static int cpt_parse_directory_mem(const uint8_t *data, size_t size, uint32_t di
                                    cpt_file_entry_t **out_entries, size_t *out_count) {
     if (!data || !out_entries || !out_count)
         return munbox_error("Invalid args to cpt_parse_directory_mem");
-    if (dir_offset + 7 > size)
+    /* hardening: sum in 64 bits so a near-4-GiB dir_offset cannot wrap on wasm32. */
+    if ((uint64_t)dir_offset + 7 > size)
         return munbox_error("Directory header beyond file size");
     const uint8_t *hdr7 = data + dir_offset;
     uint32_t dir_crc = LOAD_BE32(hdr7);
     (void)dir_crc; /* CRC currently not validated */
     uint16_t total_entries = LOAD_BE16(hdr7 + 4);
     uint8_t comment_len = hdr7[6];
-    size_t cursor = dir_offset + 7 + comment_len;
-    if (cursor > size)
+    if ((uint64_t)dir_offset + 7 + comment_len > size)
         return munbox_error("Comment extends beyond file size");
+    size_t cursor = (size_t)dir_offset + 7 + comment_len;
     cpt_file_entry_t *entries = NULL;
     size_t count = 0, cap = 0;
     int r = cpt_walk_dir_mem(data, size, &cursor, (int)total_entries, "", &entries, &count, &cap, 0);
@@ -1034,10 +1035,12 @@ static int cpt_layer_open(munbox_layer_t *self, munbox_open_t what, munbox_file_
     bool is_data = (st->iter_fork == 0);
     uint32_t uncomp_len = is_data ? e->data_uncomp_len : e->rsrc_uncomp_len;
     uint32_t comp_len = is_data ? e->data_comp_len : e->rsrc_comp_len;
-    uint32_t comp_off = e->file_offset + (is_data ? e->rsrc_comp_len : 0);
+    /* hardening: sum in 64 bits so file_offset + rsrc_comp_len + comp_len cannot wrap on wasm32. */
+    uint64_t comp_off64 = (uint64_t)e->file_offset + (is_data ? e->rsrc_comp_len : 0);
     bool use_lzh = is_data ? ((e->flags & CPT_FLAG_DATA_LZH) != 0) : ((e->flags & CPT_FLAG_RSRC_LZH) != 0);
-    if ((size_t)comp_off + comp_len > st->archive_size)
+    if (comp_off64 + comp_len > st->archive_size)
         return munbox_error("CPT fork extends beyond archive");
+    uint32_t comp_off = (uint32_t)comp_off64;
     if (uncomp_len > 0) {
         cpt_stream_reader_t *sr = (cpt_stream_reader_t *)calloc(1, sizeof(cpt_stream_reader_t));
         if (!sr)

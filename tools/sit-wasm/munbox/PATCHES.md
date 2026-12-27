@@ -144,3 +144,11 @@ For environments without an Emscripten install on PATH, the project's docker-bas
 ```sh
 docker run --rm -v "$(pwd):/src" -w /src emscripten/emsdk:latest bash build.sh
 ```
+
+## 5. 2026-12-26 — Additional `sit15`, `cpt`, and `hqx` bounds and shift hardening
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `sit15.c` `reconstruct_byte_from_bwt` | An empty block skipped `prepare_inverse_bwt_transform`, then indexed uninitialized `bwt_transform_array` before checking `bwt_current_index >= bytes_decoded_in_block` | Check `bwt_current_index` against `[0, bytes_decoded_in_block)` before and after the table lookup |
+| `cpt.c` `cpt_parse_directory_mem`, `cpt_layer_open` | `dir_offset + 7 + comment_len` and `file_offset + rsrc_comp_len + comp_len` were summed in 32-bit `uint32_t`/`size_t`, allowing wraparound on `wasm32` | Summed in 64 bits (`uint64_t`) before bounds comparison |
+| `hqx.c` `crc16_ccitt_update`, header big-endian loads | Non-`static` 256-entry CRC table copied onto the stack on every call; `uint8_t << 24` signed shift into sign bit | `static const` CRC table; unsigned `(uint32_t)` shifts |

@@ -50,7 +50,9 @@ async function extract(slug) {
   mkdirSync(resolve(destDir, 'cicns'), { recursive: true });
   mkdirSync(resolve(destDir, 'ppats'), { recursive: true });
   for (const a of assets) {
-    writeFileSync(resolve(destDir, a.path), encodePng(a.width, a.height, a.rgba));
+    const outPath = resolve(destDir, a.path);
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, encodePng(a.width, a.height, a.rgba));
   }
   // extraction-manifest carries the wall-clock (the one non-deterministic field; lives
   // here, not in the deterministic theme.json).

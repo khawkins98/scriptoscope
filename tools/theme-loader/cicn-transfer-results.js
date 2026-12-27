@@ -3,15 +3,31 @@ import { displayRealizer } from './display-profile.js';
 import { parseResourceFork } from './resource-fork.js';
 import { readCicnIndexed } from './decoders/cicn.js';
 
-const prepared = new WeakSet(), bindings = new WeakMap();
+const registry = globalThis[Symbol.for('scriptoscope.cicnTransferResults.v1')] ??= {
+  prepared: new WeakSet(),
+  bindings: new WeakMap(),
+};
+const { prepared, bindings } = registry;
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
 const freeze = v => { if (v && typeof v === 'object') { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
 const json = v => JSON.stringify(canonical(v));
 const sha = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), v => v.toString(16).padStart(2, '0')).join('');
 const hashJson = v => sha(new TextEncoder().encode(json(v)));
+const ERROR_TAG = Symbol.for('scriptoscope.CicnTransferError.v1');
 export class CicnTransferError extends Error {
-  constructor(message, code = 'INVALID_CICN_TRANSFER') { super(message); this.name = 'CicnTransferError'; this.code = code; }
+  constructor(message, code = 'INVALID_CICN_TRANSFER') {
+    super(message);
+    this.name = 'CicnTransferError';
+    this.code = code;
+    this[ERROR_TAG] = true;
+  }
+  static [Symbol.hasInstance](instance) {
+    if (this === CicnTransferError && instance && typeof instance === 'object' && instance[ERROR_TAG] === true) {
+      return true;
+    }
+    return Function.prototype[Symbol.hasInstance].call(this, instance);
+  }
 }
 const fail = message => { throw new CicnTransferError(message); };
 function snapshot(v, seen = new Set()) {

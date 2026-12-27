@@ -226,17 +226,21 @@ export async function stuffItResourceForkWithSelection(bytes) {
 }
 
 function parsePacked(b) {
+  if (b.length < 8) throw new Error('decodeArchive: truncated packed header');
   let p = 8; // skip [u32 totalLen][u32 count]
   const count = readU32(b, 4);
   const dec = new TextDecoder();
   const out = [];
   for (let i = 0; i < count; i++) {
+    if (p + 4 > b.length) throw new Error('decodeArchive: truncated entry header');
     const nameLen = readU32(b, p); p += 4;
+    if (p + nameLen + 16 > b.length) throw new Error('decodeArchive: truncated entry metadata');
     const name = dec.decode(b.subarray(p, p + nameLen)); p += nameLen;
     const type = readU32(b, p); p += 4;
     const creator = readU32(b, p); p += 4;
     const forkType = readU32(b, p); p += 4;
     const forkLen = readU32(b, p); p += 4;
+    if (p + forkLen > b.length) throw new Error('decodeArchive: truncated fork payload');
     const bytes = b.slice(p, p + forkLen); p += forkLen;
     out.push({ name, type, creator, forkType, bytes });
   }

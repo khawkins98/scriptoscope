@@ -14,7 +14,10 @@ import { macChannelToSrgb } from '../theme-loader/mac-gamma.js';
 
 /** Parse '#rgb', '#rrggbb' or [r, g, b] into [r, g, b] (0–255). */
 export function parseColor(c) {
-  if (Array.isArray(c)) return [c[0] | 0, c[1] | 0, c[2] | 0];
+  if (Array.isArray(c)) {
+    const clamp = (v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0)));
+    return [clamp(c[0]), clamp(c[1]), clamp(c[2])];
+  }
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c));
   if (!m) throw new Error(`parseColor: unsupported colour ${JSON.stringify(c)}`);
   const h = m[1].length === 3 ? [...m[1]].map((d) => d + d).join('') : m[1];
