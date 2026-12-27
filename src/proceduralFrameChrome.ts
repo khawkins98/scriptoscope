@@ -82,12 +82,8 @@ export async function composeProceduralFrameChrome(theme: ThemeInput | ThemeView
   const chain = await themeResourceChain(owner, proceduralFrameResourceIds());
   const title = opts.title ?? '';
   if (title && typeof document !== 'undefined' && document.fonts?.load) {
-    if (!document.fonts.check?.('16px "Charcoal 12"')) {
-      try { await document.fonts.load('16px "Charcoal 12"'); } catch { /* ignore */ }
-    }
-    if (!document.fonts.check?.(`${TITLE_PX}px Charcoal`)) {
-      try { await document.fonts.load(`${TITLE_PX}px Charcoal`); } catch { /* ignore */ }
-    }
+    try { await document.fonts.load('16px "Charcoal 12"'); } catch { /* ignore */ }
+    try { await document.fonts.load(`${TITLE_PX}px Charcoal`); } catch { /* ignore */ }
   }
   const utility = row.family === 'utility';
   // §3.6: a dialog or alert kind's colour table entry 0 (also the body fill in renderWindow).

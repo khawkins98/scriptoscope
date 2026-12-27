@@ -160,12 +160,8 @@ export async function renderWindow(
     // "Charcoal" @font-face is ready before we rasterize, else ctx.font silently
     // falls back to sans-serif. The face caches after the first load.
     if (typeof document !== 'undefined' && document.fonts?.load) {
-      if (!document.fonts.check?.('16px "Charcoal 12"')) {
-        try { await document.fonts.load('16px "Charcoal 12"'); } catch { /* ignore */ }
-      }
-      if (!document.fonts.check?.(`${textH}px Charcoal`)) {
-        try { await document.fonts.load(`${textH}px Charcoal`); } catch { /* ignore */ }
-      }
+      try { await document.fonts.load('16px "Charcoal 12"'); } catch { /* ignore */ }
+      try { await document.fonts.load(`${textH}px Charcoal`); } catch { /* ignore */ }
     }
   }
   // Built-in frame windows (no wnd# recipe: apple-platinum-2, black-platinum,
