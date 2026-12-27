@@ -100,11 +100,19 @@ to get the new snapshot. Previous snapshots stay immutable.
   `rect` contain `x`, `y`, `w`, `h` from its top left, before external CSS
   or transforms. All values are CSS pixels with `scale` already applied.
   Do not multiply by device pixel ratio. A shaded body can have zero height
-  or zero width. Equal left and right insets cannot be assumed (try 1984).
+  or zero width, sometimes both. For example, a managed Platinum 8 side
+  utility can [shrink to 15 × 9 with a 0 × 0 body](https://github.com/khawkins98/scriptoscope/issues/698). Keep the expanded dimensions
+  for restore. Equal left and right insets cannot be assumed (try 1984).
 - `widgets` lists available title regions. Roles are `close`, `zoom` and
   `collapse`. The CSS fallback has no managed widgets. A region can persist
   without visible inactive art, as in Platinum 8. The note uses a visible
   standalone button when inactive or missing Close.
+- Widget rectangles can overlap or extend outside the frame. In Reference
+  at 1×, a 65 px content width puts Close and Collapse in the same rectangle.
+  At 40 px, Zoom starts at x = −2. Check for intersections and out-of-bounds
+  rectangles before placing buttons. Enforce a usable minimum size or move
+  affected commands to a keyboard-accessible toolbar. The renderer preserves
+  the artwork's coordinates.
 - These rectangles align controls and focus outlines. The example accepts
   rectangular clicks. Use WindowManager for mask-aware hits, activation
   policy and transparent frame pass-through. Applications already using

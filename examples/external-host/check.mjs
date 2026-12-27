@@ -145,15 +145,46 @@ for (const engine of engines) {
         const manager = new WindowManager();
         const host = await manager.add(theme, { ...size, windowType: 'side-floating-utility-window' });
         document.body.append(host);
+        const readSide = () => getWindowGeometry(host.shadowRoot.querySelector('[part~=window]'));
+        const expanded = readSide();
         await manager.applyState(host, { collapsed: true });
-        const side = getWindowGeometry(host.shadowRoot.querySelector('[part~=window]'));
+        const side = readSide();
+        await manager.applyState(host, { collapsed: false });
+        const restored = readSide();
+        const direct = await renderWindow(theme, {
+          ...size, windowType: 'side-floating-utility-window', state: 'collapsed-active',
+        });
+        const directBody = getWindowGeometry(direct).body;
         manager.dispose();
         host.remove();
         theme.dispose();
-        return { documents, side };
+        return { documents, expanded, side, restored, directBody };
       });
       for (const body of collapsed.documents) assert.deepEqual([body.w, body.h], [760, 0]);
-      assert.equal(collapsed.side.body.w, 0);
+      // Track the current managed collapse separately from the direct state (#698).
+      assert.deepEqual([collapsed.side.body.w, collapsed.side.body.h], [0, 0]);
+      assert.deepEqual([collapsed.directBody.w, collapsed.directBody.h], [0, 348]);
+      assert.deepEqual(collapsed.restored, collapsed.expanded);
+
+      // Narrow layouts report the original rectangles, including collisions and overflow.
+      const narrow = await page.evaluate(async () => {
+        const { loadOwnedTheme, renderWindow, getWindowGeometry } = await import('@khawkins98/scriptoscope');
+        const theme = await loadOwnedTheme('../../authoring/schemes/scriptoscope', { source: 'scheme.rsrc' });
+        const cases = [];
+        for (const width of [90, 65, 40]) {
+          const frame = await renderWindow(theme, { title: 'Note', width, height: 174 });
+          const layout = getWindowGeometry(frame);
+          cases.push({ width: layout.width, ...Object.fromEntries(layout.widgets.map(w => [w.role, w.rect])) });
+        }
+        theme.dispose();
+        return cases;
+      });
+      const [overlap, coincident, overflow] = narrow;
+      assert.ok(overlap.zoom.x < overlap.close.x && overlap.zoom.x + overlap.zoom.w > overlap.close.x);
+      assert.ok(coincident.close && coincident.collapse);
+      assert.deepEqual(coincident.close, coincident.collapse);
+      assert.equal(overflow.zoom.x, -2);
+      assert.ok(overflow.close.x + overflow.close.w > overflow.width);
       // Managed repaints retain the root, while previous snapshots stay immutable.
       await page.evaluate(async () => {
         const { WindowManager, loadOwnedTheme, loadTheme, getWindowGeometry } = await import('@khawkins98/scriptoscope');
