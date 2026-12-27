@@ -292,6 +292,7 @@ export async function renderWindow(
   // render (e.g. resize, shade/zoom).
   const canvas = opts.reuseCanvas ?? document.createElement('canvas');
   canvas.className = 'scriptoscope-chrome';
+  canvas.setAttribute('part', 'chrome');
   canvas.width = fullWidth;
   canvas.height = fullHeight;
   const ctx = canvas.getContext('2d');
@@ -353,6 +354,7 @@ export async function renderWindow(
     const gb = composed.growBox;
     const gcv = document.createElement('canvas');
     gcv.className = 'scriptoscope-growbox';
+    gcv.setAttribute('part', 'growbox');
     gcv.width = gb.w;
     gcv.height = gb.h;
     const gctx = gcv.getContext('2d');

@@ -10,7 +10,7 @@ const root = {
 globalThis.document = { documentElement: root };
 globalThis.getComputedStyle = el => (el === root ? rootStyle : el.computed ?? {});
 globalThis.window = { scrollX: 0, scrollY: 0 };
-const { offsetInContainingBlock, visualScale, viewportFrame, pointInElement } = await import('./positioning.ts');
+const { findPositionedAncestor, offsetInContainingBlock, visualScale, viewportFrame, pointInElement } = await import('./positioning.ts');
 
 test('page-level absolute positions include the page scroll', () => {
   window.scrollX = 12; window.scrollY = 1800;
@@ -114,4 +114,26 @@ test('an untransformed element maps by its rect exactly, fractional widths inclu
   const f = viewportFrame(plain);
   near(f.size, { width: 300.4, height: 99.6 });
   near(f.toLocal(160.2, 69.8), { x: 150.2, y: 49.8 });
+});
+
+test('findPositionedAncestor recognizes contain, backdropFilter, willChange, Shadow DOM hosts, and root individual transforms', () => {
+  const containAnc = box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none', contain: 'layout' }, { left: 10, top: 20, width: 200, height: 100 }, root);
+  assert.equal(findPositionedAncestor(box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none' }, { left: 0, top: 0, width: 10, height: 10 }, containAnc)), containAnc);
+
+  const backdropAnc = box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none', backdropFilter: 'blur(4px)' }, { left: 10, top: 20, width: 200, height: 100 }, root);
+  assert.equal(findPositionedAncestor(box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none' }, { left: 0, top: 0, width: 10, height: 10 }, backdropAnc)), backdropAnc);
+
+  const willChangeAnc = box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none', willChange: 'transform, opacity' }, { left: 10, top: 20, width: 200, height: 100 }, root);
+  assert.equal(findPositionedAncestor(box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none' }, { left: 0, top: 0, width: 10, height: 10 }, willChangeAnc)), willChangeAnc);
+
+  const nonCbWillChange = box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none', willChange: 'transform-origin, contain-intrinsic-size' }, { left: 10, top: 20, width: 200, height: 100 }, root);
+  assert.equal(findPositionedAncestor(box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none' }, { left: 0, top: 0, width: 10, height: 10 }, nonCbWillChange)), root);
+
+  const cvAnc = box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none', contentVisibility: 'auto' }, { left: 10, top: 20, width: 200, height: 100 }, root);
+  assert.equal(findPositionedAncestor(box({ position: 'static', transform: 'none', filter: 'none', perspective: 'none' }, { left: 0, top: 0, width: 10, height: 10 }, cvAnc)), cvAnc);
+
+  // Shadow-root boundary traversal via composedParent (getRootNode().host).
+  const shadowHost = box({ position: 'relative', transform: 'none', filter: 'none', perspective: 'none' }, { left: 10, top: 20, width: 200, height: 100 }, root);
+  const inShadow = { computed: { position: 'static', transform: 'none', filter: 'none', perspective: 'none' }, parentElement: null, getRootNode: () => ({ host: shadowHost }) };
+  assert.equal(findPositionedAncestor(inShadow), shadowHost);
 });

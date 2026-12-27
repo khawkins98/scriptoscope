@@ -35,8 +35,8 @@ const MIN_W = 80, MIN_H = 40; // OUTER floors: measured boxes only, never a decl
  *  `.powers-inner > * { max-width: 100% }` applied via inheritance.) */
 function pxCap(v: string): number {
   if (!v.endsWith('px')) return Infinity;
-  const n = parseFloat(v);
-  return isNaN(n) || n <= 0 ? Infinity : n;
+  const floored = Math.floor(parseFloat(v));
+  return isNaN(floored) || floored <= 0 ? Infinity : floored;
 }
 // A cancelled mount may be replaced before its async render finishes. Only the
 // current preparation owns the source's stamp; old completions cannot clear it.
@@ -524,12 +524,15 @@ export class ScriptoscopeWindow<Theme extends ThemeInput = LoadedTheme> {
    *  `width="400"` but no declared height keeps its width and only fits the height. */
   private async fitToContent(startObserving: boolean): Promise<void> {
     this.rendering = true;
-    const { w: measuredW, h: measuredH } = this.measureOuter();
-    const w = this.declaredW ?? measuredW;
-    const h = this.declaredH ?? measuredH;
-    this.last = { w, h };
-    await this.applySize(w, h);
-    this.rendering = false;
+    try {
+      const { w: measuredW, h: measuredH } = this.measureOuter();
+      const w = this.declaredW ?? measuredW;
+      const h = this.declaredH ?? measuredH;
+      this.last = { w, h };
+      await this.applySize(w, h);
+    } finally {
+      this.rendering = false;
+    }
     if (this.unmounted) return;
     if (startObserving && !this.observing) {
       sharedRO.observe(this.fit, () => this.scheduleFit());
@@ -552,6 +555,8 @@ export class ScriptoscopeWindow<Theme extends ThemeInput = LoadedTheme> {
       void (async () => {
         this.rafId = 0;
         if (this.unmounted || this.userSized) return;
+        const prevLast = this.last;
+        const prevFitTheme = this.fitTheme;
         const theme = this.deps.manager.describe(this.host)?.theme;
         const rethemed = theme !== this.fitTheme;
         this.fitTheme = theme;
@@ -585,10 +590,19 @@ export class ScriptoscopeWindow<Theme extends ThemeInput = LoadedTheme> {
         // Unobserve ONLY this window's fit (not the whole shared observer) so OUR own
         // size-change can't re-trigger fitToContent. Other windows' observations continue.
         if (this.observing) sharedRO.unobserve(this.fit);
-        this.last = { w, h };
-        await this.applySize(w, h);
-        if (this.observing) sharedRO.observe(this.fit, () => this.scheduleFit());
-        this.rendering = false;
+        try {
+          this.last = { w, h };
+          await this.applySize(w, h);
+        } catch (error) {
+          if (!this.userSized) {
+            this.last = prevLast;
+            this.fitTheme = prevFitTheme;
+          }
+          if (!this.unmounted && !(error instanceof DOMException && error.name === 'AbortError')) throw error;
+        } finally {
+          if (this.observing && !this.unmounted) sharedRO.observe(this.fit, () => this.scheduleFit());
+          this.rendering = false;
+        }
       })();
     });
   }

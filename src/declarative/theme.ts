@@ -97,9 +97,11 @@ function createResolver<Theme extends ThemeInput>(opts: ThemeBootstrapOpts,
   displayRealizer(displayProfile);
   const yieldBetweenStages = !!opts.yieldBetweenStages;
   const themeBaseUrl = opts.themeBaseUrl ?? '/themes';
+  const normalizeUrl = (u: string): string => u.replace(/\/+$/, '') || u;
+  const resolveKey = (ref: string): string => normalizeUrl(themeRefToUrl(ref, themeBaseUrl));
   const baseSlug = opts.baseSlug; // undefined = no base
-  const baseUrl = baseSlug ? themeRefToUrl(baseSlug, themeBaseUrl) : null;
-  const cache = new Map<string, Promise<Theme>>(); // keyed by resolved bundle URL
+  const baseUrl = baseSlug ? resolveKey(baseSlug) : null;
+  const cache = new Map<string, Promise<Theme>>(); // keyed by normalized resolved bundle URL
   const owned = new Set<ThemeInput>();
   const borrowed = new WeakSet<ThemeInput>();
   let disposed = false;
@@ -123,8 +125,9 @@ function createResolver<Theme extends ThemeInput>(opts: ThemeBootstrapOpts,
   // slashes stripped. Works for both `/themes/1138` and `/themes/1138/`.
   const slugOfUrl = (url: string): string => url.replace(/\/+$/, '').split('/').pop() ?? '';
 
-  const loadByUrl = (url: string): Promise<Theme> => {
+  const loadByUrl = (rawUrl: string): Promise<Theme> => {
     if (disposed) return Promise.reject(disposedError());
+    const url = normalizeUrl(rawUrl);
     const cached = cache.get(url);
     if (cached) return cached;
     const p = (async (): Promise<Theme> => {
@@ -155,12 +158,12 @@ function createResolver<Theme extends ThemeInput>(opts: ThemeBootstrapOpts,
   };
 
   return {
-    load: (ref) => loadByUrl(themeRefToUrl(ref, themeBaseUrl)),
+    load: (ref) => loadByUrl(resolveKey(ref)),
     register: (ref, theme) => {
       if (disposed) throw disposedError();
       assertDisplayProfileChain(themeView(theme), displayProfile);
       borrowChain(theme);
-      cache.set(themeRefToUrl(ref, themeBaseUrl), Promise.resolve(theme));
+      cache.set(resolveKey(ref), Promise.resolve(theme));
     },
     dispose: () => {
       if (disposed) return;

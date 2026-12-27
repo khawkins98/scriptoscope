@@ -327,6 +327,12 @@ async function buildDraggable(
   const live = (): boolean => !events.signal.aborted && (!native || native.active());
   let dragStart = '';
   let pointerId = 0;
+  const setDragging = (next: boolean): void => {
+    dragging = next;
+    if (next) activeDrags.add(el);
+    else activeDrags.delete(el);
+  };
+  events.signal.addEventListener('abort', () => activeDrags.delete(el), { once: true });
   const repaint = async (): Promise<void> => {
     if (events.signal.aborted) return;
     const version = ++paintVersion;
@@ -410,7 +416,7 @@ async function buildDraggable(
     } else { value = position; onChange?.(value); }
   };
   const onMove = (e: PointerEvent): void => {
-    if ((native || nativeDrag) && e.pointerId !== pointerId) return;
+    if (e.pointerId !== pointerId) return;
     if (native || nativeDrag) {
       if (!nativeDrag || nativeDrag.travel <= 0) return;
       const point = nativePoint(e, nativeDrag.axisLength);
@@ -423,8 +429,8 @@ async function buildDraggable(
     schedule();
   };
   const onUp = (e: PointerEvent): void => {
-    if ((native || nativeDrag) && e.pointerId !== pointerId) return;
-    dragging = false;
+    if (e.pointerId !== pointerId) return;
+    setDragging(false);
     nativeDrag = null;
     stopDrag();
     if (native && live() && !disabled() && native.input.valueAsNumber !== Number(dragStart)) {
@@ -434,7 +440,7 @@ async function buildDraggable(
   };
   listenUntilAborted(events.signal, el, 'pointerdown', (e) => {
     const mapped = !!native || paintedLayout !== null;
-    if (!live() || disabled() || (mapped && (e.button !== 0 || dragging))) return;
+    if (!live() || disabled() || (e.button ?? 0) !== 0 || dragging) return;
     // A stretched wrapper can have blank space outside its real canvas. Only
     // the canvas begins native interaction; an active drag may leave its bounds.
     const layout = mapped ? paintedLayout : null;
@@ -445,7 +451,7 @@ async function buildDraggable(
       native.input.focus({ preventScroll: true }); dragStart = native.input.value;
       value = nativeRangeValue(native.input);
     }
-    dragging = true; pointerId = e.pointerId;
+    setDragging(true); pointerId = e.pointerId;
     if (mapped && layout && point) {
       const thumb = layout.thumb;
       const grabbed = thumb && point.x >= thumb.x && point.x < thumb.x + thumb.w
@@ -467,10 +473,10 @@ async function buildDraggable(
     stopDrag();
     const removeMove = listenUntilAborted(events.signal, window, 'pointermove', onMove);
     const removeUp = listenUntilAborted(events.signal, window, 'pointerup', onUp);
-    const removeCancel = mapped ? listenUntilAborted(events.signal, window, 'pointercancel', event => {
+    const removeCancel = listenUntilAborted(events.signal, window, 'pointercancel', event => {
       if (event.pointerId !== pointerId) return;
-      dragging = false; nativeDrag = null; stopDrag(); void repaint();
-    }) : () => {};
+      setDragging(false); nativeDrag = null; stopDrag(); void repaint();
+    });
     stopDrag = () => { removeMove(); removeUp(); removeCancel(); };
     void repaint();
   });
@@ -486,7 +492,7 @@ async function buildDraggable(
     void repaint();
   });
   if (native) {
-    let lastDisabled: boolean | undefined;
+    let lastDisabled: boolean | undefined = disabled();
     const sync = (): void => {
       if (events.signal.aborted) return;
       const next = nativeRangeValue(native.input), off = disabled();
@@ -494,7 +500,7 @@ async function buildDraggable(
       value = next; lastDisabled = off;
       el.setAttribute('aria-disabled', String(off));
       el.style.cursor = off ? 'default' : 'pointer';
-      if (off && dragging) { dragging = false; nativeDrag = null; stopDrag(); }
+      if (off && dragging) { setDragging(false); nativeDrag = null; stopDrag(); }
       if (changed) schedule();
     };
     // Attribute changes include disabled fieldsets and changes to their first
@@ -575,6 +581,8 @@ function paintedPartAt<T>(el: HTMLElement, e: PointerEvent,
  * before the drag wiring's own pointerdown repaint reads it. Part 0 (outside
  * the band) paints the normal state.
  */
+const activeDrags = new WeakSet<HTMLElement>();
+
 function sliderPressTracker(el: HTMLElement): {
   painted(frame: SliderFrame | null, state: ControlState): void;
   pressed(state: ControlState): { state: ControlState; pressedPart?: NonNullable<SliderOptions['pressedPart']> };
@@ -582,6 +590,7 @@ function sliderPressTracker(el: HTMLElement): {
   let painted: SliderFrame | null = null;
   let part: SliderOptions['pressedPart'] | null = null;
   el.addEventListener('pointerdown', (e) => {
+    if ((e.button ?? 0) !== 0 || activeDrags.has(el)) return;
     part = paintedPartAt(el, e, painted);
   }, { capture: true });
   return {
@@ -637,6 +646,7 @@ export async function interactiveScrollbar(theme: ThemeInput, opts: InteractiveS
   let painted: ScrollbarFrame | null = null;
   let pressedPart: ScrollbarOptions['pressedPart'];
   el.addEventListener('pointerdown', (e) => {
+    if ((e.button ?? 0) !== 0 || activeDrags.has(el)) return;
     pressedPart = paintedPartAt(el, e, painted) ?? undefined;
   }, { capture: true });
   await buildDraggable(el, orientation, value, scale,
@@ -1152,7 +1162,6 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     this.syncOutside();
     try {
       await this.render(entry, true);
-      entry.initializing = false;
       if (this.windows.includes(entry) && activation === this.activationEpoch) {
         if (claims && claim > this.successfulClaim) {
           this.successfulClaim = claim;
@@ -1161,6 +1170,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
           if (!this.windows.some(w => w !== entry && w.active && w.initializing)) await this.focus(entry, true);
         } else if (!claims && entry.active) this.activeAuthority = entry;
       }
+      entry.initializing = false;
       return host;
     } catch (error) {
       // The caller never receives this detached host when preparation fails.
@@ -1303,9 +1313,19 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     const entry = this.windows.find((w) => w.host === host);
     if (!entry) return;
     if (entry.opts.width === width && entry.opts.height === height && !entry.outer) return;
+    const prevOpts = entry.opts, prevOuter = entry.outer, startCommit = entry.commitEpoch;
     delete entry.outer;
-    entry.opts = { ...entry.opts, width, height };
-    await this.render(entry);
+    const nextOpts = { ...entry.opts, width, height };
+    entry.opts = nextOpts;
+    try {
+      await this.render(entry);
+    } catch (error) {
+      if (entry.commitEpoch === startCommit && entry.opts === nextOpts) {
+        entry.opts = prevOpts;
+        if (prevOuter !== undefined) entry.outer = prevOuter;
+      }
+      throw error;
+    }
   }
 
   /** Re-render at OUTER-box bounds (chrome included, unscaled px) for the given axes; an
@@ -1322,8 +1342,16 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     if (size.width !== undefined) outer.width = size.width;
     if (size.height !== undefined) outer.height = size.height;
     if (outer.width === target.outer?.width && outer.height === target.outer?.height) return;
+    const prevOuter = target.outer, startCommit = entry.commitEpoch;
     target.outer = outer;
-    if (!entry.zoomed) await this.render(entry);
+    if (!entry.zoomed) {
+      try {
+        await this.render(entry);
+      } catch (error) {
+        if (entry.commitEpoch === startCommit && target.outer === outer) target.outer = prevOuter;
+        throw error;
+      }
+    }
   }
 
   /** Frame totals of the window's last expanded render (`x` = left + right, `y` = top +
@@ -1347,28 +1375,42 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       if (!entry.host.isConnected && !entry.initializing) this.remove(entry.host);
     }
     const current = (): boolean => epoch === this.themeEpoch && !signal?.aborted;
+    const seenConnected = new Set<ManagedWindow<Theme>>(this.windows.filter(w => w.host.isConnected));
+    // Include connected windows plus any add() window that finished initializing during
+    // retheme and is awaiting its caller's microtask DOM insertion.
+    const isLive = (w: ManagedWindow<Theme>): boolean => w.host.isConnected || (!seenConnected.has(w) && !w.initializing);
     // Preparation never touches a live canvas. Failed/superseded batches leave
     // every current window intact; commit below contains no asynchronous work.
     const prepared = new Map<ManagedWindow<Theme>, { epoch: number } & PreparedRender>();
     while (current()) {
-      const entries = this.windows.filter(w => w.host.isConnected);
+      for (const w of this.windows) if (w.host.isConnected) seenConnected.add(w);
+      const entries = this.windows.filter(isLive);
       try {
-        for (const entry of entries) {
+        const pending = entries.filter(entry => prepared.get(entry)?.epoch !== entry.renderEpoch);
+        await Promise.all(pending.map(async entry => {
           if (!current()) return;
-          if (prepared.get(entry)?.epoch === entry.renderEpoch) continue;
           const version = entry.renderEpoch;
           const result = await this.prepareRender(entry, theme);
           if (!current()) return;
           prepared.set(entry, { epoch: version, ...result });
-        }
+        }));
       } catch (error) {
         if (!current()) return;
         throw error;
       }
-      // Focus/resize may have changed an entry while another raster decoded.
+      if (!current()) return;
+      for (const w of this.windows) if (w.host.isConnected) seenConnected.add(w);
+      // Focus/resize/add completion may have changed an entry while another raster decoded.
       // Re-prepare only changed entries; removed windows are never resurrected.
-      const live = this.windows.filter(w => w.host.isConnected);
+      const live = this.windows.filter(isLive);
       if (live.some(w => prepared.get(w)?.epoch !== w.renderEpoch)) continue;
+      for (const init of this.windows) {
+        if (init.initializing) {
+          init.renderEpoch++;
+          init.theme = theme;
+          if (themeRef !== undefined) init.host.dataset.scriptoscopeTheme = themeRef;
+        }
+      }
       for (const entry of live) {
         const result = prepared.get(entry)!;
         entry.renderEpoch++; // invalidate any older standalone render
@@ -1596,6 +1638,8 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       pooled.width = fresh.width; pooled.height = fresh.height;
       pooled.style.cssText = fresh.style.cssText;
       pooled.className = fresh.className;
+      const part = fresh.getAttribute('part');
+      if (part) pooled.setAttribute('part', part);
       pooled.getContext('2d')!.drawImage(fresh, 0, 0);
       fresh.replaceWith(pooled);
     }
@@ -1957,17 +2001,25 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       // The real scroll container is the declarative layer's slot (entry.contentEl, overflow:auto inside
       // .scriptoscope-content) when present, else .scriptoscope-content itself for plain WindowManager windows.
       const scrollEl = entry.contentEl ?? content;
-      // Reset gutters from a previous wire so the natural-size measurement isn't inflated.
+      // Reset gutters and suppress native scrollbar tracks before measuring natural client dimensions.
       scrollEl.style.paddingRight = '';
       scrollEl.style.paddingBottom = '';
+      scrollEl.style.overflowX = 'hidden';
+      scrollEl.style.overflowY = 'hidden';
       const ch = scrollEl.clientHeight;
       const cw = scrollEl.clientWidth;
       if (ch === 0 || cw === 0) {                           // not laid out yet (first render, pre-insert)
+        scrollEl.style.overflowY = '';
+        scrollEl.style.overflowX = '';
         if (attempt < 4) requestAnimationFrame(() => { void this.wireScrollbars(entry, win, attempt + 1, epoch); });
         return;
       }
-      needV = scrollEl.scrollHeight > ch + 1;
-      needH = scrollEl.scrollWidth > cw + 1;
+      const fit = (scrollEl as HTMLElement & { firstElementChild?: Element | null }).firstElementChild as HTMLElement | undefined;
+      const hasFit = !!fit && !!fit.classList?.contains('scriptoscope-fit');
+      const overflowsX = (): boolean => scrollEl.scrollWidth > scrollEl.clientWidth + 1 || (hasFit && fit!.scrollWidth > fit!.clientWidth + 1);
+      const overflowsY = (): boolean => scrollEl.scrollHeight > scrollEl.clientHeight + 1 || (hasFit && fit!.scrollHeight > fit!.clientHeight + 1);
+      needV = overflowsY();
+      needH = overflowsX();
       if (!needV && !needH) {
         scrollEl.style.overflowY = '';
         scrollEl.style.overflowX = '';
@@ -1975,12 +2027,20 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
         return;
       }
       // Reserve the gutters BEFORE creating the bars so post-gutter scrollHeight/scrollWidth are correct.
-      scrollEl.style.overflowY = needV ? 'hidden' : '';
-      scrollEl.style.overflowX = needH ? 'hidden' : '';
       const scale = Math.max(1, Math.round(entry.opts.scale ?? 1));
       const gutter = 15 * scale;
       if (needV) scrollEl.style.paddingRight = `${gutter}px`;
       if (needH) scrollEl.style.paddingBottom = `${gutter}px`;
+      // Reserving one axis's 15px gutter shrinks the perpendicular client dimension and can expose overflow there.
+      if (needV && !needH && overflowsX()) {
+        needH = true;
+        scrollEl.style.paddingBottom = `${gutter}px`;
+      } else if (needH && !needV && overflowsY()) {
+        needV = true;
+        scrollEl.style.paddingRight = `${gutter}px`;
+      }
+      if (!needV) scrollEl.style.overflowY = '';
+      if (!needH) scrollEl.style.overflowX = '';
 
       const ac = new AbortController();
       entry.scrollAbort = ac;
@@ -2086,8 +2146,11 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
         const canvas = bufferToCanvas(buf, scale);
         const previous = bar.querySelector('canvas');
         if (previous) previous.replaceWith(canvas); else bar.prepend(canvas);
-        Object.assign(bar.style, { width: `${buf.width * scale}px`, height: `${buf.height * scale}px` });
-        this.syncTargets(entry);
+        const nextW = `${buf.width * scale}px`, nextH = `${buf.height * scale}px`;
+        if (bar.style.width !== nextW || bar.style.height !== nextH) {
+          Object.assign(bar.style, { width: nextW, height: nextH });
+          this.syncTargets(entry);
+        }
         bar.setAttribute('aria-valuenow', String(Math.round(opts.value * 100)));
       } catch (error) {
         if (current() && epoch === paintEpoch && !(error instanceof DOMException && error.name === 'AbortError'))
@@ -2226,7 +2289,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     entry.gesture = undefined; // ruling A: a collapse mid-gesture restores the clip with its commit
     debug('drag', `toggleCollapse ${entry.opts.title ?? ''} → collapsed=${entry.collapsed}`);
     await this.render(entry);
-    entry.handlers.onCollapse?.();
+    if (this.windows.includes(entry)) entry.handlers.onCollapse?.();
   }
 
   /** Toggle zoom: grow to fit the content (capped), or restore the user/declared size.
@@ -2256,7 +2319,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       w: entry.opts.width, h: entry.opts.height,
     });
     await this.render(entry);
-    entry.handlers.onZoom?.();
+    if (this.windows.includes(entry)) entry.handlers.onZoom?.();
   }
 
   /**
@@ -2626,7 +2689,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
           for (const type of ['pointerdown', 'keydown', 'contextmenu'])
             doc.addEventListener(type, clear, { capture: true, signal: gesture.signal });
         }
-        if (entry.inertClick || !onWidget(e)) return;
+        if (entry.inertClick || (e.button ?? 0) !== 0 || (e.pointerType !== '' && !e.isPrimary) || !onWidget(e)) return;
         e.preventDefault(); e.stopPropagation(); void pressArt?.();
       }, { signal });
       if (chrome && cctx) {
@@ -2639,14 +2702,23 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
           const epoch = pressEpoch = entry.renderEpoch;
           // A focus-strip swap keeps the chrome node but changes its pixels.
           // Capture the current normal face at press time, not overlay creation.
-          normalSnap = document.createElement('canvas');
-          normalSnap.width = chrome.width; normalSnap.height = chrome.height;
-          normalSnap.getContext('2d')?.drawImage(chrome, 0, 0);
+          if (!normalSnap) {
+            normalSnap = document.createElement('canvas');
+            normalSnap.width = chrome.width; normalSnap.height = chrome.height;
+            normalSnap.getContext('2d')?.drawImage(chrome, 0, 0);
+          }
           if (cacheEpoch !== epoch) pressedCanvas = undefined;
           if (pressedCanvas === undefined) {
             try {
               const { reuseCanvas: _callerCanvas, ...options } = entry.opts;
-              const pwin = await renderWindow(entry.theme, { ...options, state: entry.active ? 'active' : 'inactive', pressedWidget: hit.role });
+              const shut = this.effectiveCollapsed(entry);
+              const pwin = await renderWindow(entry.theme, {
+                ...options,
+                windowType: shut ? slug : (options.windowType ?? 'document-window'),
+                collapsed: shut,
+                state: entry.active ? 'active' : 'inactive',
+                pressedWidget: hit.role,
+              });
               if (!currentChrome() || epoch !== entry.renderEpoch || generation !== pressGeneration) return;
               pressedCanvas = pwin.querySelector<HTMLCanvasElement>('.scriptoscope-chrome');
               cacheEpoch = epoch;
@@ -2665,6 +2737,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
         pressArt = press;
         btn.addEventListener('pointerup', release, { signal });
         btn.addEventListener('pointerleave', release, { signal });
+        btn.addEventListener('pointercancel', release, { signal });
       }
     }
     for (const role of unwired) this.dropOverlay(entry, `titlewidget-${role}`);

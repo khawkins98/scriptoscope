@@ -17,18 +17,10 @@
  *  is `relative`/`absolute`/`fixed`/`sticky`, OR when it has a
  *  `transform`/`filter`/`perspective` value (per CSS spec). */
 export function findPositionedAncestor(el: HTMLElement): HTMLElement | null {
-  let node: HTMLElement | null = el.parentElement;
+  let node = composedParent(el) as HTMLElement | null;
   while (node && node !== document.documentElement) {
-    const cs = getComputedStyle(node);
-    if (cs.position !== 'static') return node;
-    // CSS transforms / filters / perspective create a containing block too —
-    // a common iOS scroll-perf hack (`* { transform: translateZ(0) }`) trips
-    // this. Drag math that misses this case lands the host at the wrong
-    // coordinates inside transformed parents.
-    if (cs.transform !== 'none' || cs.filter !== 'none' || cs.perspective !== 'none') return node;
-    // The individual transform properties create one as well.
-    if (isSet(cs.rotate) || isSet(cs.scale) || isSet(cs.translate)) return node;
-    node = node.parentElement;
+    if (!establishesNoContainingBlock(node)) return node;
+    node = composedParent(node) as HTMLElement | null;
   }
   return node; // <html> when nothing positioned along the chain
 }
@@ -212,7 +204,25 @@ function angle(t: string): number {
   return (n * Math.PI) / 180; // deg
 }
 
+const CONTAIN_CB_RE = /(?:^|\s)(?:layout|paint|content|strict)(?=$|\s)/;
+const WILL_CHANGE_CB_RE = /(?:^|[\s,])(?:position|transform|transform-style|perspective|filter|backdrop-filter|-webkit-backdrop-filter|contain|rotate|scale|translate)(?=$|[\s,])/;
+
 function establishesNoContainingBlock(el: HTMLElement): boolean {
   const cs = getComputedStyle(el);
-  return cs.position === 'static' && cs.transform === 'none' && cs.filter === 'none' && cs.perspective === 'none';
+  if (cs.position && cs.position !== 'static') return false;
+  if (isSet(cs.transform) || isSet(cs.filter) || isSet(cs.perspective)) return false;
+  if (isSet(cs.rotate) || isSet(cs.scale) || isSet(cs.translate)) return false;
+  const backdrop = (cs as CSSStyleDeclaration & { backdropFilter?: string; webkitBackdropFilter?: string }).backdropFilter
+    ?? (cs as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter
+    ?? cs.getPropertyValue?.('backdrop-filter')
+    ?? cs.getPropertyValue?.('-webkit-backdrop-filter');
+  if (isSet(backdrop)) return false;
+  const contentVisibility = (cs as CSSStyleDeclaration & { contentVisibility?: string }).contentVisibility
+    ?? cs.getPropertyValue?.('content-visibility');
+  if (contentVisibility === 'auto' || contentVisibility === 'hidden') return false;
+  const contain = cs.contain ?? cs.getPropertyValue?.('contain') ?? '';
+  if (CONTAIN_CB_RE.test(contain)) return false;
+  const willChange = cs.willChange ?? cs.getPropertyValue?.('will-change') ?? '';
+  if (WILL_CHANGE_CB_RE.test(willChange)) return false;
+  return true;
 }

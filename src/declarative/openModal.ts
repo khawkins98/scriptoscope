@@ -11,6 +11,8 @@
 // (2026-05-31). The focus trap (Tab/Shift+Tab cycle, focus restore on
 // close) closes a real a11y gap the demo's hand-rolled modal had.
 
+import { OwnedMutations } from './restoration.js';
+
 /** Focusable elements per WAI-ARIA inert/focus management guidance. */
 // Each entry excludes [aria-hidden="true"] — promoted form controls
 // (control.ts) mark the native input aria-hidden + tabIndex=-1 to leave
@@ -27,25 +29,47 @@ const FOCUSABLE_SEL = [
   '[tabindex]:not([tabindex="-1"]):not([aria-hidden="true"])',
 ].join(',');
 
-/** Walk descendants of `root`, including any shadow roots. The themed-window
- *  host has a shadow root, and focusable elements may be in light DOM
- *  children OR in the shadow's chrome (close widget hit-buttons live in
- *  the shadow). Trapping focus needs both. */
+function parentAcrossShadow(node: Element): Element | null {
+  if (node.assignedSlot) return node.assignedSlot;
+  if (node.parentElement) return node.parentElement;
+  const root = node.getRootNode?.() as (Node & { host?: Element }) | undefined;
+  return root?.host ?? null;
+}
+
+function isFocusableVisible(el: HTMLElement, stop: Element): boolean {
+  for (let cur: Element | null = el; cur; cur = parentAcrossShadow(cur)) {
+    if (cur.hasAttribute?.('inert') || (cur as HTMLElement).hidden) return false;
+    const cs = getComputedStyle(cur);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (cur === stop) break;
+  }
+  return true;
+}
+
+/** Walk flat-tree descendants of `root`, projecting `<slot>` assignments so
+ *  light-DOM content and shadow chrome controls appear in browser Tab order. */
 function findFocusable(root: Element): HTMLElement[] {
   const out: HTMLElement[] = [];
-  const walk = (n: Element) => {
-    out.push(...Array.from(n.querySelectorAll<HTMLElement>(FOCUSABLE_SEL)));
-    // Recurse into shadow roots (the runtime's window hosts each have one).
-    for (const el of Array.from(n.querySelectorAll<HTMLElement>('*'))) {
-      if (el.shadowRoot) walk(el.shadowRoot as unknown as Element);
+  const visit = (el: Element) => {
+    if (typeof HTMLSlotElement !== 'undefined' && el instanceof HTMLSlotElement) {
+      const assigned = el.assignedElements({ flatten: false });
+      for (const child of (assigned.length > 0 ? assigned : Array.from(el.children))) visit(child);
+      return;
     }
+    if (el instanceof HTMLElement && el.matches(FOCUSABLE_SEL)) out.push(el);
+    if (el.shadowRoot) walk(el.shadowRoot);
+    else walk(el);
+  };
+  const walk = (n: ParentNode) => {
+    for (const child of Array.from(n.children)) visit(child);
   };
   walk(root);
-  // Sort by tab-order (positive tabindex first, then DOM order).
-  return out.filter((el) => {
-    const cs = getComputedStyle(el);
-    return cs.visibility !== 'hidden' && cs.display !== 'none' && !el.hasAttribute('inert');
-  });
+  const visible = out.filter((el) => isFocusableVisible(el, root));
+  // Sort by tab-order (positive tabindex first, then flat-tree order).
+  return visible
+    .map((el, index) => ({ el, index, tab: el.tabIndex > 0 ? el.tabIndex : 0 }))
+    .sort((a, b) => (a.tab > 0 && b.tab > 0 ? a.tab - b.tab : a.tab > 0 ? -1 : b.tab > 0 ? 1 : 0) || a.index - b.index)
+    .map(({ el }) => el);
 }
 
 /** Window hosts inside the wrap re-derive their modal hit exemption (hit-regions HP42). */
@@ -69,6 +93,41 @@ export interface OpenModalHandle {
   close(): void;
 }
 
+const modalStack: { wrap: HTMLElement; close: () => void }[] = [];
+const runtimeInerted = new Set<HTMLElement>();
+
+function syncModalInert(): void {
+  const top = modalStack[modalStack.length - 1];
+  const needed = new Set<HTMLElement>();
+  if (top) {
+    let cursor: Node | null = top.wrap;
+    while (cursor && cursor !== document.body && cursor !== document.documentElement) {
+      const parent: Node | null = cursor.parentNode;
+      if (!parent) break;
+      if ('children' in parent) {
+        for (const sibling of Array.from((parent as ParentNode).children)) {
+          if (sibling === cursor || !(sibling instanceof HTMLElement)) continue;
+          if (sibling.hasAttribute('inert') && !runtimeInerted.has(sibling)) continue;
+          needed.add(sibling);
+        }
+      }
+      cursor = parent.nodeType === 11 && 'host' in parent ? (parent as ShadowRoot).host : parent;
+    }
+  }
+  for (const el of [...runtimeInerted]) {
+    if (!needed.has(el)) {
+      el.removeAttribute('inert');
+      runtimeInerted.delete(el);
+    }
+  }
+  for (const el of needed) {
+    if (!runtimeInerted.has(el)) {
+      el.setAttribute('inert', '');
+      runtimeInerted.add(el);
+    }
+  }
+}
+
 /** Open `wrap` as a themed modal. The wrap is expected to already contain a
  *  `[data-scriptoscope-window]` article that the runtime has promoted; this
  *  helper does NOT do the promotion. Returns `{ close }` for programmatic
@@ -83,6 +142,14 @@ export function openModal(wrap: HTMLElement, options: OpenModalOptions = {}): Op
     ? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     : options.returnFocusTo;
 
+  const wrapMutations = new OwnedMutations();
+  let closed = false;
+  let lastShiftTab = false;
+  // Default true so synthetic `wrap.click()` without a preceding pointerdown still closes;
+  // set false when a real pointerdown begins inside a child so selection-drag release onto
+  // the backdrop does not dismiss the modal.
+  let pointerDownOnBackdrop = true;
+
   // Flip the attribute → consumer CSS makes the wrap visible. Single
   // toggle the consumer wires their fade/scale transition off.
   wrap.setAttribute('data-scriptoscope-modal-open', '');
@@ -90,111 +157,114 @@ export function openModal(wrap: HTMLElement, options: OpenModalOptions = {}): Op
   // Polite + role for screen readers (the consumer markup doesn't need
   // role=dialog because the themed window inside ALREADY has it — the
   // wrap is just the backdrop chrome).
-  if (!wrap.hasAttribute('role')) wrap.setAttribute('role', 'presentation');
+  if (!wrap.hasAttribute('role')) wrapMutations.attribute(wrap, 'role', 'presentation');
 
-  // A11y: `inert` the full subtree-above-wrap so SR virtual-cursor /
-  // swipe-nav can't escape the modal. aria-modal on the dialog inside
-  // is the declarative half; `inert` on the background DOM is the
-  // actual constraint. Walks UP from wrap to body, inerting siblings
-  // at every level — this handles the common case where the consumer
-  // nests the modal wrap inside a layout container (e.g.
-  // `<body><div class="app"><wrap>`) — inerting only wrap's siblings
-  // would leave `<header>`/`<nav>` outside `.app` reachable. Tracks
-  // every set element so close() can restore exactly what we changed.
-  // Skip elements that already had `inert` set by the consumer.
-  // (Third-pass a11y reviewer 2026-05-31.)
-  const inertedSiblings: HTMLElement[] = [];
-  let cursor: Element | null = wrap;
-  while (cursor && cursor.parentElement && cursor !== document.body) {
-    for (const sibling of Array.from(cursor.parentElement.children)) {
-      if (sibling === cursor) continue;
-      if (!(sibling instanceof HTMLElement)) continue;
-      if (sibling.hasAttribute('inert')) continue;
-      sibling.setAttribute('inert', '');
-      inertedSiblings.push(sibling);
-    }
-    cursor = cursor.parentElement;
-  }
+  const isTopModal = (): boolean => modalStack[modalStack.length - 1]?.close === close;
 
-  // Initial focus: first focusable inside the wrap (typically the close
-  // widget hit-button in the chrome). If none, focus the wrap itself
-  // (with tabindex=-1) so Esc still works.
-  // Defer one microtask so promoted shadow content is queryable.
+  // Initial focus: first focusable inside the wrap, or fallback to wrap itself
+  // (with tabindex=-1) so Esc still works. Defer one microtask so promoted
+  // shadow content is queryable.
   queueMicrotask(() => {
+    if (closed || !isTopModal()) return;
     const focusables = findFocusable(wrap);
     if (focusables.length > 0) {
       focusables[0]?.focus();
     } else {
-      if (!wrap.hasAttribute('tabindex')) wrap.setAttribute('tabindex', '-1');
+      if (!wrap.hasAttribute('tabindex')) wrapMutations.attribute(wrap, 'tabindex', '-1');
       wrap.focus();
     }
   });
 
+  const onPointerDown = (e: PointerEvent) => {
+    pointerDownOnBackdrop = e.target === wrap;
+  };
+
   const onBackdropClick = (e: MouseEvent) => {
-    // Only close when the click target IS the wrap (not a descendant).
-    if (e.target === wrap) close();
+    const startedOnBackdrop = pointerDownOnBackdrop;
+    pointerDownOnBackdrop = true;
+    // Only close when both press and release targeted the wrap itself (not a descendant).
+    if (e.target === wrap && startedOnBackdrop) close();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (!isTopModal()) return;
+    if (e.key === 'Tab') {
+      lastShiftTab = e.shiftKey;
+      const focusables = findFocusable(wrap);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        if (!wrap.hasAttribute('tabindex')) wrapMutations.attribute(wrap, 'tabindex', '-1');
+        wrap.focus();
+        return;
+      }
+      let active: Element | null = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      if (!e.shiftKey && active === focusables[focusables.length - 1]) {
+        e.preventDefault();
+        focusables[0]!.focus();
+      } else if (e.shiftKey && (active === focusables[0] || active === wrap)) {
+        e.preventDefault();
+        focusables[focusables.length - 1]!.focus();
+      }
+      return;
+    }
+    lastShiftTab = false;
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
     }
   };
 
-  // Focus trap via `focusin` redirect (the standard pattern — react-aria,
-  // focus-trap, dialog polyfill all use this). Intercepting Tab keys
-  // misses focusables we didn't enumerate (shadow-DOM chrome widgets that
-  // findFocusable() can miss across boundary edge cases). The focusin
-  // listener catches the actual focus event regardless of how it
-  // happened (Tab, click, programmatic), and redirects out-of-wrap focus
-  // back to the first focusable inside.
+  // Focus trap via `focusin` redirect across light and shadow roots.
   let redirecting = false;
   const onFocusIn = (e: FocusEvent) => {
-    if (redirecting) return;
-    const target = e.target as Node | null;
-    if (target && wrap.contains(target)) return;
-    // Focus escaped the wrap — pull it back to the first focusable.
+    if (redirecting || !isTopModal()) return;
+    if (typeof e.composedPath === 'function' ? e.composedPath().includes(wrap) : wrap.contains(e.target as Node | null)) return;
+    // Focus escaped the wrap — pull it back (last focusable on Shift+Tab, else first).
     const focusables = findFocusable(wrap);
-    const back = focusables[0] ?? (wrap.hasAttribute('tabindex') ? wrap : null);
+    const back = (lastShiftTab ? focusables[focusables.length - 1] : focusables[0])
+      ?? (wrap.hasAttribute('tabindex') ? wrap : null);
+    lastShiftTab = false;
     if (back) {
       redirecting = true;
       back.focus();
-      // Release the guard on the next tick (the redirect itself will
-      // fire focusin, which would otherwise loop).
       queueMicrotask(() => { redirecting = false; });
     }
   };
 
   const onInnerClose = () => close();
+  const rootNode = wrap.getRootNode?.() ?? document;
 
-  wrap.addEventListener('click', onBackdropClick);
-  document.addEventListener('keydown', onKeyDown);
-  document.addEventListener('focusin', onFocusIn);
-  wrap.addEventListener('scriptoscope:close', onInnerClose);
-
-  let closed = false;
   const close = () => {
     if (closed) return;
     closed = true;
+    const idx = modalStack.findIndex(entry => entry.close === close);
+    if (idx >= 0) modalStack.splice(idx, 1);
     wrap.removeAttribute('data-scriptoscope-modal-open');
+    wrapMutations.restore();
     notifyHosts(wrap);
+    wrap.removeEventListener('pointerdown', onPointerDown);
     wrap.removeEventListener('click', onBackdropClick);
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('focusin', onFocusIn);
+    if (rootNode !== document) rootNode.removeEventListener('focusin', onFocusIn as EventListener);
     wrap.removeEventListener('scriptoscope:close', onInnerClose);
-    // Restore background SR navigation by un-inerting siblings we set.
-    // Consumer-set inert elements are NOT in our list — they keep their state.
-    for (const el of inertedSiblings) el.removeAttribute('inert');
-    inertedSiblings.length = 0;
+    syncModalInert();
     delete (wrap as unknown as { __scriptoscopeModalClose?: () => void }).__scriptoscopeModalClose;
-    // Restore focus AFTER the attribute is off (consumer CSS may make
-    // the wrap unfocusable / display:none on transition end).
     if (returnFocusTo && typeof returnFocusTo.focus === 'function') {
       try { returnFocusTo.focus(); } catch { /* swallow */ }
     }
     options.onClose?.();
   };
+
+  modalStack.push({ wrap, close });
+  syncModalInert();
+  wrap.addEventListener('pointerdown', onPointerDown);
+  wrap.addEventListener('click', onBackdropClick);
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('focusin', onFocusIn);
+  if (rootNode !== document) rootNode.addEventListener('focusin', onFocusIn as EventListener);
+  wrap.addEventListener('scriptoscope:close', onInnerClose);
   (wrap as unknown as { __scriptoscopeModalClose?: () => void }).__scriptoscopeModalClose = close;
 
   return { close };

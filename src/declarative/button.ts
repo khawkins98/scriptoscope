@@ -104,18 +104,13 @@ async function prepareButton(
   const aria = el.getAttribute('aria-label') ?? parsed.label;
   if (aria) skinned.setAttribute('aria-label', aria);
   skinned.dataset.scriptoscopePromoted = '';
-  if (signal) {
-    const owned = ownedButtons.get(el) ?? { faces: new Set<HTMLElement>(), restoreSource: () => {} };
-    // Refresh the ownership baseline on retheme without overwriting a consumer
-    // property change made since the previous commit. No await splits this step.
-    owned.restoreSource();
-    owned.restoreSource = hideSourceOwned(el);
-    owned.faces.add(skinned);
-    ownedButtons.set(el, owned); // publish ownership before insertion observers
-  } else {
-    el.dataset.scriptoscopePromoted = '';
-    el.style.display = 'none'; // preserve direct, detached two-argument behavior
-  }
+  const owned = ownedButtons.get(el) ?? { faces: new Set<HTMLElement>(), restoreSource: () => {} };
+  // Refresh the ownership baseline on retheme without overwriting a consumer
+  // property change made since the previous commit. No await splits this step.
+  owned.restoreSource();
+  owned.restoreSource = hideSourceOwned(el);
+  owned.faces.add(skinned);
+  ownedButtons.set(el, owned); // publish ownership before insertion observers
   el.after(skinned);
   return skinned;
 }
