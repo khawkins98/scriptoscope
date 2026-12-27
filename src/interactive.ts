@@ -98,7 +98,7 @@ import { platinumSliderWithLayout, platinumScrollbar } from './platinum.js';
 import { findPositionedAncestor, offsetInContainingBlock, pointInElement, viewportFrame } from './positioning.js';
 import { debug } from './debug.js';
 import { parseHit, regionGeometry, targetIntersections, type RegionGeometry, type NativeRect, type HitMode } from './hitRegion.js';
-import { renderWindow, resolveTitleWidgetRects, type RenderWindowOptions } from './renderWindow.js';
+import { adoptWindowLayout, getWindowGeometry, renderWindow, resolveTitleWidgetRects, type RenderWindowOptions, type WindowGeometry } from './renderWindow.js';
 import type { PixelBuffer } from './pixelBuffer.js';
 import type { SliderComposition, SliderLayout } from './sliderLayout.js';
 import type { ComposedChrome } from './composeChrome.js';
@@ -746,20 +746,13 @@ export function titleWidgetHits(
   // come from the base too. (`windowTypes` may be absent entirely → optional
   // chaining, not an index into undefined.)
   // Without an explicit state, retain public lookup of either chrome state.
-  // The manager supplies its actual state to match the rendered owner.
   const wt = resolveWindowSelection(themeView(theme), windowType, state ?? 'inactive')?.wt;
-  if (!wt) return [];
-  // Single source of truth (renderWindow.resolveTitleWidgetRects) — gives UNSCALED rects + roles;
-  // the hit zones are those ×scale (the window element's own scaled pixel space).
-  return resolveTitleWidgetRects(wt, composed).map(({ role, rect }) => ({
-    role,
-    rect: { x: rect.x * scale, y: rect.y * scale, w: rect.w * scale, h: rect.h * scale },
-  }));
+  return wt ? resolveTitleWidgetRects(wt, composed, scale) : [];
 }
 
 /** Title widgets in reading order (#537, WCAG 2.4.3): rows top to bottom (by centre), left to right
  *  within a row. A widget joins the row whose lead's vertical span it overlaps. */
-function readingOrder(hits: TitleWidgetHit[]): TitleWidgetHit[] {
+function readingOrder(hits: readonly TitleWidgetHit[]): TitleWidgetHit[] {
   const rows: TitleWidgetHit[][] = [];
   for (const hit of [...hits].sort((a, b) => (2 * a.rect.y + a.rect.h) - (2 * b.rect.y + b.rect.h))) {
     const lead = rows.at(-1)?.[0];
@@ -870,15 +863,11 @@ export interface OuterSize { width?: number; height?: number }
 /** A window's frame totals: `x` = left + right, `y` = top + bottom (unscaled px). */
 export interface ChromeExtent { x: number; y: number }
 
-/** The outer/content conversion's one source of truth: the frame totals of a
- *  prepared window, read from its full footprint minus its content box (both
- *  renderWindow paths size the root and `.scriptoscope-content` inline). */
-function measureExtent(win: HTMLElement, opts: RenderWindowOptions): ChromeExtent {
-  const scale = Math.max(1, Math.round(opts.scale ?? 1));
-  const content = win.querySelector<HTMLElement>('.scriptoscope-content')!.style;
+/** Unscaled frame totals from the prepared window's layout. */
+function measureExtent({ width, height, body, scale }: WindowGeometry): ChromeExtent {
   return {
-    x: Math.round((parseFloat(win.style.width) - parseFloat(content.width)) / scale),
-    y: Math.round((parseFloat(win.style.height) - parseFloat(content.height)) / scale),
+    x: Math.round((width - body.w) / scale),
+    y: Math.round((height - body.h) / scale),
   };
 }
 
@@ -1463,12 +1452,10 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     return type !== 'popup-window';
   }
 
-  /** The window-type slug actually rendered: the collapsed variant when shaded, else the base type. */
-  private effectiveSlug(entry: ManagedWindow<Theme>, theme = entry.theme): string {
+  /** Use the shaded variant when available, otherwise empty the base type's body on the title axis. */
+  private collapsedSlug(entry: ManagedWindow<Theme>, theme = entry.theme): string {
     const base = entry.opts.windowType ?? 'document-window';
-    // Window-shade: render the collapsed chrome variant (title-bar-only art) if the theme ships one,
-    // else fall back to the same type at zero body height — both roll the window up to the title bar.
-    return this.effectiveCollapsed(entry, theme) ? (resolveCollapsedWindowTypeSlug(themeView(theme), base, entry.active ? 'active' : 'inactive') ?? base) : base;
+    return resolveCollapsedWindowTypeSlug(themeView(theme), base, entry.active ? 'active' : 'inactive') ?? base;
   }
 
   /**
@@ -1558,8 +1545,8 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
 
   private async prepareChrome(entry: ManagedWindow<Theme>, theme: Theme): Promise<PreparedRender> {
     const collapsed = this.effectiveCollapsed(entry, theme);
-    const slug = this.effectiveSlug(entry, theme);
     const base = entry.opts.windowType ?? 'document-window';
+    const slug = collapsed ? this.collapsedSlug(entry, theme) : base;
     const state = entry.active ? 'active' : 'inactive';
     const prepare = (opts: RenderWindowOptions, shut = collapsed): Promise<HTMLElement> => {
       const { reuseCanvas: _callerCanvas, ...options } = opts;
@@ -1582,7 +1569,8 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     if (!byTheme) this.extentCache.set(theme as object, byTheme = new Map());
     if (collapsed || !outer) {
       const win = await prepare(entry.opts);
-      if (!collapsed) return { win, collapsed, opts: entry.opts, extent: measureExtent(win, entry.opts) };
+      const geometry = getWindowGeometry(win)!;
+      if (!collapsed) return { win, collapsed, opts: entry.opts, extent: measureExtent(geometry) };
       if (outer?.width === undefined) return { win, collapsed, opts: entry.opts };
       // A collapsed render has no content height to resolve. A visible content box gives
       // the frame's width directly (wnd# frames). The built-in frame hides it, so compare
@@ -1590,14 +1578,17 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       // yet, which the next expand then reuses): a document title bar keeps the expanded
       // frame width and is refit; a side utility's bare bar does not follow its content
       // width, so it keeps the last expanded content size (#542, #566).
-      let ext: ChromeExtent | undefined = measureExtent(win, entry.opts);
-      const hole = win.querySelector<HTMLElement>('.scriptoscope-content')!;
       // A side-titled wnd# window collapses to zero content width (window-widgets §2.1 `C`):
       // its bar does not follow the content width either, so it keeps the expanded size.
-      if (parseFloat(hole.style.width) === 0) return { win, collapsed, opts: entry.opts };
-      if (hole.hidden) {
+      if (geometry.body.w === 0) return { win, collapsed, opts: entry.opts };
+      let ext: ChromeExtent | undefined = measureExtent(geometry);
+      if (win.querySelector<HTMLElement>('.scriptoscope-content')!.hidden) {
         let full = byTheme.get(cacheKey);
-        if (!full) byTheme.set(cacheKey, full = measureExtent(await prepare(entry.opts, false), entry.opts));
+        if (!full) {
+          const expanded = await prepare(entry.opts, false);
+          full = measureExtent(getWindowGeometry(expanded)!);
+          byTheme.set(cacheKey, full);
+        }
         if (full.x !== ext.x) ext = undefined;
       }
       const opts = ext ? contentFor(entry.opts, { width: outer.width }, ext) : entry.opts;
@@ -1608,7 +1599,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     let opts = contentFor(entry.opts, outer, byTheme.get(cacheKey) ?? entry.extent ?? { x: 0, y: 0 });
     for (let pass = 0; ; pass++) {
       const win = await prepare(opts);
-      const extent = measureExtent(win, opts);
+      const extent = measureExtent(getWindowGeometry(win)!);
       byTheme.set(cacheKey, extent);
       const next = contentFor(opts, outer, extent);
       if (pass >= 2 || (next.width === opts.width && next.height === opts.height)) return { win, collapsed, opts, extent };
@@ -1673,8 +1664,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       };
       syncAttributes(live, win);
       syncAttributes(content, preparedContent);
-      Object.assign(live, { _scriptoscopeComposed:
-        (win as unknown as { _scriptoscopeComposed?: ComposedChrome })._scriptoscopeComposed });
+      adoptWindowLayout(live, win);
       // Overlay controls stay mounted (never detached, so focus and assistive-technology identity
       // survive) and stay last; the wiring below updates them in place (#533).
       const overlays = new Set<Node>(entry.overlays?.values());
@@ -2586,8 +2576,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
     const composed = (win as unknown as { _scriptoscopeComposed?: ComposedChrome })._scriptoscopeComposed;
     // Widgets this render has no button for (no handler, or absent from this chrome) are dropped below.
     const unwired = new Set<TitleWidget>(['close', 'zoom', 'collapse']);
-    const slug = this.effectiveSlug(entry);
-    const scale = Math.max(1, Math.round(entry.opts.scale ?? 1));
+    const { scale, widgets } = getWindowGeometry(win)!;
     // Per-widget action: an explicit handler wins; otherwise collapse/zoom get a built-in (window-shade
     // / zoom-to-fit) so the widgets work out of the box. Close has no built-in (the manager doesn't own
     // what "close" means — the declarative layer wires onClose=unmount), so a close widget without a
@@ -2618,7 +2607,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
       && (win as unknown as { _scriptoscopeComposed?: ComposedChrome })._scriptoscopeComposed === composed;
     // No composed chrome (baseline procedural window): no cicn widget rects.
     const placed: HTMLElement[] = [];
-    for (const hit of readingOrder(composed ? titleWidgetHits(entry.theme, slug, composed, scale, entry.active ? 'active' : 'inactive') : [])) {
+    for (const hit of readingOrder(widgets)) {
       const handler = cb[hit.role];
       if (!handler) continue;
       unwired.delete(hit.role);
@@ -2714,7 +2703,7 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
               const shut = this.effectiveCollapsed(entry);
               const pwin = await renderWindow(entry.theme, {
                 ...options,
-                windowType: shut ? slug : (options.windowType ?? 'document-window'),
+                windowType: shut ? this.collapsedSlug(entry) : (options.windowType ?? 'document-window'),
                 collapsed: shut,
                 state: entry.active ? 'active' : 'inactive',
                 pressedWidget: hit.role,

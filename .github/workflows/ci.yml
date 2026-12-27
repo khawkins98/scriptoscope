@@ -140,6 +140,9 @@ jobs:
       - name: Installed package consumer contract
         run: npm run test:package:built
 
+      - name: External host geometry and keyboard focus
+        run: node examples/external-host/check.mjs --chromium-only
+
       - name: Browser button activation regression
         run: node --test tests/visual-baselines/button-activation.spec.mjs
 

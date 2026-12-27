@@ -33,7 +33,7 @@ export type {
   ThemeScrollArrowMap,
 } from './types.js';
 export { assetUrl, findChromeElement, themeImageUrl, type OwnedTheme, type ThemeInput } from './ownedTheme.js';
-export { renderWindow, type RenderWindowOptions } from './renderWindow.js';
+export { renderWindow, getWindowGeometry, type RenderWindowOptions, type WindowGeometry } from './renderWindow.js';
 export type { ControlDiagnostics, ControlRenderTrace, ControlResolutionStep, TabBodyTrace } from './controlDiagnostics.js';
 export type { HeaderSurfaceOptions, HeaderSurfaceResult, HeaderSurfaceUnsupportedReason, HeaderSurfaceTrace } from './headerSurface.js';
 export { PixelBuffer, type PixRect } from './pixelBuffer.js';
