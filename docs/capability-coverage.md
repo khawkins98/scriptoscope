@@ -30,6 +30,10 @@ The [capability collection](../demo/capabilities.html) is a consumer guide to cu
 
 These are implementation observations from the current collection, not permanent theme capability guarantees. Future engine changes can alter admission; the page reports fresh results on each request.
 
+For a host-owned screen bar, try the [menu bar experiment](../examples/menu-bar/README.md).
+It compares decoded faces with native HTML fallback and documents the unverified
+layout and color choices. The public Platinum helpers remain procedural.
+
 ## Prioritized gaps
 
 1. Public scheme menu and cursor APIs are absent; keep the visible limitation until real composition/interaction surfaces exist.

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu bar study · Scriptoscope</title>
+<style>
+  body { margin: 0; color: #20232a; background: #e5ecee; font: 16px system-ui; }
+  nav { display: flex; padding-inline: 5%; background: white; border-image: var(--bar);
+    font: bold calc(13px * var(--scale, 1))/1 Arial, sans-serif; image-rendering: pixelated; }
+  details { position: relative; }
+  summary { display: flex; align-items: center; padding-inline: .8em; cursor: pointer;
+    height: calc(20px * var(--scale, 1)); border-image: var(--idle); color: var(--idle-ink, black); }
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary { background: navy; border-image: var(--selected); color: var(--selected-ink, white); }
+  details div { position: absolute; z-index: 1; background: white; border: 1px solid; box-shadow: 2px 2px; }
+  button { display: block; width: 100%; text-align: left; background: white; border: 0; padding: 6px 16px; font: inherit; }
+  button:hover, button:focus-visible { background: navy; color: white; }
+  summary:focus-visible { outline: 1px dashed currentColor; outline-offset: -2px; }
+  main { max-width: 38rem; margin: 5rem auto; padding: 1rem 2rem; background: white; border: 1px solid; box-shadow: 3px 3px; }
+  label { display: inline-block; margin: .4rem 1rem .4rem 0; }
+  select { font: inherit; }
+</style>
+<nav aria-label="Document commands">
+  <details name="bar"><summary>File</summary><div><button>New</button><button>Save</button></div></details>
+  <details name="bar"><summary>Edit</summary><div><button>Undo</button><button>Redo</button></div></details>
+</nav>
+<main>
+  <h1>Menu bar study</h1>
+  <p>Open File or Edit above. Use arrows to move, Enter to choose and Escape to return. Commands only report their names.</p>
+  <label>Scheme <select id="theme">
+    <option value="reference">Reference</option><option value="1984">1984</option>
+    <option value="platinum-8">Platinum 8</option><option value="">Host only</option>
+  </select></label>
+  <label>Artwork scale <select id="scale"><option value="1">1×</option><option value="2">2×</option></select></label>
+  <p role="status"></p>
+  <p>Last command — <output>None</output></p>
+</main>
+<script type="importmap">{"imports":{"@khawkins98/scriptoscope":"../../dist/scriptoscope.js"}}</script>
+<script type="module" src="./host.js"></script>
+</html>
