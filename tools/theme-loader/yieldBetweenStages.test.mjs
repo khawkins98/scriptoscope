@@ -96,7 +96,11 @@ test('without the option a load settles on the same microtask tick and never ope
   assert.equal(await ticks(() => raw(rsrc.slice(0, 100))), 5);
   assert.equal(await ticks(() => raw(new Uint8Array(0))), 2);
   assert.equal(await ticks(() => loadOwnedKaleidoscopeScheme(rsrc, {})), 5);
-  assert.equal(await ticks(() => raw(sit)), 16);
+  // The warmed decoder import takes 7 ticks on Node 24 and 26.13, but 5 on
+  // 26.15. Keep the loader's own budget exact (original 16 minus 7).
+  const importTicks = await ticks(() => import('../sit-wasm/index.mjs'));
+  assert.equal(typeof importTicks, 'number', 'cached import must stay in the same task');
+  assert.equal(await ticks(() => raw(sit)), importTicks + 9);
   for (const value of [undefined, false, 0, '', null, NaN]) {
     assert.equal(await ticks(() => raw(rsrc, { yieldBetweenStages: value })), 5, String(value));
   }
