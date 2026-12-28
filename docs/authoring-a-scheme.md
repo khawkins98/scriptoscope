@@ -39,7 +39,7 @@ the family. A successful load alone does not establish a complete scheme.
 
 ## 2. Quick start
 
-Use [Node.js 24](./contributor-workflow.md#set-up-a-checkout) in the repository
+Use [Node.js 26](./contributor-workflow.md#set-up-a-checkout) in the repository
 root. First build the reference scheme unchanged so you can check your setup.
 
 ```sh

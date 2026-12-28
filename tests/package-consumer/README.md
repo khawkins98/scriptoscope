@@ -1,6 +1,6 @@
 # Installed package consumer contract
 
-Run `npm run test:package` with Node 24 and the pinned Playwright Chromium
+Run `npm run test:package` with Node 26 and the pinned Playwright Chromium
 installed. CI runs this in the same immutable Linux image as rendering contracts.
 This verifies packaging and native browser integration, not historical pixels,
 all public APIs, every bundler/browser, or readiness to publish to npm.

@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: npm
       - run: npm install --global npm@12.2.3
       - run: npm ci
@@ -127,7 +127,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
           cache: npm
       # Supports both OIDC publishing and OIDC dist-tag promotion.

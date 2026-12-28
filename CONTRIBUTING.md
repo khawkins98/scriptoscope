@@ -26,7 +26,7 @@ PRs target `main`; the former `v2` integration branch is retired.
 
 ## Your first code contribution
 
-Use **Node.js 24**, matching CI. Work from `main` on a focused branch. The
+Use **Node.js 26**, matching CI. Work from `main` on a focused branch. The
 [contributor workflow](./docs/contributor-workflow.md) owns setup commands,
 validation choices and PR mechanics.
 

@@ -7,7 +7,7 @@ chosen here. Each source has one shared inventory, referenced by its envelope
 cells. A reference does not mean every family consumes every resource.
 
 ```sh
-# Node 24; no browser, image encoder, original emulator or network required.
+# Node 26; no browser, image encoder, original emulator or network required.
 node --experimental-strip-types tests/acceptance-bindings/generate.mjs --write
 # Regenerate in memory and require byte-identical output (also in gates).
 npm run test:acceptance:bindings
