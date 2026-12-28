@@ -86,19 +86,27 @@ test('Pages requires matching latest plus a completed successful promotion, not 
   await assert.rejects(() => pagesReady(github, {}, manifest, async () => ({ status: 503, ok: false })), /503/);
 });
 
-test('artifact verification rejects changed bytes and escaping filenames', async () => {
+test('artifact verification binds bytes and metadata to the pack job and release commit', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'npm-release-check-'));
   try {
     const bytes = Buffer.from('tested candidate');
-    const metadata = { name: packageName, version: '0.10.0', filename: 'candidate.tgz',
+    const metadata = { name: packageName, version: '0.10.0', sha: 'a'.repeat(40), filename: 'candidate.tgz',
       integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}` };
     await writeFile(join(dir, 'candidate.tgz'), bytes);
     await writeFile(join(dir, 'release.json'), JSON.stringify(metadata));
-    await verifyCandidate(dir);
+    const expected = { sha: metadata.sha, version: metadata.version, integrity: metadata.integrity };
+    await verifyCandidate(dir, expected);
+    await assert.rejects(verifyCandidate(dir, { ...expected, integrity: undefined }), /Missing candidate job/);
+    await assert.rejects(verifyCandidate(dir, { ...expected, sha: undefined }), /full source commit/);
+    await assert.rejects(verifyCandidate(dir, { ...expected, sha: 'b'.repeat(40) }), /another commit/);
+    await assert.rejects(verifyCandidate(dir, { ...expected, version: '0.11.0' }), /version differs/);
     await writeFile(join(dir, 'candidate.tgz'), 'modified');
-    await assert.rejects(() => verifyCandidate(dir), /changed/);
+    await assert.rejects(verifyCandidate(dir, expected), /changed/);
+    const replacement = `sha512-${createHash('sha512').update('modified').digest('base64')}`;
+    await writeFile(join(dir, 'release.json'), JSON.stringify({ ...metadata, integrity: replacement }));
+    await assert.rejects(verifyCandidate(dir, expected), /differs from the pack job/);
     await writeFile(join(dir, 'release.json'), JSON.stringify({ ...metadata, filename: '../candidate.tgz' }));
-    await assert.rejects(() => verifyCandidate(dir), /inside/);
+    await assert.rejects(verifyCandidate(dir, expected), /inside/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
