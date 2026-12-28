@@ -34,7 +34,7 @@ jobs:
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Verify tag belongs to main and has a green release gate
@@ -65,7 +65,7 @@ jobs:
       contents: read
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.validate.outputs.sha }}
           persist-credentials: false
@@ -121,7 +121,7 @@ jobs:
       RELEASE_SHA: ${{ needs.validate.outputs.sha }}
       CANDIDATE_INTEGRITY: ${{ needs.candidate.outputs.integrity }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.validate.outputs.sha }}
           persist-credentials: false
