@@ -73,7 +73,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm install --global npm@12.2.1
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm run build
@@ -131,7 +131,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: npm
       # Supports both OIDC publishing and OIDC dist-tag promotion.
-      - run: npm install --global npm@12.2.1
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/download-artifact@v4

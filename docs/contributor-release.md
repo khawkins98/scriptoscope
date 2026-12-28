@@ -23,7 +23,7 @@ Before merging the npm launch changes:
    [trusted publishing](https://docs.npmjs.com/trusted-publishers/): GitHub owner
    `khawkins98`, repository `scriptoscope`, workflow `publish-npm.yml`, environment
    `npm`. Allow direct publishing and dist-tag management. The workflow pins npm
-   12.2.1, which supports both OIDC operations. If npm requires an initial
+   12.2.3, which supports both OIDC operations. If npm requires an initial
    authenticated publication before publisher setup, use the prepare-only
    artifact for that one-off bootstrap under `next`, then configure OIDC and
    resume the same tag's workflow. Do not publish a placeholder version or rebuild
