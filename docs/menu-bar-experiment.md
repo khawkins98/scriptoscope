@@ -12,21 +12,21 @@ title. Try resizing, doubling the scale and returning to **Host only**.
 
 ## What supplies each pixel?
 
-The [Reference authoring recipe](../../authoring/schemes/scriptoscope/parts/menus.mjs)
+The [Reference authoring recipe](../authoring/schemes/scriptoscope/parts/menus.mjs)
 names three roles. The table records the paired image (`cicn`) and geometry
 (`cinf`) IDs found through the public manifest. Sizes are source pixels.
 
 | Scheme | Background −12240 | Idle −12239 | Selected −12238 |
 | --- | --- | --- | --- |
-| [Reference](../../authoring/schemes/scriptoscope/meta.json), Scriptoscope contributors | 22×22 | 22×22 | 22×22 |
-| [1984](../../themes/1984/meta.json), Geoffrey Hamilton | 15×15 | 14×15 | 14×15 |
-| [Platinum 8](../../themes/platinum-8/meta.json), Russell Silver Jr. | absent | absent | absent |
+| [Reference](../authoring/schemes/scriptoscope/meta.json), Scriptoscope contributors | 22×22 | 22×22 | 22×22 |
+| [1984](../themes/1984/meta.json), Geoffrey Hamilton | 15×15 | 14×15 | 14×15 |
+| [Platinum 8](../themes/platinum-8/meta.json), Russell Silver Jr. | absent | absent | absent |
 
 Platinum 8 exposes a different 20×8 image at −12288 without a paired
 `cinf`. It stays unused. Absence here means no matching triplet in the
 decoded catalog. No rule for another resource or classic OS fallback is implied.
 
-- **Decoded** — [faces.js](faces.js) uses the loader's URL, pixel buffer,
+- **Decoded** — [faces.js](../examples/menu-bar/faces.js) uses the loader's URL, pixel buffer,
   slice size and text/background sample coordinates. Only the two tested
   sets with equal corner and side sizes and solid, stretchable faces are used.
 - **Derived** — The example fills the center of a copy with the background
