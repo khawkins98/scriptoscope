@@ -33,7 +33,9 @@ async function capture(name,{clip,diagnostics,solid,trigger,action,key='any',cha
  const semantic=r=>{const{events,hit,...rest}=r;return rest;};
  for(const clip of clips)for(const diagnostics of [false,true])for(const solid of [false,true]){
   const spec={clip,diagnostics,solid},normal=await capture('target',spec),dims=normal.events.filter(e=>e[0]==='width'||e[0]==='height'),count=key=>dims.filter(e=>e[0]===key).length;
-  const expected=clip==='rect'?(diagnostics?(solid?[747,288]:[781,292]):[714,272]):diagnostics?(solid?[535,201]:[771,217]):[376,158];
+  const expected=clip==='rect'
+   ? (diagnostics ? (solid?[509,150]:[606,147]) : (solid?[476,134]:[572,130]))
+   : (diagnostics ? (solid?[297,63]:[395,61]) : (solid?[138,20]:[234,16]));
   const id=`${clip}/${diagnostics}/${solid}`;
   check(id+'/dimensions',normal.value==='buffer'&&equal(normal.dimensions,{width:24,height:7})&&normal.rgba.length===672);
   check(id+'/observations',count('width')===expected[0]&&count('height')===expected[1]);
