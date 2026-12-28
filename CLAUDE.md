@@ -24,7 +24,7 @@ The former `v2` branch and May architecture names are historical, not package ve
 The [contributor workflow](./docs/contributor-workflow.md) is the canonical home
 for setup, commands, validation choices and PR mechanics for unrestricted roles.
 Implementers execute their assigned commands within the brief instead of reading
-unlisted handbooks. Use Node 24. Validate affected behavior while iterating, then
+unlisted handbooks. Use Node 26. Validate affected behavior while iterating, then
 one finished-candidate chain; retain required CI and independent review. Repeat
 checks only after changes, failures or unresolved concerns warrant it.
 

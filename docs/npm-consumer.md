@@ -41,7 +41,9 @@ For a page without a build step, use the
 
 ## Install and run the complete example
 
-Use Node 24 for this Vite/TypeScript example. This is a browser application;
+Use Node 26 LTS for this Vite/TypeScript example. Node 24 also works.
+
+This is a browser application.
 DOM promotion and canvas rendering run on the client. Importing the JS entrypoints
 on a server does not provide server rendering.
 

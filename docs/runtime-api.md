@@ -33,7 +33,7 @@ async function showWindow(theme: ThemeInput, container: HTMLElement) {
 ## Host-owned windows
 
 Try the [plain HTML note](../examples/external-host/index.html) from a checkout.
-With Node 24 and dependencies installed, run `npm run build`, then
+With Node 26 and dependencies installed, run `npm run build`, then
 `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root.
 Open [the note](http://127.0.0.1:8000/examples/external-host/). Scheme links
 start fresh notes. The import map points public package names at the local build.

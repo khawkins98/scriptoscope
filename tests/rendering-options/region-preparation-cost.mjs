@@ -1,5 +1,5 @@
 // #621 preparation cost observation; no fidelity claim or wall-clock gate.
-// Run with Node 24: node --experimental-strip-types tests/rendering-options/region-preparation-cost.mjs
+// Run with Node 26: node --experimental-strip-types tests/rendering-options/region-preparation-cost.mjs
 import { readFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import '../../tests/helpers/registerTs.mjs';

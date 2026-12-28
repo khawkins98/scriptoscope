@@ -8,8 +8,9 @@ ownership. Ambiguous behavior becomes a listing-free spec question.
 
 ## Set up a checkout
 
-Use **Node.js 24**, matching CI. The package's consumer `engines` field is not the
-contributor toolchain requirement. From a clone of this repository:
+Use **Node.js 26 LTS** for development. Run `nvm use` if you use nvm.
+CI reads the same version from `.nvmrc`. The library's `engines` field describes
+consumer compatibility. From a clone of this repository:
 
 ```sh
 npm ci
