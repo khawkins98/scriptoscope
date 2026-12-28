@@ -1,17 +1,8 @@
 // Owned synthetic implementation checks; no theme fixtures or independent expectations.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
-registerHooks({ resolve(specifier, context, next) {
-  try { return next(specifier, context); }
-  catch (error) {
-    if (specifier.startsWith('.') && specifier.endsWith('.js')) return next(specifier.slice(0, -3) + '.ts', context);
-    throw error;
-  }
-}, load(url, context, next) {
-  const loaded = next(url, context);
-  return url.endsWith('.ts') ? { ...loaded, format: 'module', source: stripTypeScriptTypes(String(loaded.source), { mode: 'transform' }) } : loaded;
-} });
+import '../tests/helpers/registerTs.mjs';
+
 const { regionGeometry, targetIntersections } = await import('./hitRegion.ts');
 const { viewportFrame } = await import('./positioning.ts');
 const { WindowManager } = await import('./interactive.ts');

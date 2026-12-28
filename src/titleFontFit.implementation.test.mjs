@@ -1,31 +1,13 @@
 // Implementation-owned substitute-style checks; synthetic metrics, no font/pixel oracle.
 import assert from 'node:assert/strict';
-import { after, afterEach, beforeEach, test } from 'node:test';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, test } from 'node:test';
+import '../tests/helpers/registerTs.mjs';
 
-const hooks = registerHooks({
-  resolve(specifier, context, next) {
-    try { return next(specifier, context); }
-    catch (error) {
-      if (specifier.startsWith('.') && specifier.endsWith('.js') && error.code === 'ERR_MODULE_NOT_FOUND') {
-        return next(`${specifier.slice(0, -3)}.ts`, context);
-      }
-      throw error;
-    }
-  },
-  load(url, context, next) {
-    if (url.endsWith('.ts')) return { format: 'module', shortCircuit: true,
-      source: stripTypeScriptTypes(readFileSync(new URL(url), 'utf8'), { mode: 'transform' }) };
-    return next(url, context);
-  },
-});
 const { createTitleRequest, resolveTitleStyle, measureTitle, paintTitle, truncateTitle } = await import('./titleFont.ts');
 const { PixelBuffer } = await import('./pixelBuffer.ts');
 const { themeView } = await import('./ownedTheme.ts');
 const { renderWindow } = await import('./renderWindow.ts');
 const { composeWindowChrome } = await import('./composeChrome.ts');
-after(() => hooks.deregister());
 
 const originalDocument = globalThis.document, originalImageData = globalThis.ImageData;
 let pinned, metrics, measurements, paints;
