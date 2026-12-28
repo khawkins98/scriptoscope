@@ -502,14 +502,11 @@ Vertical twin: `R` = (0, 0, 15, 14) with track −10127 (16 × 49): rows `[0, 8)
 Implementers stop at these and file a spec question.
 
 1. **Background.** Decoded in §4.10: CDEF 3's part is BG1–BG3 and BG5.
-   `$AA73` is the Control Manager dispatch trap; it is not in Universal
-   Interfaces 3.0.1 `Traps.h`, which predates the Appearance Control Manager.
-   Selector 29 is identified as SetUpControlBackground from Apple's later
-   Controls.h interface and corroborated by placement: the call immediately precedes the erase. The
-   call's shape alone does not single it out (another set-up call has the same
-   signature), and the scroll bar's selectors 5 and 21 rest on the same
-   unpinned header. No
-   pinned copy of that header is in the private store. What the Control Manager
+   Universal Interfaces 3.4.1 [Traps.h line 1079](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Traps.h#L1079)
+   names `$AA73` as `_ControlDispatch`. [Controls.h lines 1423–1432](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L1423-L1432)
+   identify selector 29 as SetUpControlBackground. The call immediately
+   precedes the erase. Its signature alone is ambiguous because another
+   setup call has the same signature. What the Control Manager
    then does (BG4) is Apple's documented behaviour, not decoded from any binary
    here, and depends on the host's embedding and window. So the engine takes
    `background` as an input (BG6) and must not synthesise it from art.

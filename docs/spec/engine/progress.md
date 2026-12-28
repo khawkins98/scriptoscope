@@ -178,7 +178,7 @@ row with the same `source`.
 
 | # | condition | output | source |
 |---|---|---|---|
-| DRAW1 | message 0 or the end of message 18 | Control Manager `$AA73` selector 6 (IsControlVisible; identity from Apple's later Controls.h, §6 item 3) on the control; draw only when it answers true | CDEF 5 `0x226..0x240` |
+| DRAW1 | message 0 or the end of message 18 | Control Manager `$AA73` selector 6 (IsControlVisible; UI 3.4.1 Controls.h, §6 item 3) on the control; draw only when it answers true | CDEF 5 `0x226..0x240` |
 | DRAW2 | the draw region `R` ∩ visRgn ∩ clipRgn is empty, or the pen is hidden, and no picture or region is being recorded | nothing is drawn | CDEF 5 `0x7fc..0x882` |
 | DRAW3 | otherwise, the port is the screen and not recording | DeviceLoop `$ABCA` over the draw region; one pass per device, each with that device's depth and colour flag | CDEF 5 `0x96c..0x97c` |
 | DRAW4 | the port is not the screen (its pixels' base address differs from the Window Manager port's), or a picture or region is being recorded | one direct pass with the current device; the depth argument is the port's pixel depth (1 for a non-colour port) | CDEF 5 `0x83a..0x86a`, `0x93a..0x96a`, `0xa3c..0xaa0` |
@@ -511,16 +511,15 @@ Implementers stop at these and file a spec question.
    paints lavender into a rect the routine never sets. Undefined. The #440
    review counted 36 affected matrix cells (3 states × 3 lengths × 4 phases),
    not 24; this is a matrix count, not 36 independent native observations.
-3. **`$AA73` identity.** `$AA73` is the Control Manager dispatch trap; it is
-   not in Universal Interfaces 3.0.1 `Traps.h`. Selector 6 is IsControlVisible
-   in Apple's later Controls.h (not pinned), corroborated by placement (it gates
-   both draw sites) and by the call's shape (the control in, a Boolean out).
-   Within CDEF 5 the gate cannot mean "is active": the drawer has its own
-   inactive branch for hilite 255 (GATE1), which such a gate would make
-   unreachable. The scroll bar's selectors 5 and 21 rest on the same unpinned
-   header, so they are not independent support. Nothing the engine computes
-   depends on the identity: `visible` is an input (§2) with the declared
-   default true. No Appearance-presence check precedes it.
+3. **`$AA73` identity.** Universal Interfaces 3.4.1
+   [Traps.h line 1079](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Traps.h#L1079)
+   names `_ControlDispatch`. [Controls.h lines 1190–1198](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L1190-L1198)
+   bind selector 6 to IsControlVisible, a Boolean query on the control.
+   Both draw sites use this visibility gate. The drawer separately handles
+   hilite 255 (GATE1). An activity gate would make that branch unreachable.
+   The scrollbar queries share the same header and supply
+   no independent corroboration. `visible` remains an input (§2), default true.
+   No Appearance-presence check precedes the call.
 4. **What the Control Manager does** around message 0 (erasing, clipping to
    `R`) is not in this binary. CDEF 5 sets no clip to `R` on a colour port, so
    DET3 overflow (`value > max`) or art taller than `R` can draw outside `R`.
