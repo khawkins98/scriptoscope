@@ -96,9 +96,15 @@ export async function waitForRegistry(expected, { fetcher = fetch, sleep = ms =>
   throw new Error('Published version is not visible on npm after bounded retries; retry the workflow without changing the version');
 }
 
-export async function verifyCandidate(directory) {
+export async function verifyCandidate(directory, expected) {
   const metadata = await json(join(directory, 'release.json'));
   assert.equal(metadata.name, packageName);
+  assert(/^[a-f0-9]{40}$/.test(expected.sha), 'A full source commit is required');
+  assert.equal(metadata.sha, expected.sha, 'Candidate is from another commit');
+  assert.equal(metadata.version, expected.version, 'Candidate version differs from checkout');
+  // The artifact contains both the tarball and release.json. Bind them to the pack job.
+  assert(expected.integrity, 'Missing candidate job integrity');
+  assert.equal(metadata.integrity, expected.integrity, 'Candidate integrity differs from the pack job');
   assert.equal(metadata.filename, basename(metadata.filename), 'Tarball filename must stay inside its artifact');
   const tarball = join(directory, metadata.filename);
   assert.equal(integrity(await readFile(tarball)), metadata.integrity, 'Candidate tarball changed');
@@ -124,12 +130,13 @@ async function main(command, directory = '.tmp/npm-release') {
       integrity: integrity(await readFile(join(directory, packed.filename))), sha: process.env.RELEASE_SHA };
     assert(/^[a-f0-9]{40}$/.test(metadata.sha), 'A full source commit is required');
     await writeFile(join(directory, 'release.json'), JSON.stringify(metadata, null, 2) + '\n');
+    await output('integrity', metadata.integrity);
     await output('tarball', join(directory, packed.filename));
     return;
   }
-  const candidate = await verifyCandidate(directory);
-  assert.equal(candidate.sha, process.env.RELEASE_SHA, 'Candidate is from another commit');
-  assert.equal(candidate.version, manifest.version, 'Candidate version differs from checkout');
+  const candidate = await verifyCandidate(directory, {
+    sha: process.env.RELEASE_SHA, version: manifest.version, integrity: process.env.CANDIDATE_INTEGRITY,
+  });
   if (command === 'verify') { await output('tarball', candidate.tarball); return; }
   if (command === 'exists') {
     const actual = await registryVersion(candidate.version);
