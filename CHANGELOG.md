@@ -7,6 +7,8 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-28
+
 ### Added
 
 - Read an immutable snapshot of a rendered window’s content and title widget
@@ -18,6 +20,25 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 - Shading a built-in side utility now preserves its height and keeps the
   restore button on the vertical title strip, including in Platinum 8 (#698).
+- Window management now handles concurrent promotions during retheming and
+  restores focus and inline styles more reliably when closing dialogs or
+  removing declarative windows (#693).
+- The archive and resource fork loaders reject more malformed inputs and
+  share prepared handles across separately bundled copies (#691).
+
+### Performance
+
+- Reduced repeated work during resource conversion and raster composition.
+  Procedural frame artwork now loads separately from the initial runtime
+  bundle (#691, #692).
+
+Runtime size versus v0.11.0 (`npm run loc:src -- HEAD --base v0.11.0`)
+
+| src/ lines (non-test .ts) | v0.11.0 | 0.12.0 | delta |
+|---|---:|---:|---:|
+| logic (all src except engine tables) | 17725 | 18329 | +604 |
+| engine tables (cited data) | 2380 | 2386 | +6 |
+| total | 20105 | 20715 | +610 |
 
 ## [0.11.0] — 2026-12-26
 
