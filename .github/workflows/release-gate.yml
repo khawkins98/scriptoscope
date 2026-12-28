@@ -121,7 +121,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Artifacts from the called extended workflow belong to this run.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: extended-shard-report-*-dpr1-*
           path: test-results/extended-reports
