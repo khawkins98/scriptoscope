@@ -27,9 +27,12 @@ export interface KaleidoscopeSchemeLoadOptions extends LoadKaleidoscopeSchemeOpt
 }
 
 /** The core's options for one load: engine defaults, caller overrides, then added opaque IDs. */
-function coreOptions({ opaqueCicnIds, ...options }: KaleidoscopeSchemeLoadOptions): LoadKaleidoscopeSchemeOptions {
+function coreOptions(input: KaleidoscopeSchemeLoadOptions | null): LoadKaleidoscopeSchemeOptions {
+  const { opaqueCicnIds, ...options } = input ?? {};
+  const added = [...opaqueCicnIds ?? []];
   const core: LoadKaleidoscopeSchemeOptions = { iconBlitCicnIds: ICON_BLIT_CICN_IDS, unmaskedIconIds: CHECKABLE_ICON_IDS, engineCinfIds: ENGINE_CINF_IDS, ...options };
-  if (opaqueCicnIds?.length) core.iconBlitCicnIds = [...new Set([...core.iconBlitCicnIds ?? ICON_BLIT_CICN_IDS, ...opaqueCicnIds])];
+  // An explicit `iconBlitCicnIds: undefined` replaced the defaults above: the core prepares none.
+  if (added.length) core.iconBlitCicnIds = [...new Set([...core.iconBlitCicnIds ?? [], ...added])];
   return core;
 }
 
