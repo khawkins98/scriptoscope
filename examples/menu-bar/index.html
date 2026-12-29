@@ -12,13 +12,13 @@
   </div></details>
   <details name="bar"><summary><span>View</span></summary><div>
     <button data-action="previous"><span>Previous scheme</span></button><button data-action="next"><span>Next scheme</span></button>
-    <hr><button data-action="pattern"><span>Toggle desktop pattern</span></button>
+    <hr><button data-action="pattern" aria-pressed="true"><span>Desktop pattern</span></button>
   </div></details>
 </nav>
 <main>
   <section id="workspace" aria-label="Finder preview"></section>
   <aside>
-    <h1>Appearance</h1>
+    <h1><span>Appearance</span></h1>
     <section>
       <label>Scheme <select id="theme"><option value="">Host only</option></select></label>
       <p id="credit"></p>
@@ -35,6 +35,7 @@
         <dt>Control Strip</dt><dd id="bevel"></dd>
       </dl>
       <p role="status">Loading schemes…</p>
+      <p><small>Menu font <a href="../../demo/assets/fonts/charcoal-12-license.txt">Charcoal 12</a> by Jeremy Sachs, CC BY-SA</small></p>
     </section>
   </aside>
 </main>
@@ -42,7 +43,7 @@
   <div role="group" aria-label="Control Strip">
     <button data-action="previous" title="Previous scheme" aria-label="Previous scheme">◀</button>
     <button data-action="next" title="Next scheme" aria-label="Next scheme">▶</button>
-    <button data-action="pattern" title="Toggle desktop pattern" aria-label="Toggle desktop pattern">▦</button>
+    <button data-action="pattern" title="Desktop pattern" aria-label="Desktop pattern" aria-pressed="true">▦</button>
     <button data-action="show" title="Open Finder" aria-label="Open Finder">▣</button>
   </div>
   <output>Scriptoscope · Desktop study</output>

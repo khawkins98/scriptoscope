@@ -17,7 +17,7 @@
     },
     {
       "path": "src/loadTheme.ts",
-      "sha256": "39afe0c0dd713ca5c8eba16c38e63d7a907863a6fdfc9ed4431a5c4a70430067"
+      "sha256": "431f28ad2a22e154b0b12e230194d0e2e462add6b5c37d1c4ebbc84dc73b468f"
     },
     {
       "path": "src/resolveWindowType.ts",

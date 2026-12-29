@@ -1,6 +1,7 @@
 import { loadOwnedTheme } from '@khawkins98/scriptoscope';
-import { paletteIds } from './faces.js';
-import { prepareDesktop } from './desktop.js';
+import { appearanceCss } from './css.js';
+import { mountFinder, readDesktop } from './desktop.js';
+import { opaqueCicnIds } from './menu.js';
 
 const bar = document.querySelector('nav');
 const theme = document.querySelector('#theme');
@@ -16,46 +17,62 @@ function describe(id, text) {
   document.getElementById(id).textContent = text;
 }
 
-function menuBarLabel(css) {
-  return css.bar || css.idle || css.selected ? 'Artwork' : css['bar-tile'] ? 'Colors' : 'Host';
-}
+const sourceLabels = { artwork: 'Artwork', colors: 'Colors', host: 'Host' };
 
 function report() {
-  const { css, body, count } = desktop;
-  describe('titles', menuBarLabel(css));
-  describe('dropdown', css.menu || css.highlight ? 'Artwork' : css['menu-tile'] ? 'Colors' : 'Host');
-  describe('separator', css['divider-ends'] ? 'Artwork' : css.divider ? 'Colors' : 'Host');
+  const { menu, pattern: tile, icons, bevels, body } = desktop.appearance;
+  describe('titles', sourceLabels[menu.bar.source]);
+  describe('dropdown', sourceLabels[menu.menu.source]);
+  describe('separator', sourceLabels[menu.divider.source]);
   describe('interior', body ? 'Pattern' : 'Plain');
-  describe('wallpaper', !pattern.checked ? 'Off' : css.desktop ? 'Pattern 17' : 'Host');
-  describe('icons', count + ' of 6');
-  describe('bevel', css.module ? 'Scheme bevels' : 'Host');
-  document.querySelector('footer [data-action=pattern]').setAttribute('aria-pressed', pattern.checked);
+  describe('wallpaper', !pattern.checked ? 'Off' : tile ? 'Pattern 17' : 'Host');
+  describe('icons', icons.filter(Boolean).length + ' of 6');
+  describe('bevel', bevels ? 'Scheme bevels' : 'Host');
+  for (const button of document.querySelectorAll('[data-action=pattern]')) {
+    button.setAttribute('aria-pressed', pattern.checked);
+  }
+}
+
+function show(visible) {
+  workspace.style.visibility = visible ? '' : 'hidden';
+  // The menus own command state. Close and Reset need a window to act on.
+  for (const button of bar.querySelectorAll('[data-action=hide], [data-action=reset]')) button.disabled = !visible;
 }
 
 function hide() {
-  workspace.style.visibility = 'hidden';
+  show(false);
   document.querySelector('footer [data-action=show]').focus();
+}
+
+/** Prepare everything for one scheme off screen. Takes ownership of the theme. */
+async function prepare(owned) {
+  const factor = Number(scale.value);
+  // Leave room for the frame and its offset on a narrow screen.
+  const width = Math.max(200, Math.min(374, Math.floor(workspace.clientWidth / factor) - 60));
+  try {
+    const appearance = await readDesktop(owned);
+    const finder = await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide });
+    return { ...finder, appearance, css: { ...appearanceCss(appearance, factor), scale: factor } };
+  } catch (error) {
+    owned?.dispose();
+    throw error;
+  }
 }
 
 async function update() {
   const request = ++revision;
   const entry = catalog.find(item => item.slug === theme.value);
-  const factor = Number(scale.value);
-  let owned, candidate, failed = false;
+  let candidate, failed = false;
   status.textContent = 'Loading…';
   try {
-    if (entry) owned = await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, {
-      source: entry.source, opaqueCicnIds: paletteIds,
-    });
-    if (request !== revision) return;
-    candidate = await prepareDesktop(owned, factor, hide);
+    candidate = await prepare(entry && await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, {
+      source: entry.source, opaqueCicnIds,
+    }));
   } catch (error) {
     if (request !== revision) return;
     failed = true;
     console.error(error);
-    candidate = await prepareDesktop(null, factor, hide);
-  } finally {
-    if (!candidate || failed) owned?.dispose();
+    candidate = await prepare();
   }
   if (request !== revision) return candidate.dispose();
   const previous = desktop;
@@ -64,21 +81,20 @@ async function update() {
   const style = document.body.style;
   for (const role of Object.keys(previous?.css ?? {})) style.removeProperty('--' + role);
   for (const [role, value] of Object.entries(desktop.css)) style.setProperty('--' + role, value);
-  style.setProperty('--scale', factor);
   workspace.replaceChildren(desktop.host);
   previous?.dispose();
   report();
   describe('credit', entry ? [entry.author, entry.year].filter(Boolean).join(' · ') : 'No scheme');
-  const appearance = menuBarLabel(desktop.css);
+  const { source } = desktop.appearance.menu.bar;
   status.textContent = !entry ? 'Host appearance' : failed ? 'Load failed · host appearance'
-    : entry.name + ' · ' + (appearance === 'Host' ? 'Host menu bar' : 'experimental ' + appearance.toLowerCase());
+    : entry.name + ' · ' + (source === 'host' ? 'Host menu bar' : 'experimental ' + source);
 }
 
 function command(action) {
   switch (action) {
     case 'show':
     case 'reset':
-      workspace.style.visibility = '';
+      show(true);
       workspace.scrollTo(0, 0);
       desktop?.reset();
       break;
@@ -129,6 +145,11 @@ bar.onclick = event => {
   close(button.closest('details'));
   command(button.dataset.action);
 };
+// Hover moves focus, as in a classic menu. Touch has no hover to follow.
+bar.onpointermove = event => {
+  const button = event.target.closest('button:enabled');
+  if (button && event.pointerType !== 'touch' && button !== document.activeElement) button.focus({ preventScroll: true });
+};
 bar.onkeydown = event => {
   const menu = event.target.closest('details');
   if (!menu || !['Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -141,7 +162,7 @@ bar.onkeydown = event => {
     next.querySelector('summary').focus();
   } else {
     menu.open = true;
-    const buttons = [...menu.querySelectorAll('button')];
+    const buttons = [...menu.querySelectorAll('button:enabled')];
     const index = buttons.indexOf(event.target);
     const down = event.key === 'ArrowDown';
     const start = index < 0 && !down ? 0 : index;

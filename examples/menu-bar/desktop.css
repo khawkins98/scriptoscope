@@ -1,71 +1,107 @@
-body { margin: 0; color: #141414; background: #617c98; font: 14px Arial, sans-serif;
-  --scale: 1; image-rendering: pixelated; }
+/* Bitmap menu font. A stand-in for the system font, not a measured match. */
+@font-face { font-family: "Charcoal 12"; font-display: block;
+  src: url("../../demo/assets/fonts/charcoal-12.woff") format("woff"); }
+
+body { --scale: 1; --u: calc(1px * var(--scale)); margin: 0; min-height: 100vh; color: #141414; background: #617c98;
+  font: 13px/1.4 Verdana, "DejaVu Sans", sans-serif; image-rendering: pixelated; }
 body:has(#pattern:checked) { background: var(--desktop, #617c98); }
 button, select { font: inherit; color: inherit; cursor: pointer; }
-nav { display: flex; padding-inline: 5%; background: var(--bar-tile, white); border-image: var(--bar);
-  position: relative; z-index: 3; font: bold calc(13px * var(--scale))/1 Arial, sans-serif; }
+
+/* Menu bar. Lengths are source pixels: a 20px bar and 16px command rows. */
+nav { display: flex; padding-inline: calc(12 * var(--u)); background: var(--bar-tile, white); border-image: var(--bar);
+  position: relative; z-index: 3; font: calc(16 * var(--u))/1 "Charcoal 12", Charcoal, Chicago, sans-serif;
+  -webkit-user-select: none; user-select: none; }
+
+nav::after { content: ""; position: absolute; inset: auto 0 0; height: var(--bar-line, var(--u)); background: black; }
 details { position: relative; }
-summary { display: flex; align-items: center; padding-inline: .8em; cursor: pointer;
-  height: calc(20px * var(--scale)); background: var(--idle-tile, transparent);
+summary { display: flex; align-items: center; padding-inline: calc(7 * var(--u)); cursor: pointer;
+  height: calc(20 * var(--u)); background: var(--idle-tile, transparent);
   border-image: var(--idle); color: var(--idle-ink, black); text-shadow: var(--idle-shadow, none); }
-summary span { background: var(--idle-paper); }
-details[open] summary span { background: var(--selected-paper, transparent); }
-nav button span { background: var(--menu-paper); }
-nav button:is(:hover, :focus-visible) span { background: var(--highlight-paper, transparent); }
+/* A separate layer avoids subpixel smoothing, which blurs a bitmap font. */
+summary { will-change: transform; }
 summary::-webkit-details-marker { display: none; }
 details[open] summary { background: var(--selected-tile, navy);
   border-image: var(--selected); color: var(--selected-ink, white); text-shadow: var(--selected-shadow, none); }
-details div { position: absolute; box-shadow: 2px 2px black; background: var(--menu-tile, white);
-  color: var(--menu-ink, black); border-image: var(--menu); padding: .3em; }
-nav button { display: block; width: 100%; text-align: left; background: transparent;
-  white-space: nowrap; border: 0; padding: .5em 1.2em; text-shadow: var(--menu-shadow, none); }
-nav button:is(:hover, :focus-visible) { background: var(--highlight-tile, navy);
+/* The menu's outline shares the bar's last row. Border artwork includes that
+   outline, so --menu-frame is zero there and the padding makes room instead. */
+details div { --frame: var(--menu-frame, var(--u)); position: absolute; z-index: 1;
+  left: calc(var(--frame) - 2 * var(--u)); margin-top: calc(var(--frame) - var(--u)); padding: calc(var(--u) - var(--frame));
+  background: var(--menu-tile, white); border-image: var(--menu);
+  box-shadow: 0 0 0 var(--frame) black, calc(2 * var(--u)) calc(2 * var(--u)) black; }
+nav button { position: relative; display: flex; align-items: center; width: 100%; min-height: calc(16 * var(--u));
+  padding: 0 calc(16 * var(--u)) 0 calc(15 * var(--u)); border: 0; text-align: left; white-space: nowrap;
+  color: var(--menu-ink, black); text-shadow: var(--menu-shadow, none); background: transparent; }
+nav button[aria-pressed=true]::before { content: ""; position: absolute; left: calc(5 * var(--u));
+  width: calc(3 * var(--u)); height: calc(6 * var(--u)); margin-top: calc(-2 * var(--u)); transform: rotate(45deg);
+  border: solid; border-width: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; }
+nav button:focus { outline: none; background: var(--highlight-tile, navy);
   border-image: var(--highlight); color: var(--highlight-ink, white); text-shadow: var(--highlight-shadow, none); }
-hr { margin: .25em 0; border: 0; padding-inline: var(--divider-ends, 0);
-  height: var(--divider-height, 1px); background: var(--divider, #777); }
-summary:focus-visible span, nav button:focus-visible span {
-  outline: 1px solid black; box-shadow: 0 0 0 2px white; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 284px; gap: 12px; padding: 3vh 3%; max-width: 1260px; margin: auto; }
-#workspace { position: relative; isolation: isolate; overflow: auto; height: calc(90vh - 100px); min-height: 340px; }
-.icons { display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-around;
-  height: 100%; font-size: calc(12px * var(--scale)); }
-#workspace > .icons { margin: 36px 28px; background: white; height: calc(192px * var(--scale)); width: calc(374px * var(--scale)); border: 1px solid; }
-figure { margin: 0; display: grid; justify-items: center; gap: .35em; }
-figure img, figure span { width: calc(32px * var(--scale)); height: calc(32px * var(--scale)); }
+nav button:disabled { color: var(--menu-dim, #808080); text-shadow: none; cursor: default; }
+/* Hover moves focus, so a menu has one highlight. Titles need a separate mark. */
+summary:focus { outline: none; }
+summary:focus-visible span { outline: var(--u) dotted currentColor; outline-offset: var(--u); }
+/* Divider art runs under the menu's outline: one pixel on the left, two with
+   the shadow on the right. Lay it out at that width, then hide what's covered. */
+hr { margin-inline: calc(-1 * var(--u)) calc(-2 * var(--u)); clip-path: inset(0 calc(2 * var(--u)) 0 var(--u)); margin-block: var(--divider-gap, calc(8 * var(--u)) calc(7 * var(--u))); border: 0;
+  padding-inline: var(--divider-ends, 0); height: var(--divider-height, var(--u)); background: var(--divider, #777); }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; padding: 28px 28px 80px; }
+#workspace { position: relative; isolation: isolate; overflow: auto; height: calc(100vh - 150px); min-height: 340px; }
+.icons { display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-evenly;
+  height: 100%; font-size: calc(11 * var(--u)); line-height: 1.2; }
+#workspace > .icons { margin: 36px 28px; background: white; height: calc(192 * var(--u)); width: calc(374 * var(--u));
+  max-width: calc(100% - 58px); border: 1px solid; }
+figure { margin: 0; display: grid; justify-items: center; align-content: start; gap: calc(3 * var(--u)); }
+figure img, figure span { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 figure span { background: linear-gradient(#a9cfef, #6ea3d1); box-shadow: inset 0 0 0 1px black;
   clip-path: polygon(0 10%, 40% 10%, 50% 24%, 100% 24%, 100% 90%, 0 90%); }
-figure:last-child span { background: #ccc; clip-path: polygon(16% 12%,84% 12%,74% 94%,26% 94%); }
-figcaption { background: white; color: black; padding: 1px 3px; text-align: center; }
+figure:last-child span { background: #ccc; clip-path: polygon(16% 12%, 84% 12%, 74% 94%, 26% 94%); }
+figcaption { background: white; color: black; padding: 0 calc(3 * var(--u)); max-width: calc(96 * var(--u)); text-align: center; }
+
 aside, footer div { background: #ddd; border: 1px solid black;
-  box-shadow: inset 1px 1px white, inset -1px -1px #777, 2px 2px black; }
+  box-shadow: inset 1px 1px white, inset -1px -1px #999, 1px 1px black; }
 aside { align-self: start; margin-top: 36px; }
-footer { max-width: 100%; }
-aside section { padding: 14px; }
-h1 { margin: 3px; text-align: center; font-size: 15px; padding: 3px;
-  background: linear-gradient(90deg, transparent 26%, #ddd 26% 74%, transparent 74%),
-    repeating-linear-gradient(#999 0 1px, white 1px 2px, #ddd 2px 4px); }
-label { display: block; margin-bottom: 10px; }
-select { background: #fff; max-width: 100%; }
+aside section { padding: 6px 14px 12px; }
+h1 { display: flex; justify-content: center; margin: 4px; font: 16px/18px "Charcoal 12", Charcoal, sans-serif;
+  background: repeating-linear-gradient(#777 0 1px, white 1px 2px, #ddd 2px 3px); }
+h1 span { padding-inline: 8px; background: #ddd; }
+label { display: block; margin-bottom: 8px; }
+select { background: white; max-width: 100%; }
 #theme { display: block; width: 100%; margin-top: 4px; padding: 3px; }
-#credit { margin-top: -6px; font-size: 12px; }
-h2 { font-size: 14px; border-top: 1px solid #888; padding-top: 10px; }
-dl { display: grid; grid-template-columns: 1fr auto; gap: 5px; font-size: 13px; }
+aside p { margin: 0 0 10px; }
+aside p:last-child { margin: 0; }
+#credit, small { font-size: 11px; }
+h2 { font-size: 13px; border-top: 1px solid #999; box-shadow: inset 0 1px white; padding-top: 10px; margin: 12px 0 6px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 3px; font-size: 12px; margin: 0 0 12px; }
 dd { margin: 0; text-align: right; }
-[role=status] { margin: 0; padding: 6px; background: white; font-size: 12px; }
-footer { position: fixed; bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-footer div { display: flex; padding: 2px 6px; border-radius: 0 6px 6px 0; }
-footer button { border: 0; width: calc(40px * var(--scale)); height: calc(26px * var(--scale)); font-size: calc(14px * var(--scale)); background: var(--module, #eee) center/100% 100%;
-  color: black; text-shadow: 0 0 2px white, 1px 1px white, -1px -1px white; }
-footer button:active { background-image: var(--pressed, none); transform: translateY(1px); }
-output { background: white; padding: 3px 6px; font-size: 12px; }
+[role=status] { padding: 5px 7px; background: white; border: 1px solid #777; font-size: 12px; }
+
+footer { position: fixed; bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 100%; }
+footer div { display: flex; padding: 2px 8px 2px 3px; border-left: 0; border-radius: 0 6px 6px 0; }
+footer button { border: 0; width: calc(40 * var(--u)); height: calc(26 * var(--u)); font-size: calc(13 * var(--u));
+  background: var(--module, #eee) center/100% 100%; color: black; text-shadow: 0 0 2px white, 1px 1px white, -1px -1px white; }
+footer button:active, footer button[aria-pressed=true] { background-image: var(--pressed, none); }
+footer button:focus-visible { outline: 2px solid black; box-shadow: 0 0 0 4px white; z-index: 1; }
+output { background: white; border: 1px solid black; padding: 3px 7px; font-size: 12px; }
+
+/* Command rows grow for fingers. */
+@media (pointer: coarse) {
+  nav button { min-height: max(40px, calc(16 * var(--u))); }
+  summary { min-width: 44px; justify-content: center; }
+}
 @media (max-width: 850px) {
-  html { scroll-padding-bottom: 100px; }
-  main { grid-template-columns: 1fr; padding-bottom: 95px; }
+  main { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 24px; }
   aside { margin: 0; max-width: 410px; }
-  #workspace { height: 360px; }
-  details div { box-sizing: border-box; width: max-content; max-width: 60vw;
-    max-height: calc(100dvh - 60px); overflow: auto; }
-  nav button { white-space: normal; overflow-wrap: anywhere; padding-inline: .65em; }
-  footer { gap: 3px; }
+  #workspace { height: calc(250 * var(--u) + 40px); min-height: 0; }
+  footer { position: static; padding-bottom: 16px; }
   footer button { max-width: 22vw; }
+}
+@media (max-width: 500px) {
+  /* Anchor menus to the bar so a long command still fits at 2×. */
+  details { position: static; }
+  details div { left: 4px; max-width: calc(100vw - 14px); box-sizing: border-box; }
+  nav button { white-space: normal; }
+}
+@media (forced-colors: active) {
+  nav button:focus, details[open] summary { outline: 2px solid Highlight; outline-offset: -2px; }
 }

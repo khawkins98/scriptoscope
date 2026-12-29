@@ -120,7 +120,7 @@ every resource in a scheme.
 
 The [browser example](../menu-bar-experiment.md) leaves command state, labels,
 focus and keyboard navigation with the host. It can use scheme artwork and
-palette samples independently. Text contrast correction, opaque backing,
+palette samples independently. Text contrast correction, letter outlines,
 browser fonts and a fresh style reset on every scheme change are host choices.
 Keep them separate from reconstructions of the original drawing rules.
 

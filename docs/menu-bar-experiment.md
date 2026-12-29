@@ -14,7 +14,8 @@ Open [1984](http://127.0.0.1:8000/examples/menu-bar/?theme=1984) or
 
 - Open File, press Right to reach View and use Up or Down to move.
   Enter runs a command. Escape returns focus to the title. Tab follows
-  native disclosure and button order.
+  native disclosure and button order. Hovering moves the same highlight.
+- Close the Finder window to see its commands become unavailable.
 - Drag, resize or shade the Finder window. Use **File → Reset position**
   to retrieve it. Changing scheme or scale starts a fresh window preview.
 - The strip steps through schemes, toggles the desktop pattern and reopens
@@ -34,8 +35,8 @@ panel reports each choice. A missing component falls back independently.
 | Finder window | 19 | Public `WindowManager` draws the frame and handles movement, resizing and title controls. |
 | Window interior | 9 | The renderer already applies `bodyBackground.pattern`. The transparent icon grid lets it show through. |
 | Desktop | 14 | Decoded [desktop pattern 17](./authoring-a-scheme.md) tiled at the selected scale. The host offers a plain background too. |
-| Screen bar | 19 | 11 use artwork, including 1990 with a mix of artwork and solid colors. Eight use colors alone. |
-| Dropdown | 19 | 12 use artwork, including a mixed set in Floppies. Seven use colors alone. |
+| Screen bar | 19 | 13 use artwork. Six use colors alone. |
+| Dropdown | 19 | 13 use artwork, including a mixed set in Floppies. Six use colors alone. |
 | Separator | 19 | 14 use divider images. Five use two rows of bar colors. |
 | Finder icons | 16 | Fourteen complete sets of six, five icons in Platinum 8 and three in Slimes. |
 | Control Strip | 16 | Scheme bevels for normal and pressed modules. The toolbar layout, symbols and actions belong to the host. |
@@ -54,32 +55,64 @@ The Control Strip Modules **folder** is separate from strip artwork. I found
 no dedicated strip compositor in the public API, so the example uses
 `composeBevelButton` and labels those results as scheme bevels.
 
-## How the menu experiment works
+## How the pieces fit together
 
-The [appearance policy](./menu-bar-appearance.md) describes the source
-roles and fallbacks used by [faces.js](../examples/menu-bar/faces.js).
+Data flows one way, from a scheme to the page. A host that uses a framework
+can take the first two files and replace the rest.
+
+| File | Responsibility |
+| --- | --- |
+| [menu.js](../examples/menu-bar/menu.js) | Knows the menu resources. Returns faces and a divider as plain data in source pixels, with their origin. |
+| [resources.js](../examples/menu-bar/resources.js) | Decodes one image or pattern. A failure costs only that part. |
+| [css.js](../examples/menu-bar/css.js) | Applies scale and [legibility policy](./menu-bar-appearance.md). Returns CSS custom properties. |
+| [desktop.js](../examples/menu-bar/desktop.js) | Reads icons, bevels and the desktop pattern. Mounts the Finder window. |
+| [host.js](../examples/menu-bar/host.js) | Owns commands, focus, loading and disposal. Knows no resource IDs. |
+
 Try these examples at both scales.
 
 - **Apple Lisa** combines a palette with a separate dotted divider. The
   divider keeps its ends and repeats its middle across the available width.
   **Windows 95** extends one middle column instead. In **Floppies** the
-  ends overlap, so the host approximates the divider by extending the
-  center column and preserving the pixels on either side.
+  ends overlap. The same rule still extends the column after the first end.
 - **Slimes** uses older palette images. Some colors sit under a clear mask,
   so the [bundle loader](./runtime-api.md#read-colors-behind-an-icon-mask)
   requests opaque companions for those images. The original masked images
   stay available for drawing. **System 7 Nostalgia Silver** borrows its
   ordinary dropdown colors from the bar.
-- **Animals** puts lettering on a texture. The browser keeps real text,
-  adds a contrasting backing on patterns and corrects low-contrast ink.
-  Compare the selected and idle titles while moving focus with the keyboard.
+- **Animals** puts lettering on a texture. The browser keeps real text and
+  outlines each letter where the pattern would hide it. **Crayon OS** is
+  quiet enough to need no outline.
+- **Dolphin SOM** names a title pattern the example can't resolve. It keeps
+  the border artwork and fills the center with the scheme's sampled color.
 
-The preview uses each scheme’s own resources. CSS layout, the font, the
-20px bar height at 1× and the handling of unresolved patterns are host
-choices. Indexed display colors, exact clipping at narrow widths, disabled
-commands and alternating pixel patterns remain outside this comparison.
+## Compared with the Finder
 
-The [host](../examples/menu-bar/host.js) prepares a replacement before swapping
+We drew the Finder's own File commands in this page at 1× and compared a
+162 × 120 pixel crop with the [earlier System 7.5.5 survey](./research/menu-observations/2026-12-29/README.md)
+for all 19 schemes. The captures are private and use an indexed display, so
+their colors differ from the browser's by design.
+
+| Measure | Result |
+| --- | --- |
+| Command rows and text columns | Close Window covers columns 26–114 and rows 71–79 in both, wherever a plain background allows the measurement. |
+| Divider rows | Same rows in 18 schemes. Windows 3.1 follows its later first-selection capture, one row higher than the survey. |
+| Divider ends | The menu outline hides the first source column and the last two. |
+| Outline | The left edge falls on the same column in all 19. |
+
+These gaps remain.
+
+- **Color palettes.** Finder draws a pale line inside the outline of menus
+  without border artwork. We don't know which color supplies it.
+- **1990.** Finder dithers unavailable commands and parts of the divider.
+  The browser uses solid colors.
+- **Slimes, Platinum 8 and 1984.** The browser adjusts colors that fall
+  below 4.5 to 1 contrast. Finder doesn't.
+- **Lettering.** Charcoal 12 stands in for the system font. Matching the
+  width of a few words doesn't make the glyphs identical.
+- **Not compared.** The right and bottom edges of a menu, submenus,
+  keyboard shortcuts, 2× output against a real display and color accuracy.
+
+The host prepares a replacement before swapping
 the window and styles. It keeps borrowed image URLs alive until the old
 manager is disposed. Superseded loads cannot replace the current desktop.
 Load failure restores the HTML host.
@@ -93,14 +126,16 @@ open both before and after the trial. The extended desktop has no Classicy depen
 ## Verify and decide
 
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`.
-Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. The suite
+Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. CI runs it
+with `--chromium-only`. The suite
 checks the catalog against the checkout, exercises every scheme at both scales,
 checks decoded icons and applied styles, and samples browser pixels for
 Reference and 1984. Generated palettes and dividers check colors under masks,
 masked ends, partial repeats and fixed ends at two widths. Separate cases
-cover touching and overlapping ends on two backgrounds.
-The suite also checks native commands, keyboard focus, strip actions, superseded
-loading, errors and fallback.
+cover touching and overlapping ends on two backgrounds. Every label must
+reach 4.5 to 1 against its paper or its outline.
+The suite also checks commands, keyboard focus, hover, strip actions, superseded
+loading, errors and the loss of single images.
 
 These checks describe this browser host. Engine support still needs
 independent acceptance cases for geometry, partial sets, pattern alignment

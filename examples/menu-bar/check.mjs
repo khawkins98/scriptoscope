@@ -1,4 +1,5 @@
 // From the checkout root after npm run build. No live server required.
+// Chromium and Firefox by default, or pass --chromium-only or --webkit.
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
@@ -46,6 +47,8 @@ function menuFixture(kind) {
   return Buffer.from(writeResourceFork(entries));
 }
 
+// The rule is laid out under the menu's outline, which hides its first column
+// and last two. Everything between must match, pixel for pixel.
 async function checkDivider(rule, kind, scale, width, backdrop) {
   const { rgba, width: w, height: h } = decodePng(await rule.screenshot());
   const height = ['tile', 'extend', 'absent'].includes(kind) ? 2 : 3;
@@ -53,25 +56,22 @@ async function checkDivider(rule, kind, scale, width, backdrop) {
   function expected(x, y) {
     if (kind === 'absent') return y === 0 ? 'ff0000' : '0000ff';
     if (kind === 'empty' || kind.startsWith('overlap')) {
-      // End placement and the M = 0 fallback are host choices.
+      // A tiled middle with no positive repeat length shows the menu instead.
       const column3 = ['ffff00', '000000', '00ff00'][y];
       if (x < 3) return ['ff0000', '00ff00', '0000ff'][x];
-      if (kind === 'empty') return x < width - 2 ? column3 : ['ff00ff', '000000'][x - width + 2];
-      if (x >= width - 3) return ['0000ff', column3, 'ff00ff'][x - width + 3];
-      return kind === 'overlap-tile' ? backdrop : column3;
+      if (x >= width - 3) return kind === 'empty' ? column3 : '0000ff';
+      return kind === 'overlap-extend' ? column3 : backdrop;
     }
     if (kind === 'masked') {
-      // The middle row is an opaque control for both masked ends.
+      // The middle row is an opaque control for the masked ends.
       if (x < 3) return ['000000', y === 1 ? '00ff00' : backdrop, '0000ff'][x];
-      if (x >= width - 3) return [y === 1 ? 'ff00ff' : backdrop, 'ff0000', 'ffff00'][x - width + 3];
+      if (x >= width - 3) return y === 1 ? 'ff00ff' : backdrop;
       return ['ffff00', 'ff0000', '000000', '00ff00', '0000ff'][(x - 3) % 5];
     }
-    return row[x];
+    const middle = kind === 'tile' ? ['ff0000', backdrop, '00ff00'] : ['ff0000'];
+    return x < 2 ? ['0000ff', 'ffffff'][x] : middle[(x - 2) % middle.length];
   }
-  const middle = kind === 'tile' ? ['ff0000', backdrop, '00ff00'] : ['ff0000'];
-  const row = ['0000ff', 'ffffff', ...Array.from({ length: width - 4 }, (_, i) => middle[i % middle.length]),
-    'ffff00', 'ff00ff'];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  for (let y = 0; y < h; y++) for (let x = scale; x < w - 2 * scale; x++) {
     const pos = (y * w + x) * 4;
     const color = expected(Math.floor(x / scale), Math.floor(y / scale));
     assert.equal(Buffer.from(rgba.subarray(pos, pos + 3)).toString('hex'), color,
@@ -79,259 +79,343 @@ async function checkDivider(rule, kind, scale, width, backdrop) {
   }
 }
 
-const engines = process.argv.includes('--webkit') ? [webkit] : [chromium, firefox];
-for (const engine of engines) {
-  const browser = await engine.launch();
-  try {
-    const page = await browser.newPage({ viewport: { width: 720, height: 480 } });
-    page.setDefaultTimeout(20000);
-    const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await page.route('http://localhost/**', route =>
-      route.fulfill({ path: '.' + new URL(route.request().url()).pathname }));
-    await page.goto('http://localhost/examples/menu-bar/index.html');
-    const bar = page.locator('nav');
-    const file = bar.locator('summary').first();
-    const theme = page.locator('#theme');
-    const ready = text => page.getByRole('status').filter({ hasText: text }).first().waitFor();
-    const key = value => page.keyboard.press(value);
-    const focus = async label => assert.equal(await page.locator(':focus').textContent(), label);
-    const snapshot = async scale => {
-      // Read actual browser pixels in the horizontal padding beside each label.
-      const image = (await bar.screenshot()).toString('base64');
-      return bar.evaluate(async (nav, { image, scale }) => {
-        const img = new Image();
-        img.src = 'data:image/png;base64,' + image;
-        await img.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        const sample = x => [...ctx.getImageData(x, 10 * scale, 1, 1).data].slice(0, 3);
-        const [file, view] = nav.querySelectorAll('summary');
-        return [file, view].map(el => sample(Math.round(el.getBoundingClientRect().x + 6 * scale)))
-          .concat([sample(img.width - 16 * scale)]);
-      }, { image, scale });
-    };
-    await ready('Reference');
-    for (const [id, label, base, selected] of [
-      ['reference', 'Reference', [244,240,230], [118,82,34]],
-      ['1984', '1984', [168,168,168], [56,111,188]],
-    ]) {
-      await theme.selectOption(id);
-      await ready(label);
-      for (const scale of [1, 2]) {
-        await page.locator('#scale').selectOption(String(scale));
-        await page.waitForFunction(s => document.querySelector('nav').offsetHeight === 20 * s, scale);
-        await file.click();
-        await page.setViewportSize({ width: scale === 1 ? 440 : 720, height: 480 });
-        assert.deepEqual(await snapshot(scale), [selected, base, base]);
-        assert.deepEqual(await bar.locator('summary').evaluateAll(nodes =>
-          nodes.map(n => getComputedStyle(n).color)), [
-          'rgb(255, 255, 255)', id === '1984' ? 'rgb(0, 0, 0)' : 'rgb(39, 37, 30)',
-        ]);
-        await key('ArrowRight');
-        await focus('View');
-        assert.equal(await bar.locator('details[open] summary').textContent(), 'View');
-        if (scale === 2) {
-          await page.setViewportSize({ width: 375, height: 640 });
+const rgb = color => color.match(/[0-9.]+/g).slice(0, 3).map(Number);
+
+async function open(browser) {
+  const context = await browser.newContext({ viewport: { width: 720, height: 480 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('http://localhost/**', route =>
+    route.fulfill({ path: '.' + new URL(route.request().url()).pathname }));
+  await page.goto('http://localhost/examples/menu-bar/index.html');
+  const bar = page.locator('nav');
+  const theme = page.locator('#theme');
+  const ready = text => page.getByRole('status').filter({ hasText: text }).first().waitFor();
+  await ready('Reference');
+  return {
+    context, page, errors, bar, theme, ready,
+    file: bar.locator('summary').first(),
+    scale: page.locator('#scale'),
+    key: value => page.keyboard.press(value),
+    focus: async label => assert.equal(await page.locator(':focus').textContent(), label),
+    panel: () => page.locator('#titles, #dropdown, #separator').allTextContents(),
+    done: () => page.waitForFunction(() => !document.querySelector('[role=status]').textContent.includes('Loading')),
+    // Read actual browser pixels in the horizontal padding beside each label.
+    async snapshot(scale) {
+      const { rgba, width } = decodePng(await bar.screenshot());
+      const xs = await bar.locator('summary').evaluateAll((nodes, scale) =>
+        nodes.map(el => Math.round(el.getBoundingClientRect().x + 4 * scale)), scale);
+      return [...xs, width - 16 * scale].map(x => {
+        const pos = (10 * scale * width + x) * 4;
+        return [...rgba.subarray(pos, pos + 3)];
+      });
+    },
+  };
+}
+
+async function interaction(browser, name) {
+  const { context, page, errors, bar, theme, ready, file, scale: zoom, key, focus, panel, done, snapshot } = await open(browser);
+  for (const [id, label, base, selected, idleInk] of [
+    ['reference', 'Reference', [244,240,230], [118,82,34], 'rgb(39, 37, 30)'],
+    ['1984', '1984', [168,168,168], [56,111,188], 'rgb(60, 60, 71)'],
+  ]) {
+    await theme.selectOption(id);
+    await ready(label);
+    for (const scale of [1, 2]) {
+      await zoom.selectOption(String(scale));
+      await page.waitForFunction(s => document.querySelector('nav').offsetHeight === 20 * s, scale);
+      await file.click();
+      await page.setViewportSize({ width: scale === 1 ? 440 : 720, height: 480 });
+      assert.deepEqual(await snapshot(scale), [selected, base, base]);
+      assert.deepEqual(await bar.locator('summary').evaluateAll(nodes =>
+        nodes.map(n => getComputedStyle(n).color)), ['rgb(255, 255, 255)', idleInk]);
+      await key('ArrowRight');
+      await focus('View');
+      assert.equal(await bar.locator('details[open] summary').textContent(), 'View');
+      if (scale === 2) {
+        for (const width of [375, 320]) {
+          await page.setViewportSize({ width, height: 640 });
           const menu = await bar.locator('details[open] div').boundingBox();
-          assert.ok(menu.x + menu.width <= 375);
+          assert.ok(menu.x >= 0 && menu.x + menu.width <= width, 'menu fits ' + width);
           // A shrink-to-fit menu used to wrap labels one letter per line.
           assert.ok(await bar.locator('details[open] button span').evaluateAll(labels =>
-            labels.every(label => label.getClientRects().length <= 3)));
-          await page.setViewportSize({ width: 720, height: 480 });
+            labels.every(label => label.getClientRects().length <= 2)));
+          assert.ok((await page.locator('#workspace').boundingBox()).height > 200, 'Finder stays visible');
         }
-        await key('ArrowDown');
-        await focus('Previous scheme');
-        await key('ArrowUp');
-        await key('Enter');
-        await focus('View');
-        assert.equal(await page.locator('output').textContent(), 'Toggle desktop pattern');
-        await key('ArrowLeft');
-        await key('Enter');
-        await key('ArrowUp');
-        await focus('Close Finder');
-        await key('Escape');
-        await focus('File');
-        assert.equal(await bar.locator('[open]').count(), 0);
-        console.log(engine.name(), id, scale, 'paint, resize and keyboard passed');
+        await page.setViewportSize({ width: 720, height: 480 });
       }
+      await key('ArrowDown');
+      await focus('Previous scheme');
+      await key('ArrowUp');
+      const pattern = page.locator('#pattern');
+      const before = await pattern.isChecked();
+      await key('Enter');
+      await focus('View');
+      assert.equal(await page.locator('output').textContent(), 'Desktop pattern');
+      assert.equal(await pattern.isChecked(), !before);
+      assert.equal(await bar.locator('[data-action=pattern]').getAttribute('aria-pressed'), String(!before));
+      await pattern.setChecked(true);
+      await bar.locator('summary').last().focus();
+      await key('ArrowLeft');
+      await key('Enter');
+      await key('ArrowUp');
+      await focus('Close Finder');
+      // Hover and keyboard share one highlight.
+      await bar.locator('[data-action=reset]').hover();
+      await focus('Reset position');
+      await key('Escape');
+      await focus('File');
+      assert.equal(await bar.locator('[open]').count(), 0);
     }
-    // Expectations describe this bounded host policy, not classic Mac fidelity.
-    const expected = {
-      bar: 'reference 1138 1984 animals beos-r503 crayon-os floppies monkey-paradise windows-31 windows-95',
-      menu: 'reference 1138 1984 1990 animals beos-r503 crayon-os evolution monkey-paradise windows-31 windows-95',
-      body: 'reference 1984 1990 animals crayon-os dolphin-som evolution floppies monkey-paradise',
-      desktop: 'reference 1138 1984 1990 animals apple-lisa beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
-      hostStrip: 'apple-lisa crayon-os slimes',
+  }
+  console.log(name, 'paint, resize and keyboard passed');
+
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await zoom.selectOption('1');
+  await done();
+  await page.locator('footer [data-action=pattern]').click();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), 'none');
+  await page.locator('#pattern').check();
+  // The first click activates a classic window after using the settings.
+  await page.locator('.icons').click();
+  await page.getByRole('button', { name: 'Close window' }).click();
+  await page.locator('.icons').waitFor({ state: 'hidden' });
+  // Commands that need the window are unavailable, and the keyboard skips them.
+  await file.focus();
+  await key('ArrowDown');
+  await focus('Open Finder');
+  await key('ArrowDown');
+  await focus('Open Finder');
+  assert.equal(await bar.locator('button:disabled').count(), 2);
+  const [dim, ink] = await bar.locator('[data-action=hide], [data-action=show]').evaluateAll(nodes =>
+    nodes.reverse().map(n => getComputedStyle(n).color));
+  assert.notEqual(dim, ink);
+  await key('Enter');
+  assert.equal(await page.locator('.icons').isVisible(), true);
+  assert.equal(await bar.locator('button:disabled').count(), 0);
+  await page.locator('footer [data-action=next]').click();
+  await done();
+  assert.equal(await theme.inputValue(), '1990');
+  await page.locator('footer [data-action=previous]').click();
+  await done();
+  assert.equal(await theme.inputValue(), '1984');
+
+  // One unusable image costs only its own part of the desktop.
+  const parts = await page.evaluate(async () => {
+    const { loadOwnedTheme } = await import('@khawkins98/scriptoscope');
+    const { readDesktop } = await import('./desktop.js');
+    const { opaqueCicnIds } = await import('./menu.js');
+    async function read(damage) {
+      const theme = await loadOwnedTheme('../../themes/1984', { source: 'scheme.sit', opaqueCicnIds });
+      damage(theme.source);
+      const { menu, icons, pattern, bevels } = await readDesktop(theme);
+      theme.dispose();
+      return [menu.bar.source, menu.menu.source, menu.divider.source, icons.filter(Boolean).length, !!pattern, !!bevels];
+    }
+    const element = (source, id) => Object.values(source.manifest.chromeElements).find(e => e.sourceCicnId === id);
+    return {
+      icon: await read(source => source.inspector.iconIndex.filter(i => i.id === -3999)
+        .forEach(i => { i.url = 'data:image/png;base64,AAAA'; })),
+      desktop: await read(source => { Object.values(source.manifest.patterns).find(p => p.sourcePpatId === 17).asset = 'missing.png'; }),
+      divider: await read(source => { element(source, -12235).asset = 'missing.png'; }),
+      bar: await read(source => { element(source, -12240).colorSamples = undefined; }),
     };
-    const colorRules = ['apple-platinum-2', 'black-platinum', 'platinum-8', 'slimes', 'system7-nostalgia-silver'];
-    const panel = () => page.locator('#titles, #dropdown, #separator').allTextContents();
-    const catalog = await theme.locator('option').evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
-    const dirs = readdirSync('themes', { withFileTypes: true }).filter(d => d.isDirectory());
-    assert.deepEqual(catalog.toSorted(), ['reference', ...dirs.map(d => d.name)].sort());
-    await page.setViewportSize({ width: 1280, height: 780 });
-    const done = () => page.waitForFunction(() => !document.querySelector('[role=status]').textContent.includes('Loading'));
-    for (const id of catalog) {
-      await theme.selectOption(id);
-      for (const scale of [1, 2]) {
-        await page.locator('#scale').selectOption(String(scale));
-        await done();
-        await file.click();
-        await key('ArrowDown');
-        await focus('Open Finder');
-        const result = await page.evaluate(async () => {
-          const style = selector => getComputedStyle(document.querySelector(selector));
-          const content = document.querySelector('#workspace > *').shadowRoot.querySelector('.scriptoscope-content');
-          const icons = document.querySelectorAll('figure img');
-          await Promise.all([...icons].map(i => i.decode()));
-          const border = selector => style(selector).borderImageSource !== 'none';
-          return {
-            bar: border('nav') && border('details[open] summary') && border('details:not([open]) summary'),
-            menu: border('details[open] div') && border('nav button:focus'),
-            barOnly: border('nav') && !border('details[open] summary') && !border('details:not([open]) summary'),
-            menuOnly: border('details[open] div') && !border('nav button:focus'),
-            focus: style('nav button:focus span').outlineStyle,
-            ruleHeight: document.querySelector('hr').offsetHeight,
-            labels: ['details:not([open]) summary span', 'nav [data-action=reset] span'].map(selector =>
-              [style(selector).color, style(selector).backgroundColor]),
-            body: getComputedStyle(content).backgroundImage !== 'none',
-            desktop: style('body').backgroundImage !== 'none',
-            hostStrip: style('footer button').backgroundImage === 'none',
-            icons: icons.length, width: content.offsetWidth, height: content.offsetHeight,
-          };
-        });
-        for (const [role, ids] of Object.entries(expected)) {
-          assert.equal(result[role], ids.split(' ').includes(id), id + ' ' + role);
-        }
-        const [titles, dropdown, divider] = await panel();
-        if (divider !== 'Host') {
-          const height = { '1138': 5, '1990': 7, animals: 7, 'apple-lisa': 5, 'crayon-os': 3,
-            'dolphin-som': 4, evolution: 4, floppies: 6, 'monkey-paradise': 7 }[id] ?? 2;
-          assert.equal(result.ruleHeight, height * scale, id + ' separator height');
-        }
-        if (id === 'floppies') assert.ok(['Artwork', 'Host'].includes(divider));
-        else assert.equal(divider, colorRules.includes(id) ? 'Colors' : 'Artwork', id);
-        // The panel labels a group with any artwork. Two groups mix a
-        // painted background with labels or highlights in sampled colors.
-        assert.equal(result.barOnly, id === '1990', id + ' mixed bar');
-        assert.equal(result.menuOnly, id === 'floppies', id + ' mixed menu');
-        assert.equal(titles, result.bar || result.barOnly ? 'Artwork' : 'Colors', id);
-        assert.equal(dropdown, result.menu || result.menuOnly ? 'Artwork' : 'Colors', id);
-        assert.notEqual(result.focus, 'none', id);
-        if (['animals', 'monkey-paradise', 'crayon-os'].includes(id)) {
-          for (const [ink, paper] of result.labels) {
-            const rgb = color => color.match(/[0-9.]+/g).map(Number);
-            const [r, g, b, alpha = 1] = rgb(paper);
-            for (const bg of [0, 255]) {
-              const backing = [r, g, b].map(v => v * alpha + bg * (1 - alpha));
-              assert.ok(contrastRatio(rgb(ink), backing) >= 4.5, id + ' patterned label ' + ink + ' on ' + paper);
-            }
-          }
-        }
-        const count = { reference: 0, 'apple-platinum-2': 0, 'system7-nostalgia-silver': 0,
-          'platinum-8': 5, slimes: 3 }[id] ?? 6;
-        assert.equal(result.icons, count, id);
-        assert.deepEqual([result.width, result.height], [374 * scale, 192 * scale]);
-        await key('Escape');
-        await focus('File');
-      }
-      console.log(engine.name(), id, 'desktop at both scales passed');
-    }
-    await theme.selectOption('1984');
-    await done();
-    await page.locator('footer [data-action=pattern]').click();
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), 'none');
-    await page.locator('#pattern').check();
-    // The first click activates a classic window after using the settings.
-    await page.locator('.icons').click();
-    await page.getByRole('button', { name: 'Close window' }).click();
-    await page.locator('.icons').waitFor({ state: 'hidden' });
-    await page.locator('footer [data-action=show]').click();
-    assert.equal(await page.locator('.icons').isVisible(), true);
-    await page.locator('footer [data-action=next]').click();
-    await done();
-    assert.equal(await theme.inputValue(), '1990');
-    await page.locator('footer [data-action=previous]').click();
-    await done();
-    assert.equal(await theme.inputValue(), '1984');
-    await theme.selectOption('platinum-8');
-    await done();
-    assert.deepEqual(await panel(), ['Colors', 'Colors', 'Colors']);
-    assert.doesNotMatch(await page.locator('[role=status]').textContent(), /Host menu bar/);
-    assert.equal(await bar.evaluate(n => getComputedStyle(n).borderImageSource), 'none');
-    await file.focus();
-    await page.evaluate(() => {
-      const field = document.querySelector('#theme');
-      field.value = 'reference';
-      window.pending = field.onchange();
-      field.value = '';
-      return field.onchange();
-    });
-    await page.evaluate(() => window.pending);
-    await ready('Host appearance');
-    assert.deepEqual(await panel(), ['Host', 'Host', 'Host']);
-    await focus('File');
-    assert.equal((await bar.boundingBox()).height, 40);
-    assert.equal(await bar.evaluate(n => getComputedStyle(n).borderImageSource), 'none');
-    await page.route('**/scheme.sit', route => route.abort());
-    await theme.selectOption('1984');
-    await ready('Load failed');
-    assert.equal(await page.locator('#workspace img').count(), 0);
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), 'none');
-    await file.focus();
-    await key('Enter');
-    await key('Tab');
-    await focus('Open Finder');
-    await key('Tab');
-    await key('Tab');
-    await key('Tab');
-    await focus('View');
-    assert.equal(await bar.locator('[open]').count(), 0);
-    await key('Escape');
-    // Keep the crop on the pixel grid as the open menu changes width.
-    await page.addStyleTag({ content: 'nav details div { padding: 0 } nav button { height: 60px } nav hr { margin: 0 }' });
-    const menu = bar.locator('details[open] div');
-    for (const kind of ['tile', 'extend', 'masked', 'empty', 'absent', 'invalid', 'overlap-extend', 'overlap-tile']) {
-      const body = menuFixture(kind);
-      const path = '**/authoring/schemes/scriptoscope/scheme.rsrc';
-      await page.route(path, route => route.fulfill({ body }));
-      await theme.selectOption('reference');
+  });
+  assert.deepEqual(parts.icon, ['artwork', 'artwork', 'artwork', 5, true, true]);
+  assert.deepEqual(parts.desktop, ['artwork', 'artwork', 'artwork', 6, false, true]);
+  assert.notEqual(parts.divider[2], 'artwork');
+  assert.deepEqual(parts.divider.toSpliced(2, 1), ['artwork', 'artwork', 6, true, true]);
+  assert.notEqual(parts.bar[0], 'artwork');
+  assert.deepEqual(parts.bar.slice(1), ['artwork', 'artwork', 6, true, true]);
+
+  await zoom.selectOption('2');
+  await theme.selectOption('platinum-8');
+  await done();
+  assert.deepEqual(await panel(), ['Colors', 'Colors', 'Colors']);
+  assert.doesNotMatch(await page.locator('[role=status]').textContent(), /Host menu bar/);
+  assert.equal(await bar.evaluate(n => getComputedStyle(n).borderImageSource), 'none');
+  await file.focus();
+  await page.evaluate(() => {
+    const field = document.querySelector('#theme');
+    field.value = 'reference';
+    window.pending = field.onchange();
+    field.value = '';
+    return field.onchange();
+  });
+  await page.evaluate(() => window.pending);
+  await ready('Host appearance');
+  assert.deepEqual(await panel(), ['Host', 'Host', 'Host']);
+  await focus('File');
+  assert.equal((await bar.boundingBox()).height, 40);
+  assert.equal(await bar.evaluate(n => getComputedStyle(n).borderImageSource), 'none');
+  await page.route('**/scheme.sit', route => route.abort());
+  await theme.selectOption('1984');
+  await ready('Load failed');
+  assert.equal(await page.locator('#workspace img').count(), 0);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundImage), 'none');
+  await file.focus();
+  await key('Enter');
+  await key('Tab');
+  await focus('Open Finder');
+  await key('Tab');
+  await key('Tab');
+  await key('Tab');
+  await focus('View');
+  assert.equal(await bar.locator('[open]').count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log(name, 'commands, replacement, partial and host fallback passed');
+}
+
+// Expectations describe this bounded host policy, not classic Mac fidelity.
+const expected = {
+  bar: 'reference 1138 1984 1990 animals beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
+  menu: 'reference 1138 1984 1990 animals beos-r503 crayon-os dolphin-som evolution monkey-paradise windows-31 windows-95',
+  body: 'reference 1984 1990 animals crayon-os dolphin-som evolution floppies monkey-paradise',
+  desktop: 'reference 1138 1984 1990 animals apple-lisa beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
+  hostStrip: 'apple-lisa crayon-os slimes',
+};
+// Patterns quiet enough for plain lettering in at least one role.
+const plainPatterns = ['1990', 'crayon-os', 'evolution'];
+const colorRules = ['apple-platinum-2', 'black-platinum', 'platinum-8', 'slimes', 'system7-nostalgia-silver'];
+
+async function catalog(browser, name, lane, lanes) {
+  const { context, page, errors, theme, scale: zoom, file, key, focus, panel, done } = await open(browser);
+  const ids = await theme.locator('option').evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
+  const dirs = readdirSync('themes', { withFileTypes: true }).filter(d => d.isDirectory());
+  assert.deepEqual(ids.toSorted(), ['reference', ...dirs.map(d => d.name)].sort());
+  await page.setViewportSize({ width: 1280, height: 780 });
+  for (const id of ids.filter((_, i) => i % lanes === lane)) {
+    await theme.selectOption(id);
+    for (const scale of [1, 2]) {
+      await zoom.selectOption(String(scale));
       await done();
-      if (kind === 'invalid') {
-        await ready('Host menu bar');
-        assert.deepEqual(await panel(), ['Host', 'Host', 'Colors']);
-      } else for (const scale of [1, 2]) {
-        await page.locator('#scale').selectOption(String(scale));
-        await done();
-        assert.deepEqual(await panel(), ['Colors', 'Colors', kind === 'absent' ? 'Colors' : 'Artwork']);
-        await file.click();
-        await key('ArrowDown');
-        const cyan = [0, 255, 255];
-        assert.deepEqual(await snapshot(scale), [[0, 0, 255], cyan, cyan]);
-        const ink = await bar.locator('summary span, details[open] button span')
-          .evaluateAll(labels => labels.map(n => getComputedStyle(n).color));
-        const normal = kind === 'absent' ? 'rgb(0, 0, 0)' : 'rgb(0, 0, 255)';
-        // Selected File and Open Finder, two ordinary commands, idle View.
-        assert.deepEqual(ink, ['rgb(255, 255, 0)', 'rgb(255, 255, 0)', normal, normal, 'rgb(0, 0, 0)']);
-        // The transparent cell must reveal both backdrops as the menu resizes.
-        for (const [width, backdrop] of [[155, 'ffffff'], [171, '00ffff']]) {
-          await menu.evaluate((el, [width, color]) => {
-            el.style.width = width + 'px';
-            el.style.backgroundColor = color === 'ffffff' ? '' : '#' + color;
-          }, [width * scale, backdrop]);
-          await checkDivider(menu.locator('hr'), kind, scale, width, backdrop);
-        }
-        await key('Escape');
+      await file.click();
+      await key('ArrowDown');
+      await focus('Open Finder');
+      const result = await page.evaluate(async () => {
+        const style = selector => getComputedStyle(document.querySelector(selector));
+        const content = document.querySelector('#workspace > *').shadowRoot.querySelector('.scriptoscope-content');
+        const icons = document.querySelectorAll('figure img');
+        await Promise.all([...icons].map(i => i.decode()));
+        const border = selector => style(selector).borderImageSource !== 'none';
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const label = (text, paper = text) => ({ ink: style(text).color, shadow: style(text).textShadow,
+          pattern: style(paper).backgroundImage !== 'none', paper: style(paper).backgroundColor });
+        return {
+          bar: border('nav') && border('details[open] summary') && border('details:not([open]) summary'),
+          menu: border('details[open] div') && border('nav button:focus'),
+          menuOnly: border('details[open] div') && !border('nav button:focus'),
+          highlight: [style('nav button:focus'), style('details[open] div')].map(s => s.backgroundColor + s.backgroundImage),
+          rows: [...document.querySelectorAll('details[open] div > *')].map(el => el.getBoundingClientRect().y),
+          rule: box('hr').y, ruleHeight: box('hr').height,
+          labels: [label('details:not([open]) summary'), label('details[open] summary'),
+            label('nav [data-action=reset]', 'details[open] div'), label('nav button:focus')],
+          body: getComputedStyle(content).backgroundImage !== 'none',
+          desktop: style('body').backgroundImage !== 'none',
+          hostStrip: style('footer button').backgroundImage === 'none',
+          icons: icons.length, width: content.offsetWidth, height: content.offsetHeight,
+        };
+      });
+      for (const [role, set] of Object.entries(expected)) {
+        assert.equal(result[role], set.split(' ').includes(id), id + ' ' + role);
       }
-      await page.unroute(path);
-      await theme.selectOption('');
-      await done();
+      const [titles, dropdown, divider] = await panel();
+      const height = { '1138': 5, '1990': 7, animals: 7, 'apple-lisa': 5, 'crayon-os': 3,
+        'dolphin-som': 4, evolution: 4, floppies: 6, 'monkey-paradise': 7 }[id] ?? 2;
+      assert.equal(result.ruleHeight, height * scale, id + ' separator height');
+      // Commands take 16px rows below the 20px bar and the separator takes one too.
+      const palette = colorRules.includes(id);
+      const top = 52 + 8 - (palette ? 0 : Math.floor(height / 2));
+      assert.deepEqual(result.rows, [20, 36, top, 68].map(y => y * scale), id + ' rows');
+      assert.equal(divider, palette ? 'Colors' : 'Artwork', id);
+      // The panel labels a group with any artwork. Floppies mixes a painted
+      // dropdown with a highlight in sampled colors.
+      assert.equal(result.menuOnly, id === 'floppies', id + ' mixed menu');
+      assert.equal(titles, result.bar ? 'Artwork' : 'Colors', id);
+      assert.equal(dropdown, result.menu || result.menuOnly ? 'Artwork' : 'Colors', id);
+      // The highlight is the focus indicator, so it can't look like its menu.
+      assert.notEqual(result.highlight[0], result.highlight[1], id);
+      for (const { ink, shadow, pattern, paper } of result.labels) {
+        // Paper must carry the ink alone, or each letter gets an outline that does.
+        const layers = shadow === 'none' ? [] : shadow.match(/rgb\([^)]+\)/g);
+        const against = layers.length >= 8 ? layers.at(-1) : !pattern && paper;
+        if (against) assert.ok(contrastRatio(rgb(ink), rgb(against)) >= 4.5, `${id} label ${ink} on ${against}`);
+        else assert.ok(plainPatterns.includes(id), id + ' needs an outline');
+      }
+      const count = { reference: 0, 'apple-platinum-2': 0, 'system7-nostalgia-silver': 0,
+        'platinum-8': 5, slimes: 3 }[id] ?? 6;
+      assert.equal(result.icons, count, id);
+      assert.deepEqual([result.width, result.height], [374 * scale, 192 * scale]);
+      await key('Escape');
+      await focus('File');
     }
-    assert.deepEqual(errors, []);
-    console.log(engine.name(), 'commands, replacement, host fallback and Tab passed');
+    console.log(name, id, 'desktop at both scales passed');
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+async function fixtures(browser, name, kinds) {
+  const { context, page, errors, bar, theme, ready, file, scale: zoom, key, panel, done, snapshot } = await open(browser);
+  const menu = bar.locator('details[open] div');
+  for (const kind of kinds) {
+    const body = menuFixture(kind);
+    const path = '**/authoring/schemes/scriptoscope/scheme.rsrc';
+    await theme.selectOption('');
+    await done();
+    await page.route(path, route => route.fulfill({ body }));
+    await theme.selectOption('reference');
+    await done();
+    if (kind === 'invalid') {
+      await ready('Host menu bar');
+      assert.deepEqual(await panel(), ['Host', 'Host', 'Colors']);
+    } else for (const scale of [1, 2]) {
+      await zoom.selectOption(String(scale));
+      await done();
+      assert.deepEqual(await panel(), ['Colors', 'Colors', kind === 'absent' ? 'Colors' : 'Artwork']);
+      await file.click();
+      await key('ArrowDown');
+      const cyan = [0, 255, 255];
+      assert.deepEqual(await snapshot(scale), [[0, 0, 255], cyan, cyan]);
+      const ink = await bar.locator('summary, details[open] button')
+        .evaluateAll(labels => labels.map(n => getComputedStyle(n).color));
+      // Green on cyan is too faint. It darkens but stays green.
+      const green = 'rgb(0, 115, 0)', normal = kind === 'absent' ? green : 'rgb(0, 0, 255)';
+      // Selected File and Open Finder, two ordinary commands, idle View.
+      assert.deepEqual(ink, ['rgb(255, 255, 0)', 'rgb(255, 255, 0)', normal, normal, green]);
+      // The transparent cell must reveal both backdrops as the menu resizes.
+      for (const [width, backdrop] of [[155, 'ffffff'], [171, '00ffff']]) {
+        await menu.evaluate((el, [width, color]) => {
+          el.style.width = width + 'px';
+          el.style.backgroundColor = color === 'ffffff' ? '' : '#' + color;
+        }, [(width - 3) * scale, backdrop]);
+        await checkDivider(menu.locator('hr'), kind, scale, width, backdrop);
+      }
+      await key('Escape');
+    }
+    await page.unroute(path);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log(name, kinds.join(', '), 'separators passed');
+}
+
+const engines = process.argv.includes('--webkit') ? [webkit]
+  : process.argv.includes('--chromium-only') ? [chromium] : [chromium, firefox];
+for (const engine of engines) {
+  const browser = await engine.launch();
+  const name = engine.name();
+  try {
+    // Separate contexts share no focus, routes or theme state.
+    await Promise.all([
+      interaction(browser, name),
+      ...[0, 1, 2].map(lane => catalog(browser, name, lane, 3)),
+      fixtures(browser, name, ['tile', 'extend', 'masked', 'empty']),
+      fixtures(browser, name, ['absent', 'invalid', 'overlap-extend', 'overlap-tile']),
+    ]);
   } finally {
     await browser.close();
   }

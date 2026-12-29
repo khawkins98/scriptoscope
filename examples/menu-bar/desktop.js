@@ -1,5 +1,6 @@
-import { WindowManager, composeBevelButton, bufferToCanvas } from '@khawkins98/scriptoscope';
-import { imageFor, faces } from './faces.js';
+import { WindowManager, composeBevelButton } from '@khawkins98/scriptoscope';
+import { readMenu } from './menu.js';
+import { image, optional, patternTile } from './resources.js';
 
 // Conventional Finder roles, corroborated by labels across the collection.
 // A scheme's picker icon isn't a substitute for one of these resources.
@@ -8,70 +9,67 @@ const folders = [
   [-3973, 'Extensions'], [-3962, 'Control Strip Modules'], [-3993, 'Trash'],
 ];
 
-async function icons(theme) {
-  const list = theme?.source.inspector?.iconIndex ?? [];
-  return Promise.all(folders.map(async ([id, label]) => {
-    const item = document.createElement('figure');
-    const caption = document.createElement('figcaption');
-    caption.textContent = label;
+function readIcons(theme) {
+  const list = theme.source.inspector?.iconIndex ?? [];
+  return Promise.all(folders.map(async ([id]) => {
     const icon = ['icl8', 'icl4', 'ics8', 'ics4'].map(type =>
       list.find(i => i.id === id && i.type === type && i.url)).find(Boolean);
-    if (icon) {
-      const image = await imageFor(theme, icon.url);
-      item.append(image);
-      item.title = [icon.name, icon.type, id].filter(Boolean).join(' · ');
-    } else {
-      item.append(document.createElement('span'));
-      item.title = 'Host placeholder';
-    }
-    item.append(caption);
-    return item;
+    const img = icon && await optional('Finder icon ' + id, () => image(theme, icon.url));
+    return img && { img, title: [icon.name, icon.type, id].filter(Boolean).join(' · ') };
   }));
 }
 
 // The strip is a host toolbar. Borrow actual bevel controls, never a
 // folder icon or a title-bar stripe as supposed Control Strip artwork.
-async function bevel(theme, pressed) {
-  const pixels = await composeBevelButton(theme, { minWidth: 40, height: 26, pressed });
-  return pixels && `url("${bufferToCanvas(pixels).toDataURL()}")`;
+async function readBevels(theme) {
+  const bevels = await Promise.all([false, true].map(pressed =>
+    composeBevelButton(theme, { minWidth: 40, height: 26, pressed })));
+  return bevels.every(Boolean) ? bevels : undefined;
 }
 
-export async function prepareDesktop(theme, scale, close) {
-  const manifest = theme?.source.manifest;
-  const pattern = Object.values(manifest?.patterns ?? {}).find(p => p.sourcePpatId === 17);
-  const [css, grid, tile, up, down] = await Promise.all([
-    theme ? faces(theme, scale) : {}, icons(theme),
-    pattern && imageFor(theme, pattern.asset),
-    theme && bevel(theme, false), theme && bevel(theme, true),
+/** Everything the page shows from a scheme, as data. Each part falls back alone. */
+export async function readDesktop(theme) {
+  const host = { source: 'host', faces: {} };
+  const none = { menu: { bar: host, menu: host, divider: { source: 'host' } }, icons: [], body: false };
+  if (!theme) return none;
+  const { patterns, bodyBackground } = theme.source.manifest;
+  const wallpaper = Object.values(patterns ?? {}).find(p => p.sourcePpatId === 17);
+  const [menu, icons, pattern, bevels] = await Promise.all([
+    optional('Menu', () => readMenu(theme)),
+    readIcons(theme),
+    wallpaper && optional('Desktop pattern', () => patternTile(theme, wallpaper)),
+    optional('Bevel buttons', () => readBevels(theme)),
   ]);
-  if (tile) css.desktop = `url("${tile.src}") 0 0 / ${tile.width * scale}px ${tile.height * scale}px`;
-  if (up && down) {
-    css.module = up;
-    css.pressed = down;
-  }
-  const content = document.createElement('div');
-  content.className = 'icons';
-  content.replaceChildren(...grid);
-  const count = content.querySelectorAll('img').length;
+  return { menu: menu ?? none.menu, icons, pattern, bevels, body: !!bodyBackground?.pattern };
+}
+
+function iconGrid(icons) {
+  const grid = document.createElement('div');
+  grid.className = 'icons';
+  grid.append(...folders.map(([, label], i) => {
+    const item = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    caption.textContent = label;
+    item.title = icons[i]?.title ?? 'Host placeholder';
+    item.append(icons[i]?.img ?? document.createElement('span'), caption);
+    return item;
+  }));
+  return grid;
+}
+
+/** Put the Finder window on screen. Disposing also releases the theme it borrows. */
+export async function mountFinder(theme, icons, { scale, width, onClose }) {
+  const content = iconGrid(icons);
+  if (!theme) return { host: content, reset() {}, dispose() {} };
   const manager = new WindowManager();
-  let host;
   try {
-    host = theme ? await manager.add(theme, { title: 'Finder', width: 374, height: 192, scale },
-      { onClose: close }, { contentEl: content }) : content;
+    const host = await manager.add(theme, { title: 'Finder', width, height: 192, scale },
+      { onClose }, { contentEl: content });
+    const reset = () => manager.setPosition(host, 28, 36);
+    reset();
+    return { host, reset, dispose() { manager.dispose(); theme.dispose(); } };
   } catch (error) {
     manager.dispose();
     throw error;
   }
-  function reset() {
-    if (theme) manager.setPosition(host, 28, 36);
-  }
-  reset();
-  return {
-    host, css, reset,
-    count, body: !!manifest?.bodyBackground?.pattern,
-    dispose() {
-      manager.dispose();
-      theme?.dispose();
-    },
-  };
 }
