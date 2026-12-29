@@ -88,7 +88,7 @@ export function matchesRegistry(actual, expected) {
 }
 
 // npm can take minutes to process an upload, and its CDN caches package listings
-// for five. Allow ten minutes for either.
+// for five. Allow ten minutes for either by default.
 async function pollRegistry(check, failure, { sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 61 } = {}) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     const result = await check();
@@ -112,6 +112,29 @@ export async function waitForLatest(version, install, options) {
   await pollRegistry(async () => await install() === version, `Ordinary npm installation does not select ${version}`, options);
 }
 
+// Without --prefer-online a retry would reuse the listing npm cached on the last attempt.
+const fresh = ['--prefer-online', '--ignore-scripts', '--registry', registry];
+
+export function installLatest(consumer, run = execFileSync) {
+  run('npm', ['install', '--prefix', consumer, ...fresh, '--no-audit', '--no-fund', packageName], { stdio: 'inherit' });
+  return run(process.execPath, ['--input-type=module', '-e',
+    `import { VERSION } from '${packageName}'; console.log(VERSION);`], { cwd: consumer, encoding: 'utf8' }).trim();
+}
+
+/** The listing `npm pack` reads can lag behind the version lookup by several seconds. */
+export async function packPublished(version, target, { run = execFileSync, ...options } = {}) {
+  return pollRegistry(async () => {
+    try {
+      return run('npm', ['pack', `${packageName}@${version}`, '--json', ...fresh, '--pack-destination', target], { encoding: 'utf8' });
+    } catch (error) {
+      let code;
+      try { code = JSON.parse(error.stdout).error.code; } catch { /* not npm's JSON error */ }
+      if (code !== 'ETARGET') throw error;
+      return null;
+    }
+  }, 'Published version is missing from the npm package listing', { attempts: 13, ...options });
+}
+
 export async function verifyCandidate(directory, expected) {
   const metadata = await json(join(directory, 'release.json'));
   assert.equal(metadata.name, packageName);
@@ -133,7 +156,10 @@ async function output(key, value) {
   console.log(`${key}=${value}`);
 }
 
+export const commands = ['pack', 'verify', 'exists', 'registry-smoke', 'latest-smoke'];
+
 async function main(command, directory = '.tmp/npm-release') {
+  assert(commands.includes(command), 'Unknown release command');
   const manifest = await json(join(root, 'package.json'));
   assert.equal(manifest.name, packageName);
   directory = resolve(directory);
@@ -164,11 +190,7 @@ async function main(command, directory = '.tmp/npm-release') {
     await waitForLatest(candidate.version, async () => {
       const consumer = await mkdtemp(join(tmpdir(), 'scriptoscope-latest-'));
       try {
-        // Without --prefer-online a retry would reuse the listing cached by the last attempt.
-        execFileSync('npm', ['install', '--prefix', consumer, '--prefer-online', '--ignore-scripts', '--no-audit', '--no-fund',
-          '--registry', registry, packageName], { stdio: 'inherit' });
-        const installed = execFileSync(process.execPath, ['--input-type=module', '-e',
-          `import { VERSION } from '${packageName}'; console.log(VERSION);`], { cwd: consumer, encoding: 'utf8' }).trim();
+        const installed = installLatest(consumer);
         console.log(`Ordinary installation selected ${installed}`);
         return installed;
       } finally {
@@ -177,12 +199,10 @@ async function main(command, directory = '.tmp/npm-release') {
     });
     return;
   }
-  assert.equal(command, 'registry-smoke', 'Unknown release command');
   await waitForRegistry(candidate);
   const target = join(directory, 'registry');
   await mkdir(target, { recursive: true });
-  const packed = parsePackResult(execFileSync('npm', ['pack', `${packageName}@${candidate.version}`, '--json', '--ignore-scripts',
-    '--registry', registry, '--pack-destination', target], { encoding: 'utf8' }));
+  const packed = parsePackResult(await packPublished(candidate.version, target));
   const downloaded = join(target, packed.filename);
   assert.equal(integrity(await readFile(downloaded)), candidate.integrity, 'Downloaded npm artifact differs');
   execFileSync(process.execPath, [join(root, 'tests/package-consumer/run.mjs'), '--tarball', downloaded], {
