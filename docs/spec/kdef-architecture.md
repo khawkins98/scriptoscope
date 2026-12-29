@@ -133,6 +133,7 @@ consequences shape day-to-day work:
 | You want… | Read |
 |---|---|
 | **how it works** (this tour) | you're here |
+| how screen menus relate to the window renderer | [Classic Mac OS and Kaleidoscope menus](./classic-menu-architecture.md) |
 | a routine address / id / offset / coordinate (**where is X**) | [`kdef231-reference.md`](./kdef231-reference.md) |
 | the implemented chrome model / spec | [`compositor-spec.md`](./compositor-spec.md) |
 | the deep decode derivation (why the model is what it is) | [`kdef231-recipe-walk.md`](./kdef231-recipe-walk.md) |
