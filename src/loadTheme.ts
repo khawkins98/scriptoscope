@@ -1,7 +1,6 @@
 import { snapshotCicnTransfer, type CicnTransferOption } from '../tools/theme-loader/cicn-transfer-results.js';
 import { assertCinfEnvironment, CinfEnvironmentError, type PreparedCinfEnvironment } from '../tools/theme-loader/cinf-environment.js';
 import { displayRealizer, assertDisplayProfileChain, type DisplayProfile } from '../tools/theme-loader/display-profile.js';
-import { engineIconBlitCicnIds } from './engine/resources/ids.js';
 import type { LoadedTheme } from './types.js';
 import { loadKaleidoscopeScheme, loadOwnedKaleidoscopeScheme } from './loadKaleidoscopeScheme.js';
 import { prewarmStuffItDecoder } from '../tools/theme-loader/loadKaleidoscopeScheme.js';
@@ -54,9 +53,9 @@ export interface ThemeMeta {
 export interface ThemeLoadOptions {
   source?: string; meta?: ThemeMeta; provenance?: boolean; cicnTransfer?: CicnTransferOption;
   displayProfile?: DisplayProfile; cinfEnvironment?: PreparedCinfEnvironment; sliderLayoutEnvironment?: PreparedCinfEnvironment;
-  /** Additional signed cicn IDs to prepare for icon blits alongside the engine defaults.
+  /** Signed cicn IDs to prepare with an opaque companion, in addition to the engine defaults.
    *  Copied at the start of this load so later changes to the list have no effect. */
-  extraIconBlitCicnIds?: readonly number[];
+  opaqueCicnIds?: readonly number[];
   /** Opt-in (any truthy value): decode in several shorter main-thread tasks instead of one.
    *  Same theme, settled later. Read after the archive and sidecar requests, like `provenance`. */
   yieldBetweenStages?: boolean;
@@ -75,8 +74,7 @@ async function loadBundle(
 ): Promise<LoadedTheme | OwnedTheme> {
   const displayProfile = opts.displayProfile;
   const cicnTransfer = snapshotCicnTransfer(opts.cicnTransfer, displayProfile);
-  const extraIds = opts.extraIconBlitCicnIds;
-  const iconBlitCicnIds = extraIds?.length ? [...new Set([...engineIconBlitCicnIds(), ...extraIds])] : undefined;
+  const opaqueCicnIds = [...opts.opaqueCicnIds ?? []];
   const cinfEnvironment = opts.cinfEnvironment;
   assertCinfEnvironment(cinfEnvironment);
   const sliderLayoutEnvironment = opts.sliderLayoutEnvironment;
@@ -124,7 +122,7 @@ async function loadBundle(
     ...(opts.provenance ? { provenance: true } : {}),
     ...(displayProfile ? { displayProfile } : {}),
     ...(cicnTransfer ? { cicnTransfer } : {}),
-    ...(iconBlitCicnIds ? { iconBlitCicnIds } : {}),
+    ...(opaqueCicnIds.length ? { opaqueCicnIds } : {}),
     ...(opts.yieldBetweenStages ? { yieldBetweenStages: true } : {}),
   });
 

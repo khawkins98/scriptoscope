@@ -10,7 +10,7 @@ export { loadTheme, loadOwnedTheme, type ThemeMeta, type ThemeLoadOptions } from
 // (raw mode, when `encodeAssets: false` is set). Typing comes from the sibling
 // `tools/theme-loader/loadKaleidoscopeScheme.d.ts` shim; src/loadKaleidoscopeScheme.ts
 // adds the engine's default loader inputs (engine cinf ids).
-export { loadKaleidoscopeScheme, loadOwnedKaleidoscopeScheme } from './loadKaleidoscopeScheme.js';
+export { loadKaleidoscopeScheme, loadOwnedKaleidoscopeScheme, type KaleidoscopeSchemeLoadOptions } from './loadKaleidoscopeScheme.js';
 
 export {
   interactiveButton, interactiveDisclosure,

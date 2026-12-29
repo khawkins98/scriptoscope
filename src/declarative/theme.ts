@@ -64,6 +64,9 @@ export interface ThemeBootstrapOpts {
   /** Opt-in (any truthy value): every load decodes in several shorter main-thread tasks instead
    *  of one (see `ThemeLoadOptions.yieldBetweenStages`). Read once, when the resolver is created. */
   yieldBetweenStages?: boolean;
+  /** Signed cicn IDs to prepare with an opaque companion in every loaded bundle, including the
+   *  base (see `ThemeLoadOptions.opaqueCicnIds`). Copied once, when the resolver is created. */
+  opaqueCicnIds?: readonly number[];
 }
 
 export interface ThemeResolver<Theme extends ThemeInput = LoadedTheme> {
@@ -96,6 +99,7 @@ function createResolver<Theme extends ThemeInput>(opts: ThemeBootstrapOpts,
   const displayProfile = opts.displayProfile;
   displayRealizer(displayProfile);
   const yieldBetweenStages = !!opts.yieldBetweenStages;
+  const opaqueCicnIds = [...opts.opaqueCicnIds ?? []];
   const themeBaseUrl = opts.themeBaseUrl ?? '/themes';
   const normalizeUrl = (u: string): string => u.replace(/\/+$/, '') || u;
   const resolveKey = (ref: string): string => normalizeUrl(themeRefToUrl(ref, themeBaseUrl));
@@ -141,6 +145,7 @@ function createResolver<Theme extends ThemeInput>(opts: ThemeBootstrapOpts,
       if (hint?.source) loadOpts.source = hint.source;
       if (hint?.meta) loadOpts.meta = hint.meta;
       if (yieldBetweenStages) loadOpts.yieldBetweenStages = true;
+      if (opaqueCicnIds.length) loadOpts.opaqueCicnIds = opaqueCicnIds;
       const theme = await load(url, loadOpts);
       if (disposed) {
         if (!borrowed.has(theme)) theme.dispose?.();

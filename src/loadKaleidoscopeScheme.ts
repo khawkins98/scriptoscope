@@ -5,7 +5,8 @@
 // companion) for the cicns the engine draws with the icon blit, the same as
 // loadTheme. The conversion module itself stays default-off, so lint and local
 // bakes are unchanged. An explicit `engineCinfIds`, `iconBlitCicnIds` or `unmaskedIconIds`
-// (including []) overrides the default.
+// (including []) overrides the default; `opaqueCicnIds` adds to whichever
+// icon-blit list applies and never reaches the core.
 import {
   loadKaleidoscopeScheme as loadKaleidoscopeSchemeCore, type LoadKaleidoscopeSchemeOptions,
   loadOwnedKaleidoscopeScheme as loadOwnedCore,
@@ -18,16 +19,30 @@ const ENGINE_CINF_IDS = engineCinfIds();
 const CHECKABLE_ICON_IDS = engineCheckableIconIds();
 const ICON_BLIT_CICN_IDS = engineIconBlitCicnIds();
 
+/** Options of the public archive loaders: the conversion core's, plus `opaqueCicnIds`. */
+export interface KaleidoscopeSchemeLoadOptions extends LoadKaleidoscopeSchemeOptions {
+  /** Signed cicn IDs to prepare with an opaque companion, in addition to `iconBlitCicnIds`
+   *  (or the engine defaults when that is absent). Copied when the load is called. */
+  opaqueCicnIds?: readonly number[];
+}
+
+/** The core's options for one load: engine defaults, caller overrides, then added opaque IDs. */
+function coreOptions({ opaqueCicnIds, ...options }: KaleidoscopeSchemeLoadOptions): LoadKaleidoscopeSchemeOptions {
+  const core: LoadKaleidoscopeSchemeOptions = { iconBlitCicnIds: ICON_BLIT_CICN_IDS, unmaskedIconIds: CHECKABLE_ICON_IDS, engineCinfIds: ENGINE_CINF_IDS, ...options };
+  if (opaqueCicnIds?.length) core.iconBlitCicnIds = [...new Set([...core.iconBlitCicnIds ?? ICON_BLIT_CICN_IDS, ...opaqueCicnIds])];
+  return core;
+}
+
 export function loadKaleidoscopeScheme(
   input: Uint8Array | ArrayBuffer | Blob | string,
-  options: LoadKaleidoscopeSchemeOptions = {},
+  options: KaleidoscopeSchemeLoadOptions = {},
 ): Promise<LoadedTheme> {
-  return loadKaleidoscopeSchemeCore(input, { iconBlitCicnIds: ICON_BLIT_CICN_IDS, unmaskedIconIds: CHECKABLE_ICON_IDS, engineCinfIds: ENGINE_CINF_IDS, ...options });
+  return loadKaleidoscopeSchemeCore(input, coreOptions(options));
 }
 
 export function loadOwnedKaleidoscopeScheme(
   input: Uint8Array | ArrayBuffer | Blob | string,
-  options: Omit<LoadKaleidoscopeSchemeOptions, 'encodeAssets'> = {},
+  options: Omit<KaleidoscopeSchemeLoadOptions, 'encodeAssets'> = {},
 ): Promise<OwnedTheme> {
-  return loadOwnedCore(input, { iconBlitCicnIds: ICON_BLIT_CICN_IDS, unmaskedIconIds: CHECKABLE_ICON_IDS, engineCinfIds: ENGINE_CINF_IDS, ...options });
+  return loadOwnedCore(input, coreOptions(options));
 }
