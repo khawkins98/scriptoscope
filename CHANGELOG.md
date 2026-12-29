@@ -7,6 +7,13 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+### Added
+
+- Bundle loaders accept `extraIconBlitCicnIds` to preserve colors hidden
+  behind selected icon masks alongside the engine’s normal artwork.
+  See [reading masked colors](./docs/runtime-api.md#read-colors-behind-an-icon-mask)
+  (#705).
+
 ## [0.12.0] — 2026-12-28
 
 ### Added

@@ -257,6 +257,37 @@ Picker `name`, `author`, and `year` are display labels. The loader fetches the c
 If your catalog already includes that complete sidecar, pass it as `ThemeEntry.meta`
 (or `loadTheme`’s `meta` option) to avoid the metadata request.
 
+### Read colors behind an icon mask
+
+Some schemes store palette samples in transparent cells. Canvas export can
+lose their RGB values. Pass `extraIconBlitCicnIds` to `loadTheme` or
+`loadOwnedTheme` with the signed color icon IDs you need. The loader
+copies the list when called and adds it to that load’s engine requests.
+For an icon deeper than one bit, look for `element.iconBlit?.unmaskedAsset`
+on the matching chrome element. Use the normal asset for visible artwork.
+
+```js
+const theme = await loadOwnedTheme('/themes/slimes', {
+  source: 'scheme.sit', extraIconBlitCicnIds: [-12288],
+});
+try {
+  const bar = Object.values(theme.source.manifest.chromeElements)
+    .find(element => element.sourceCicnId === -12288);
+  const ref = bar?.iconBlit?.unmaskedAsset;
+  if (ref) {
+    const pixels = await loadCicnBuffer(await themeImageUrl(theme, ref));
+    console.log(pixels.getPixel(8, 1));
+  }
+} finally {
+  theme.dispose();
+}
+```
+
+Import the three functions from `@khawkins98/scriptoscope`. Request only
+the icons you need because each companion requires an extra raster. Missing
+icons and one-bit icons have no opaque companion. The lower-level archive
+decoders keep their existing `iconBlitCicnIds` replacement option.
+
 ### Title fitting and errors
 
 Window titles use substitute browser fonts. Recipe titles fit every nonzero-alpha
