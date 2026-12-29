@@ -232,7 +232,6 @@ async function interaction(browser, name) {
   const [dim, ink] = await bar.locator('[data-action=hide], [data-action=show]').evaluateAll(nodes =>
     nodes.reverse().map(n => getComputedStyle(n).color));
   assert.notEqual(dim, ink);
-  assert.equal(await bar.locator('[data-action=hide]').evaluate(n => getComputedStyle(n).textShadow), 'none');
   await bar.locator('details[open] div').click({ position: { x: 20, y: 58 } });
   await focus('Open Finder');
   await key('Enter');
@@ -532,8 +531,14 @@ async function environments(browser, name) {
     await context.close();
   }));
   // A link opens its scheme once the catalog arrives.
-  const linked = await open(browser, {}, '?theme=1984', '1984');
-  assert.equal(await linked.theme.inputValue(), '1984');
+  const linked = await open(browser, {}, '?theme=animals', /animals/i);
+  assert.equal(await linked.theme.inputValue(), 'animals');
+  // Its commands are outlined, except the ones that become unavailable.
+  await linked.file.click();
+  await linked.bar.locator('[data-action=hide]').click();
+  await linked.file.click();
+  assert.deepEqual(await linked.bar.locator('[data-action=show], [data-action=hide]').evaluateAll(nodes =>
+    nodes.map(n => getComputedStyle(n).textShadow === 'none')), [false, true]);
   await linked.context.close();
 
   if (name !== 'webkit') {
