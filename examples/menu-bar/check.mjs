@@ -156,7 +156,9 @@ for (const engine of engines) {
           return {
             bar: border('nav') && border('details[open] summary') && border('details:not([open]) summary'),
             menu: border('details[open] div') && border('nav button:focus'),
-            focus: style('nav button:focus').outlineStyle,
+            barOnly: border('nav') && !border('details[open] summary') && !border('details:not([open]) summary'),
+            menuOnly: border('details[open] div') && !border('nav button:focus'),
+            focus: style('nav button:focus span').outlineStyle,
             ruleHeight: document.querySelector('hr').offsetHeight,
             labels: ['details:not([open]) summary span', 'nav [data-action=reset] span'].map(selector =>
               [style(selector).color, style(selector).backgroundColor]),
@@ -177,7 +179,12 @@ for (const engine of engines) {
         }
         if (id === 'floppies') assert.ok(['Artwork', 'Host'].includes(divider));
         else assert.equal(divider, colorRules.includes(id) ? 'Colors' : 'Artwork', id);
-        assert.deepEqual([titles, dropdown], [result.bar, result.menu].map(art => art ? 'Artwork' : 'Colors'), id);
+        // The panel labels a group with any artwork. Two groups mix a
+        // painted background with labels or highlights in sampled colors.
+        assert.equal(result.barOnly, id === '1990', id + ' mixed bar');
+        assert.equal(result.menuOnly, id === 'floppies', id + ' mixed menu');
+        assert.equal(titles, result.bar || result.barOnly ? 'Artwork' : 'Colors', id);
+        assert.equal(dropdown, result.menu || result.menuOnly ? 'Artwork' : 'Colors', id);
         assert.notEqual(result.focus, 'none', id);
         if (['animals', 'monkey-paradise', 'crayon-os'].includes(id)) {
           for (const [ink, paper] of result.labels) {
