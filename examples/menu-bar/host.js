@@ -1,35 +1,112 @@
 import { loadOwnedTheme } from '@khawkins98/scriptoscope';
-import { apply, faces } from './faces.js';
+import { prepareDesktop } from './desktop.js';
 
 const bar = document.querySelector('nav');
 const theme = document.querySelector('#theme');
 const scale = document.querySelector('#scale');
+const pattern = document.querySelector('#pattern');
+const workspace = document.querySelector('#workspace');
 const status = document.querySelector('[role=status]');
+const output = document.querySelector('output');
 let revision = 0;
+let desktop;
+
+function describe(id, text) {
+  document.getElementById(id).textContent = text;
+}
+
+function report() {
+  const { css, body, count } = desktop;
+  describe('titles', css.bar ? 'Scheme' : 'Host');
+  describe('dropdown', css.menu ? 'Scheme' : 'Host');
+  describe('separator', css.divider ? 'Scheme' : 'Host');
+  describe('interior', body ? 'Pattern' : 'Plain');
+  describe('wallpaper', !pattern.checked ? 'Off' : css.desktop ? 'Pattern 17' : 'Host');
+  describe('icons', count + ' of 6');
+  describe('bevel', css.module ? 'Scheme bevels' : 'Host');
+  document.querySelector('footer [data-action=pattern]').setAttribute('aria-pressed', pattern.checked);
+}
+
+function hide() {
+  workspace.style.visibility = 'hidden';
+  document.querySelector('footer [data-action=show]').focus();
+}
 
 async function update() {
   const request = ++revision;
-  const id = theme.value;
-  let owned;
+  const entry = catalog.find(item => item.slug === theme.value);
+  const factor = Number(scale.value);
+  let owned, candidate, failed = false;
+  status.textContent = 'Loading…';
   try {
-    status.textContent = 'Loading…';
-    if (id) owned = await (id === 'reference'
-      ? loadOwnedTheme('../../authoring/schemes/scriptoscope', { source: 'scheme.rsrc' })
-      : loadOwnedTheme('../../themes/' + id, { source: 'scheme.sit' }));
-    const parts = owned && await faces(owned);
+    if (entry) owned = await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, { source: entry.source });
     if (request !== revision) return;
-    apply(bar, parts, scale.value);
-    status.textContent = parts ? theme.selectedOptions[0].text + ' · experimental artwork'
-      : id ? 'No matching face set · host appearance' : 'Host appearance';
-  } catch {
+    candidate = await prepareDesktop(owned, factor, hide);
+  } catch (error) {
     if (request !== revision) return;
-    apply(bar, null);
-    status.textContent = 'Load failed · host appearance';
+    failed = true;
+    console.error(error);
+    candidate = await prepareDesktop(null, factor, hide);
   } finally {
-    owned?.dispose();
+    if (!candidate || failed) owned?.dispose();
+  }
+  if (request !== revision) return candidate.dispose();
+  const previous = desktop;
+  if (workspace.contains(document.activeElement)) theme.focus();
+  desktop = candidate;
+  const style = document.body.style;
+  for (const role of Object.keys(previous?.css ?? {})) style.removeProperty('--' + role);
+  for (const [role, value] of Object.entries(desktop.css)) style.setProperty('--' + role, value);
+  style.setProperty('--scale', factor);
+  workspace.replaceChildren(desktop.host);
+  previous?.dispose();
+  report();
+  describe('credit', entry ? [entry.author, entry.year].filter(Boolean).join(' · ') : 'No scheme');
+  status.textContent = !entry ? 'Host appearance' : failed ? 'Load failed · host appearance'
+    : entry.name + (desktop.css.bar ? ' · experimental artwork' : ' · Host menu bar');
+}
+
+function command(action) {
+  switch (action) {
+    case 'show':
+    case 'reset':
+      workspace.style.visibility = '';
+      workspace.scrollTo(0, 0);
+      desktop?.reset();
+      break;
+    case 'hide': hide(); break;
+    case 'pattern':
+      pattern.click();
+      break;
+    case 'previous':
+    case 'next': {
+      const current = catalog.findIndex(item => item.slug === theme.value);
+      const step = action === 'next' ? 1 : -1;
+      const index = current < 0 && step < 0 ? 0 : current;
+      theme.value = catalog[(index + step + catalog.length) % catalog.length].slug;
+      update();
+    }
   }
 }
+
+const catalog = [
+  { slug: 'reference', name: 'Reference', author: 'Scriptoscope contributors',
+    source: 'scheme.rsrc', path: '../../authoring/schemes/scriptoscope' },
+  ...await (await fetch('../../demo/themes-manifest.json')).json(),
+];
+for (const item of catalog) theme.add(new Option(item.name, item.slug));
+const requested = new URLSearchParams(location.search).get('theme');
+theme.value = catalog.some(item => item.slug === requested) ? requested : 'reference';
 theme.onchange = scale.onchange = update;
+pattern.onchange = () => { if (desktop) report(); };
+document.querySelector('footer').onclick = event => {
+  if (event.target.dataset.action) command(event.target.dataset.action);
+};
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  revision++;
+  desktop?.dispose();
+});
 update();
 
 // Native disclosures and buttons own activation and Tab order.
@@ -38,9 +115,11 @@ function close(menu) {
   menu.querySelector('summary').focus();
 }
 bar.onclick = event => {
-  if (!event.target.matches('button')) return;
-  document.querySelector('output').value = event.target.textContent;
-  close(event.target.closest('details'));
+  const button = event.target.closest('button');
+  if (!button) return;
+  output.value = button.textContent;
+  close(button.closest('details'));
+  command(button.dataset.action);
 };
 bar.onkeydown = event => {
   const menu = event.target.closest('details');

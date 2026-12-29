@@ -1,73 +1,97 @@
-# Try a scheme on an HTML menu bar
+# Try a Kaleidoscope desktop in a browser
 
-[Experiment #705](https://github.com/khawkins98/scriptoscope/issues/705)
-asks how far a browser host can get with the existing public APIs. This
-checkout example makes no changes to the renderer or the Platinum helpers.
+This [host experiment for #705](https://github.com/khawkins98/scriptoscope/issues/705)
+pairs a Scriptoscope-managed Finder window with HTML menus, desktop patterns,
+icons and a Control Strip. It tests how much a host can reuse through public APIs.
+The example is checkout-only. It makes no claim of historical pixel equivalence.
 
-From the repository root with Node 26, run `npm ci`, `npm run build` and
-`python3 -m http.server 8000 --bind 127.0.0.1`. Open the
-[example](http://127.0.0.1:8000/examples/menu-bar/). Select 1984, open File,
-then use Right, Down and Enter to choose Undo. Escape returns focus to the
-title. Try resizing, doubling the scale and returning to **Host only**.
+## Run it
 
-## What supplies each pixel?
+With Node 26, run `npm ci`, `npm run build` and
+`python3 -m http.server 8000 --bind 127.0.0.1` from the repository root.
+Open [1984](http://127.0.0.1:8000/examples/menu-bar/?theme=1984) or
+[Crayon OS](http://127.0.0.1:8000/examples/menu-bar/?theme=crayon-os).
 
-The [Reference authoring recipe](../authoring/schemes/scriptoscope/parts/menus.mjs)
-names three roles. The table records the paired image (`cicn`) and geometry
-(`cinf`) IDs found through the public manifest. Sizes are source pixels.
+- Open File, press Right to reach View and use Up or Down to move.
+  Enter runs a command. Escape returns focus to the title. Tab follows
+  native disclosure and button order.
+- Drag, resize or shade the Finder window. Use **File → Reset position**
+  to retrieve it. Changing scheme or scale starts a fresh window preview.
+- The strip steps through schemes, toggles the desktop pattern and reopens
+  Finder. **Host only** clears the scheme. Try **Platinum 8** to see a
+  host menu bar with a themed window and partial icon set.
+- Hover an icon for its resource type and ID. The icons illustrate Finder
+  roles and do not access your files.
 
-| Scheme | Background −12240 | Idle −12239 | Selected −12238 |
-| --- | --- | --- | --- |
-| [Reference](../authoring/schemes/scriptoscope/meta.json), Scriptoscope contributors | 22×22 | 22×22 | 22×22 |
-| [1984](../themes/1984/meta.json), Geoffrey Hamilton | 15×15 | 14×15 | 14×15 |
-| [Platinum 8](../themes/platinum-8/meta.json), Russell Silver Jr. | absent | absent | absent |
+## Which parts come from the scheme?
 
-Platinum 8 exposes a different 20×8 image at −12288 without a paired
-`cinf`. It stays unused. Absence here means no matching triplet in the
-decoded catalog. No rule for another resource or classic OS fallback is implied.
+These counts describe the [18 bundled archives](../demo/themes-manifest.json)
+plus [Reference](../authoring/schemes/scriptoscope/meta.json). The Appearance
+panel reports each choice. A missing component falls back independently.
 
-- **Decoded** — [faces.js](../examples/menu-bar/faces.js) uses the loader's URL, pixel buffer,
-  slice size and text/background sample coordinates. Only the two tested
-  sets with equal corner and side sizes and solid, stretchable faces are used.
-- **Derived** — The example fills the center of a copy with the background
-  sample to keep text swatches out of stretched pixels. CSS border images
-  stretch the borders around each host box. A 20 CSS pixel bar, label spacing,
-  system fonts and 2× CSS scaling are host choices. There is no menu renderer
-  scale parameter. The example uses black for 1984's idle text because the
-  sampled foreground falls below 4.5:1 against the sampled fill.
-- **Host** — Native disclosures and buttons own names, focus, Tab order and
-  activation. The host adds arrow navigation and Escape. It supplies plain
-  dropdowns and records commands locally. Decorative CSS adds no focus or
-  pointer targets. Missing or failed art clears the decorations. A late
-  load cannot overwrite a newer choice. Each owned theme is released after
-  its independent image copies are prepared.
+| Surface | Schemes | Source and limits |
+| --- | ---: | --- |
+| Finder window | 19 | Public `WindowManager` draws the frame and handles movement, resizing and title controls. |
+| Window interior | 9 | The renderer already applies `bodyBackground.pattern`. The transparent icon grid lets it show through. |
+| Desktop | 14 | Decoded [desktop pattern 17](./authoring-a-scheme.md) tiled at the selected scale. The host offers a plain background too. |
+| Screen bar | 10 | Background, idle and selected title together. |
+| Dropdown | 11 | Menu background and selected row together. |
+| Separator | 14 | Divider image stretched horizontally at its own height. |
+| Finder icons | 16 | Fourteen complete sets of six, five icons in Platinum 8 and three in Slimes. |
+| Control Strip | 16 | Scheme bevels for normal and pressed modules. The toolbar layout, symbols and actions belong to the host. |
 
-## What would justify engine work?
+The desktop tile is separate from the window fill. Crayon OS uses the same
+pattern for both. In 1984 the blue desktop and the window texture differ.
+The example reads the selected scheme only. It does not unwrap separate
+wallpaper files, desktop clippings or companion applications from an archive.
 
-This works for the two bounded examples. An arbitrary host still has to
-infer roles, interpret sample wells and decide what to do with missing or
-incompatible art. The catalog cannot tell it whether those choices match
-Kaleidoscope. A future renderer would need independently specified cases for
-the three roles, filled versus tiled interiors, label colors and whether to
-decline a partial set. Keep a missing triplet distinguishable from a failed
-load. Establish those rules through the listing-free spec and independent
-acceptance process before adding a runtime API. Dropdowns and popup controls
-are separate questions.
+[desktop.js](../examples/menu-bar/desktop.js) checks the decoded icon index
+for Folder (−3999), System Folder (−3983), Control Panels (−3976), Extensions
+(−3973), Control Strip Modules (−3962) and Trash (−3993). It prefers large
+color icons and uses an explicit placeholder when absent. Named entries in
+the collection inform these assignments. Individual resources can lack names.
+The Control Strip Modules **folder** is separate from strip artwork. I found
+no dedicated strip compositor in the public API, so the example uses
+`composeBevelButton` and labels those results as scheme bevels.
 
-In a local [Classicy demo](https://github.com/khawkins98/classicy-scriptoscope)
-trial with Classicy and Platinum 4.7.5, I applied these same three border
-images to the bar, enabled titles and open title. File kept its 35×19 CSS
-pixel bounds inside a 20px bar and opened its original dropdown in Chromium
-and Firefox. The 19px box compresses Reference's two 10px edges. Classicy's
-own styles and disabled items still need consideration. Escape left the
-pointer-opened menu open both before and after the trial. No Classicy code
-or selector is needed by the standalone example.
+## How the menu experiment works
 
-## Repeat the checks
+[faces.js](../examples/menu-bar/faces.js) uses the roles in the
+[Reference recipe](../authoring/schemes/scriptoscope/parts/menus.mjs).
+The bar uses paired image and geometry IDs −12240 through −12238, the dropdown
+uses −12237 and −12236, and the divider uses −12235. Platinum 8 has a different
+20×8 image at −12288 without a matching geometry record. Its presence does
+not establish how the original system painted the bar.
 
-After installing the Playwright browsers with `npx playwright install chromium firefox`,
-run `node examples/menu-bar/check.mjs` from the root. The test samples browser
-screenshots at both scales, checks label colors, exercises commands and
-focus, and tests missing art, failure and superseded loading. These are
-browser regressions for a proposed host treatment. No native capture or
-historical fidelity claim is involved.
+CSS slices a copy of each decoded image. The host replaces the center sample
+well with a solid fill or uses the loader's bound pattern. It declines shapes
+without room for a center and unresolved fills. CSS repetition, tile origins,
+corner sizing, 20px bar height, system fonts and contrast corrections are
+host choices. For example, 1984 uses black idle text for contrast. Patterned
+labels get a light backing. The artwork adds no duplicate labels or hit targets.
+
+The [host](../examples/menu-bar/host.js) prepares a replacement before swapping
+the window and styles. It keeps borrowed image URLs alive until the old
+manager is disposed. Superseded loads cannot replace the current desktop.
+Load failure restores the HTML host.
+
+The earlier local [Classicy trial](https://github.com/khawkins98/classicy-scriptoscope)
+covered the bar only. In Classicy and Platinum 4.7.5, File retained its 35×19
+bounds and opened the original menu in Chromium and Firefox. Its height
+compressed Reference's two 10px edges. Escape left the pointer-opened menu
+open both before and after the trial. The extended desktop has no Classicy dependency.
+
+## Verify and decide
+
+Install the Playwright browsers with `npx playwright install chromium firefox webkit`.
+Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. The suite
+checks the catalog against the checkout, exercises every scheme at both scales,
+checks decoded icons and applied styles, and samples browser pixels for
+Reference and 1984. It also checks native commands, keyboard focus, strip
+actions, superseded loading, errors and fallback.
+
+These checks describe this browser host. Before putting menu composition
+into the engine, establish independent listing-free rules for role selection,
+geometry, partial sets, pattern alignment and colors. Dedicated Control Strip
+artwork and standalone desktop pictures need separate evidence and acceptance
+cases. The existing procedural Platinum helpers remain available.
