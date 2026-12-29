@@ -152,7 +152,8 @@ measurement saved from another paint can leave the frame at the wrong size.
 If your host fixes the **outer width**, render once, then correct the content
 width if the frame missed the target. This works for top-titled windows,
 expanded or shaded. Correct the height the same way when expanded, and let the
-shaded height follow the frame.
+shaded height follow the frame. The content width can then differ while shaded,
+so keep the saved expanded size for restore.
 
 ```ts
 import { getWindowGeometry, renderWindow, type RenderWindowOptions, type ThemeInput } from '@khawkins98/scriptoscope/renderer';
@@ -166,9 +167,10 @@ async function renderAtOuterWidth(theme: ThemeInput, options: RenderWindowOption
 }
 ```
 
-`outerWidth` is in native pixels, before `scale`. Check the final geometry
-before showing it, because a window can be too narrow for its borders and
-buttons. `WindowManager.setOuterSize` does this fitting for managed windows.
+`outerWidth` is a whole number of native pixels, before `scale`. Before showing
+the frame, check that its geometry `width` equals `outerWidth * scale`. A target
+narrower than the borders returns a wider frame. Check the button rectangles too,
+as described above. `WindowManager.setOuterSize` does this fitting for managed windows.
 
 The [Classicy demo](https://github.com/khawkins98/classicy-scriptoscope) maps
 these roles to Classicy's own commands while Classicy keeps control of focus

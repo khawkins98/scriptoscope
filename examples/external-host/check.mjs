@@ -232,10 +232,9 @@ async function checkChangingBorders(page, scale) {
       const theme = await loadOwnedTheme('../../themes/' + id, { source });
       const paint = async options => {
         const frame = await renderWindow(theme, { title: 'Note', width: 300, height: 174, scale, ...options });
-        document.body.append(frame);
-        const { width, height } = frame.getBoundingClientRect();
-        frame.remove();
-        return { layout: getWindowGeometry(frame), box: [width, height] };
+        // The root's CSS size comes from the geometry. Compare with the painted bitmap.
+        const { width, height } = frame.querySelector('canvas');
+        return { layout: getWindowGeometry(frame), painted: [width * scale, height * scale] };
       };
       const shade = { windowType: shadedType, collapsed: true };
       const expanded = await paint({ windowType });
@@ -271,9 +270,10 @@ async function checkChangingBorders(page, scale) {
     return { results, heights };
   }, scale);
   for (const { id, expanded, shaded, fitted, managed } of results) {
-    for (const { layout, box } of [expanded, shaded]) {
-      assert.deepEqual(box, [layout.width, layout.height], id);
+    for (const { layout, painted } of [expanded, shaded]) {
+      assert.deepEqual(painted, [layout.width, layout.height], id);
       assert.equal(layout.body.w, 300 * scale, id);
+      assert.equal(layout.widgets.length, 3, id);
       for (const { rect } of layout.widgets) {
         assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= layout.width && rect.y + rect.h <= layout.height, id);
       }
@@ -283,6 +283,7 @@ async function checkChangingBorders(page, scale) {
     assert.notEqual(shaded.layout.width, expanded.layout.width, id);
     assert.deepEqual(fitted, [400 * scale, 400 * scale], id);
     assert.deepEqual(managed.map(layout => layout.width), Array(3).fill(400 * scale), id);
+    assert.equal(managed[0].height, 240 * scale, id);
     assert.ok(managed[1].height < managed[0].height, id);
     assert.deepEqual(managed[2], managed[0], id);
   }
