@@ -94,6 +94,28 @@ the same. One matching surface cannot confirm the rest of the menu.
 Compare a fresh first selection with the same scheme after a switch before
 treating a retained pattern as part of the scheme.
 
+## What can be reused across selections?
+
+In a [controlled System 7 comparison](../research/menu-observations/2026-12-29-controlled/README.md)
+the same target acquired different divider periods depending on the
+previous scheme. The target's selected text color appeared in both cases.
+Measure the title, command and divider separately. Record both the initial
+selection and the route to a later state. A menu that looks partly old
+does not by itself identify a particular cache or a faulty image decoder.
+
+The [divider sampling draft](./engine/menu-divider.md) covers a fresh
+selection. On two solid menu surfaces a clear mask bit at a visible end
+matched the paper while the repeat stayed in place. The frame can still
+hide outer columns. Keep sampling the image separate from deciding where
+the frame clips it.
+
+The same study measured both device colors and displayed patches.
+A 256-entry palette can agree exactly with a prior measurement while
+most requested RGB16 triples are absent from its lookup table. Check
+the exact source keys before reusing a [display profile](./display-profile.md).
+A successful isolated image conversion cannot establish coverage of
+every resource in a scheme.
+
 ## What this means for Scriptoscope
 
 The [browser example](../menu-bar-experiment.md) leaves command state, labels,
