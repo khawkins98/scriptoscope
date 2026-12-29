@@ -7,7 +7,7 @@ import { parseResourceFork } from '../../tools/theme-loader/resource-fork.js';
 import { contrastRatio, encodeCicn, encodeCinf, Raster, writeResourceFork } from '../../tools/theme-author/index.js';
 
 // Change only the menu resources in a first-party archive. All meaningful
-// palette samples are hidden. The divider has distinct ends and a clear cell.
+// palette samples are hidden. Divider channels are either zero or full intensity.
 function menuFixture(kind) {
   const entries = parseResourceFork(readFileSync('authoring/schemes/scriptoscope/scheme.rsrc'))
     .filter(e => e.id < -12288 || e.id > -12235);
@@ -19,27 +19,62 @@ function menuFixture(kind) {
     .swatch(1, 0, '#00f').swatch(2, 1, '#ff0').swatch(6, 3, '#00f'));
   if (kind !== 'absent') icon(-12272, new Raster(8, 4).set(0, 0, '#f00')
     .swatch(1, 0, '#fff').swatch(2, 1, '#00f').swatch(6, 3, '#fff'));
+  function divider(art, cornerSize, tile) {
+    icon(-12235, art);
+    entries.push({ type: 'cinf', id: -12235, data: encodeCinf({
+      cornerSize, sideThickness: 1, tileSides: Number(tile),
+    }) });
+  }
   if (kind === 'tile' || kind === 'extend') {
     const stripe = new Raster(7, 2);
     ['#00f', '#fff', '#f00', null, '#0f0', '#ff0', '#f0f'].forEach((color, x) => stripe.vline(x, 0, 2, color));
-    icon(-12235, stripe);
-    entries.push({ type: 'cinf', id: -12235, data: encodeCinf({
-      cornerSize: 2, sideThickness: 1, tileSides: Number(kind === 'tile'),
-    }) });
+    divider(stripe, 2, kind === 'tile');
+  } else if (kind === 'masked') {
+    const stripe = new Raster(11, 3);
+    ['#000', '#0f0', '#00f', '#ff0', '#f00', '#000', '#0f0', '#00f', '#f0f', '#f00', '#ff0']
+      .forEach((color, x) => stripe.vline(x, 0, 3, color));
+    for (const y of [0, 2]) stripe.swatch(1, y, '#0f0').swatch(8, y, '#f0f');
+    divider(stripe, 3, true);
+  } else if (kind === 'empty' || kind.startsWith('overlap')) {
+    const colors = ['#f00', '#0f0', '#00f', '#ff0', '#f0f'];
+    if (kind === 'empty') colors.push('#000');
+    const stripe = new Raster(colors.length, 3);
+    colors.forEach((color, x) => stripe.vline(x, 0, 3, color));
+    stripe.set(3, 1, '#000').set(3, 2, '#0f0');
+    divider(stripe, 3, kind !== 'overlap-extend');
   }
   return Buffer.from(writeResourceFork(entries));
 }
 
 async function checkDivider(rule, kind, scale, width, backdrop) {
   const { rgba, width: w, height: h } = decodePng(await rule.screenshot());
-  assert.deepEqual([w, h], [width * scale, 2 * scale]);
+  const height = ['tile', 'extend', 'absent'].includes(kind) ? 2 : 3;
+  assert.deepEqual([w, h], [width * scale, height * scale]);
+  function expected(x, y) {
+    if (kind === 'absent') return y === 0 ? 'ff0000' : '0000ff';
+    if (kind === 'empty' || kind.startsWith('overlap')) {
+      // End placement and the M = 0 fallback are host choices.
+      const column3 = ['ffff00', '000000', '00ff00'][y];
+      if (x < 3) return ['ff0000', '00ff00', '0000ff'][x];
+      if (kind === 'empty') return x < width - 2 ? column3 : ['ff00ff', '000000'][x - width + 2];
+      if (x >= width - 3) return ['0000ff', column3, 'ff00ff'][x - width + 3];
+      return kind === 'overlap-tile' ? backdrop : column3;
+    }
+    if (kind === 'masked') {
+      // The middle row is an opaque control for both masked ends.
+      if (x < 3) return ['000000', y === 1 ? '00ff00' : backdrop, '0000ff'][x];
+      if (x >= width - 3) return [y === 1 ? 'ff00ff' : backdrop, 'ff0000', 'ffff00'][x - width + 3];
+      return ['ffff00', 'ff0000', '000000', '00ff00', '0000ff'][(x - 3) % 5];
+    }
+    return row[x];
+  }
   const middle = kind === 'tile' ? ['ff0000', backdrop, '00ff00'] : ['ff0000'];
   const row = ['0000ff', 'ffffff', ...Array.from({ length: width - 4 }, (_, i) => middle[i % middle.length]),
     'ffff00', 'ff00ff'];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const pos = (y * w + x) * 4;
-    const expected = kind === 'absent' ? (y < scale ? 'ff0000' : '0000ff') : row[Math.floor(x / scale)];
-    assert.equal(Buffer.from(rgba.subarray(pos, pos + 3)).toString('hex'), expected,
+    const color = expected(Math.floor(x / scale), Math.floor(y / scale));
+    assert.equal(Buffer.from(rgba.subarray(pos, pos + 3)).toString('hex'), color,
       kind + ' at ' + scale + '×, ' + w + 'px, pixel ' + x + ',' + y);
   }
 }
@@ -259,7 +294,7 @@ for (const engine of engines) {
     // Keep the crop on the pixel grid as the open menu changes width.
     await page.addStyleTag({ content: 'nav details div { padding: 0 } nav button { height: 60px } nav hr { margin: 0 }' });
     const menu = bar.locator('details[open] div');
-    for (const kind of ['tile', 'extend', 'absent', 'invalid']) {
+    for (const kind of ['tile', 'extend', 'masked', 'empty', 'absent', 'invalid', 'overlap-extend', 'overlap-tile']) {
       const body = menuFixture(kind);
       const path = '**/authoring/schemes/scriptoscope/scheme.rsrc';
       await page.route(path, route => route.fulfill({ body }));

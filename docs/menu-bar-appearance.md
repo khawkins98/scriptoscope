@@ -45,11 +45,19 @@ repeat. Otherwise extend its first column. Preserve transparency. Scale in
 whole source pixels at 1× and 2× and adapt to the actual HTML menu width.
 Reserve space for the ends or use a safe fallback at very narrow widths.
 
-A nonpositive middle has no defined repeating interval. Use a bounded host
-approximation or plain rule for it. Never loop with a zero step. With no
-dedicated divider, use two full-width rows from the older bar at (8,4)
-and (8,5), upper first, even when equal. Keep a plain host rule when
-neither source works. A dedicated divider can coexist with older palettes.
+A five-column divider with three-column ends has no repeatable middle.
+Following the [sampling draft](./spec/engine/menu-divider.md), extend
+source column 3 (counting from zero) when untiled. When tiled, leave the
+middle transparent so the menu background shows through. The host reserves
+three columns at each end and also lets patterns show through. These are
+browser layout choices. Exact frame clipping remains unresolved.
+
+For other dividers with no positive middle, the host extends the center
+column and keeps the remaining pixels as ends. This approximation includes
+Floppies. With no dedicated divider, use two full-width rows from the older
+bar at (8,4) and (8,5), upper first, even when equal. Keep a plain host
+rule when neither source works. A dedicated divider can coexist with older
+palettes.
 
 This policy deliberately leaves edge clipping, indexed color realization,
 checker patterns, ambiguous geometry and changes carried over from an earlier

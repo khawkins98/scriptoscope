@@ -104,9 +104,11 @@ async function separator(theme, element, scale) {
   if (!pixels) return;
   const source = bufferToCanvas(pixels);
   const middle = width - 2 * corner;
-  // When the ends overlap, extend the center column and keep the rest as caps.
-  const left = middle > 0 ? corner : Math.floor(width / 2);
-  const right = middle > 0 ? corner : width - left - 1;
+  // Keep the host's center-column fallback for unmeasured geometry.
+  const measuredOverlap = width === 5 && corner === 3;
+  const fallback = middle <= 0 && !measuredOverlap;
+  const left = fallback ? Math.floor(width / 2) : corner;
+  const right = fallback ? width - left - 1 : corner;
   // Padding reserves both ends. Clip the last repeat at the content edge.
   const layers = [];
   function strip(x, w, edge, placement) {
@@ -119,7 +121,10 @@ async function separator(theme, element, scale) {
   }
   strip(0, left, 'left', 'no-repeat border-box');
   strip(width - right, right, 'right', 'no-repeat border-box');
-  strip(left, tile && middle > 0 ? middle : 1, 'left', 'repeat-x content-box');
+  // For the measured overlap, sample column 3 untiled or omit the tiled middle.
+  if (!(measuredOverlap && tile)) {
+    strip(left, tile && middle > 0 ? middle : 1, 'left', 'repeat-x content-box');
+  }
   return {
     divider: layers.join(', '),
     'divider-height': height * scale + 'px',

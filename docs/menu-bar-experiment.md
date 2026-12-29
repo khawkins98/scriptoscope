@@ -97,7 +97,8 @@ Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. The suite
 checks the catalog against the checkout, exercises every scheme at both scales,
 checks decoded icons and applied styles, and samples browser pixels for
 Reference and 1984. Generated palettes and dividers check colors under masks,
-transparent and repeated pixels, clipped repeats and fixed ends at two widths.
+masked ends, partial repeats and fixed ends at two widths. Separate cases
+cover touching and overlapping ends on two backgrounds.
 The suite also checks native commands, keyboard focus, strip actions, superseded
 loading, errors and fallback.
 
