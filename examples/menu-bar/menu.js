@@ -43,11 +43,14 @@ async function readPalette(theme, element) {
 async function readFace(theme, element) {
   const samples = element?.colorSamples;
   const fill = samples?.background?.displayRgb;
-  const ink = samples?.text?.displayRgb;
+  const face = { fill };
   // The bar itself carries no label, so it needs no ink.
-  if (!fill || (!ink && element.sourceCicnId !== -12240)) return;
-  const face = { fill, ink };
-  if (samples.embossDecision === 'present') face.shadow = samples.emboss?.displayRgb;
+  if (element?.sourceCicnId !== -12240) {
+    face.ink = samples?.text?.displayRgb;
+    if (samples?.embossDecision === 'present') face.shadow = samples.emboss?.displayRgb;
+    if (!face.ink) return;
+  }
+  if (!fill) return;
 
   const { width, height, slice, bodyPattern } = element;
   const corner = slice?.corner;
@@ -102,7 +105,8 @@ export async function readMenu(theme) {
   // A scheme without its own dropdown palette borrows the bar's.
   const dropdown = elements.some(e => e.sourceCicnId === -12272) ? ordinary : normal;
   return {
-    bar: group({ bar, idle, selected }, { bar: normal.face, idle: normal.face, selected: active.face }),
+    bar: group({ bar, idle, selected },
+      { bar: normal.face && { fill: normal.face.fill }, idle: normal.face, selected: active.face }),
     menu: group({ menu, highlight }, { menu: dropdown.face, highlight: active.face }),
     divider: await readDivider(theme, paired(-12235), normal),
   };

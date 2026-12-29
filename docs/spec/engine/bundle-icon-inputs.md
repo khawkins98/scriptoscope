@@ -20,7 +20,8 @@ The option is `opaqueCicnIds`, a readonly list of signed color icon IDs.
 | --- | --- |
 | Omitted or empty | Preserve the existing loader inputs exactly. |
 | Explicit `iconBlitCicnIds: undefined` | Unchanged. That load prepares no icon blits by default, so the added IDs are the whole list. |
-| Any iterable, or null options from untyped code | Accept both at every entry point, as object spread did before. |
+| Any iterable, from untyped code | Accept it at every entry point. |
+| Null options, from untyped code | The archive loaders keep accepting them. Other entry points never did. |
 | IDs | Keep the existing order, append new IDs and ignore repetitions. |
 | Missing requested resource | Keep ordinary missing-resource behavior. Do not synthesize art. |
 | List changed after the call | No effect. Copy it before the first asynchronous suspension. A resolver copies it once, when created. |

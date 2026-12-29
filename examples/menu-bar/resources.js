@@ -1,6 +1,6 @@
 import { loadCicnBuffer, themeImageUrl } from '@khawkins98/scriptoscope';
 
-/** One unusable image shouldn't discard the rest of the desktop. */
+/** One unusable resource shouldn't discard the rest of the desktop. */
 export async function optional(label, load) {
   try {
     return await load();

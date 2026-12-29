@@ -2,6 +2,7 @@ import { loadOwnedTheme } from '@khawkins98/scriptoscope';
 import { appearanceCss } from './css.js';
 import { mountFinder, readDesktop } from './desktop.js';
 import { opaqueCicnIds } from './menu.js';
+import { optional } from './resources.js';
 
 const bar = document.querySelector('nav');
 const theme = document.querySelector('#theme');
@@ -25,7 +26,7 @@ function report() {
   describe('dropdown', sourceLabels[menu.menu.source]);
   describe('separator', sourceLabels[menu.divider.source]);
   describe('interior', body ? 'Pattern' : 'Plain');
-  describe('wallpaper', !pattern.checked ? 'Off' : tile ? 'Pattern 17' : 'Host');
+  describe('wallpaper', !pattern.checked ? 'Off' : tile ? 'Pattern' : 'Host');
   describe('icons', icons.filter(Boolean).length + ' of 6');
   describe('bevel', bevels ? 'Scheme bevels' : 'Host');
   for (const button of document.querySelectorAll('[data-action=pattern]')) {
@@ -51,8 +52,9 @@ async function prepare(owned) {
   const width = Math.max(200, Math.min(374, Math.floor(workspace.clientWidth / factor) - 60));
   try {
     const appearance = await readDesktop(owned);
-    const finder = await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide });
-    return { ...finder, appearance, css: { ...appearanceCss(appearance, factor), scale: factor } };
+    // Nothing may fail after the window mounts, or its manager would leak.
+    const css = { ...appearanceCss(appearance, factor), scale: factor };
+    return { ...await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide }), appearance, css };
   } catch (error) {
     owned?.dispose();
     throw error;
@@ -113,26 +115,6 @@ function command(action) {
   }
 }
 
-const catalog = [
-  { slug: 'reference', name: 'Reference', author: 'Scriptoscope contributors',
-    source: 'scheme.rsrc', path: '../../authoring/schemes/scriptoscope' },
-  ...await (await fetch('../../demo/themes-manifest.json')).json(),
-];
-for (const item of catalog) theme.add(new Option(item.name, item.slug));
-const requested = new URLSearchParams(location.search).get('theme');
-theme.value = catalog.some(item => item.slug === requested) ? requested : 'reference';
-theme.onchange = scale.onchange = update;
-pattern.onchange = () => { if (desktop) report(); };
-document.querySelector('footer').onclick = event => {
-  if (event.target.dataset.action) command(event.target.dataset.action);
-};
-window.addEventListener('pagehide', event => {
-  if (event.persisted) return;
-  revision++;
-  desktop?.dispose();
-});
-update();
-
 // Native disclosures and buttons own activation and Tab order.
 function close(menu) {
   menu.open = false;
@@ -150,11 +132,14 @@ bar.onpointermove = event => {
   const button = event.target.closest('button:enabled');
   if (button && event.pointerType !== 'touch' && button !== document.activeElement) button.focus({ preventScroll: true });
 };
+// Clicking a rule or an unavailable command mustn't take focus from the menu.
+bar.onmousedown = event => {
+  if (event.target.closest('details div') && !event.target.closest('button:enabled')) event.preventDefault();
+};
 bar.onkeydown = event => {
   const menu = event.target.closest('details');
-  if (!menu || !['Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  if (!menu || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
   event.preventDefault();
-  if (event.key === 'Escape') return close(menu);
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     const next = event.key === 'ArrowLeft' ? menu.previousElementSibling || bar.lastElementChild
       : menu.nextElementSibling || bar.firstElementChild;
@@ -175,3 +160,30 @@ function dismiss(event) {
 }
 document.addEventListener('pointerdown', dismiss);
 document.addEventListener('focusin', dismiss);
+document.addEventListener('keydown', event => {
+  const menu = bar.querySelector('details[open]');
+  if (menu && event.key === 'Escape') close(menu);
+});
+
+// The first-party scheme works even if the collection's catalog doesn't load.
+const catalog = [{ slug: 'reference', name: 'Reference', author: 'Scriptoscope contributors',
+  source: 'scheme.rsrc', path: '../../authoring/schemes/scriptoscope' }];
+theme.onchange = scale.onchange = update;
+pattern.onchange = () => { if (desktop) report(); };
+document.querySelector('footer').onclick = event => {
+  if (event.target.dataset.action) command(event.target.dataset.action);
+};
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  revision++;
+  desktop?.dispose();
+});
+catalog.push(...await optional('Scheme catalog', async () => {
+  const response = await fetch('../../demo/themes-manifest.json');
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}) ?? []);
+for (const item of catalog) theme.add(new Option(item.name, item.slug));
+const requested = new URLSearchParams(location.search).get('theme');
+theme.value = catalog.some(item => item.slug === requested) ? requested : 'reference';
+update();

@@ -19,22 +19,45 @@ function contrast(a, b) {
 
 const readable = (ink, paper) => contrast(ink, paper) >= 4.5;
 
-/** A color moved away from another, no further than legibility needs. */
-function separate(color, from) {
-  const end = luminance(color) > luminance(from) ? white : black;
-  for (let step = 0; step <= 20; step++) {
+/** A color moved toward an end, no further than legibility against another needs. */
+function separate(color, from, ...ends) {
+  for (const end of ends) for (let step = 0; step <= 20; step++) {
     const moved = color.map((v, i) => Math.round(v + (end[i] - v) * step / 20));
     if (readable(moved, from)) return moved;
   }
 }
 
-/** Whether nearly all of a pattern leaves the ink readable. */
-function carries({ pixels: { data } }, ink) {
-  let failures = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (!readable(ink, data.subarray(i, i + 3))) failures++;
-  }
-  return failures <= data.length / 4 * .1;
+/** Whether nearly all of these colors leave the ink readable. */
+function carries(colors, ink) {
+  return colors.filter(color => !readable(ink, color)).length <= colors.length * .1;
+}
+
+function* patternColors({ pixels: { data } }) {
+  for (let i = 0; i < data.length; i += 4) yield data.subarray(i, i + 3);
+}
+
+// Where lettering sits in each role, in source pixels.
+const label = { idle: [7, 20], selected: [7, 20], menu: [15, 16], highlight: [15, 16] };
+
+/** Border art that reaches behind a label, one list for each kind of column. */
+function artBehindLabel(role, { pixels, corner }, patterned) {
+  const [inset, height] = label[role];
+  // CSS shrinks a border that is taller than its box.
+  const edge = Math.min(corner, height / 2), ratio = corner / edge;
+  const near = Array.from({ length: Math.max(0, Math.floor(edge) - inset) }, (_, i) => Math.floor((inset + i) * ratio));
+  const columns = [[corner], near, near.map(x => pixels.width - 1 - x)];
+  return columns.map(xs => xs.flatMap(x => {
+    const colors = [];
+    for (let y = 3; y < height - 3; y++) {
+      // A pattern shows through in place of the painted center.
+      if (patterned && x >= corner && x < pixels.width - corner && y >= edge && y < height - edge) continue;
+      const row = y < edge ? Math.floor(y * ratio)
+        : y >= height - edge ? pixels.height - corner + Math.floor((y - height + edge) * ratio) : corner;
+      const rgba = pixels.getPixel(x, row);
+      if (rgba?.[3] === 255) colors.push(rgba.slice(0, 3));
+    }
+    return colors;
+  }));
 }
 
 /** An unavailable command sits halfway between ink and paper, as a Mac with a
@@ -44,40 +67,56 @@ function dimmed(ink, paper) {
   return ink.map((v, i) => Math.round(255 * (((v / 255) ** gamma + (paper[i] / 255) ** gamma) / 2) ** (1 / gamma)));
 }
 
+/** Settle one label's colors: keep the scheme's own where they already read. */
+function legible(role, face) {
+  let { fill, ink, shadow, pattern, border } = face;
+  if (!pattern) {
+    ink = separate(ink, fill, luminance(ink) > luminance(fill) ? white : black) ?? ink;
+    // Border art was painted around this fill, so only a bare one can move.
+    if (!border) fill = separate(fill, ink, ...(luminance(fill) > luminance(ink) ? [white, black] : [black, white]));
+  }
+  const papers = [pattern ? [...patternColors(pattern)] : [fill], ...(border ? artBehindLabel(role, border, !!pattern) : [])];
+  const outline = papers.every(colors => carries(colors, ink)) ? undefined
+    : [fill, shadow, black, white].find(color => color && readable(ink, color));
+  const drop = shadow && rgb(shadow) !== rgb(fill) && readable(ink, shadow) ? shadow : undefined;
+  return { fill, ink, outline, drop, pattern, border };
+}
+
 function tileCss({ url, width, height }, scale) {
   return `url("${url}") 0 0 / ${width * scale}px ${height * scale}px`;
 }
 
-function faceCss(role, { fill, ink, shadow, pattern, border }, scale) {
-  const css = {};
+function faceCss(role, { fill, ink, outline, drop, pattern, border }, scale) {
+  const css = { [role + '-tile']: pattern ? tileCss(pattern, scale) : rgb(fill) };
   if (border) {
     const { pixels, corner, tile } = border;
     css[role] = `url("${bufferToCanvas(pixels).toDataURL()}") ${corner} ${pattern ? '' : 'fill'} / ${
       corner * scale}px ${tile ? 'repeat' : 'stretch'}`;
   }
-  let outline;
-  if (ink) {
-    css[role + '-dim'] = rgb(dimmed(ink, fill));
-    if (pattern) {
-      // Clear the pattern around each letter, in the scheme's own paper if possible.
-      if (!carries(pattern, ink)) {
-        outline = [fill, shadow, black, white].find(color => color && readable(ink, color));
-      }
-    } else {
-      // Keep the scheme's ink where it can work. Failing that, adjust its paper.
-      const moved = separate(ink, fill);
-      if (moved) ink = moved;
-      else if (!border) fill = separate(fill, ink);
-      else outline = [black, white].find(color => readable(ink, color));
-    }
-    css[role + '-ink'] = rgb(ink);
-    const drop = shadow && rgb(shadow) !== rgb(fill) && readable(ink, shadow) && shadow;
-    const offsets = outline ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] : [];
-    const shadows = offsets.map(([x, y]) => `${x * scale}px ${y * scale}px ${rgb(outline)}`);
-    if (drop) shadows.unshift(`${scale}px ${scale}px ${rgb(drop)}`);
-    if (shadows.length) css[role + '-shadow'] = shadows.join(', ');
+  if (!ink) return css;
+  css[role + '-ink'] = rgb(ink);
+  const around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+  const shadows = [...(drop ? [[1, 1, drop]] : []), ...(outline ? around.map(([x, y]) => [x, y, outline]) : [])];
+  if (shadows.length) {
+    css[role + '-shadow'] = shadows.map(([x, y, color]) => `${x * scale}px ${y * scale}px ${rgb(color)}`).join(', ');
   }
-  css[role + '-tile'] = pattern ? tileCss(pattern, scale) : rgb(fill);
+  return css;
+}
+
+function facesCss({ bar, menu }, scale) {
+  const faces = { ...bar.faces, ...menu.faces };
+  for (const role in label) if (faces[role]) faces[role] = legible(role, faces[role]);
+  const { menu: paper, highlight } = faces;
+  // The highlight shows keyboard focus, so it can't look like its menu.
+  const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 24);
+  if (highlight && !highlight.border && !highlight.pattern && alike(highlight.fill, paper.fill)) {
+    faces.highlight = { fill: paper.ink, ink: paper.fill };
+  }
+  const css = Object.assign({}, ...Object.entries(faces).map(([role, face]) => faceCss(role, face, scale)));
+  if (paper) css['menu-dim'] = rgb(dimmed(paper.ink, paper.fill));
+  // Border artwork brings its own outlines.
+  if (paper?.border) css['menu-frame'] = '0px';
+  if (faces.bar?.border) css['bar-line'] = '0px';
   return css;
 }
 
@@ -118,13 +157,7 @@ function dividerCss(divider, scale) {
 }
 
 export function appearanceCss({ menu, pattern, bevels }, scale) {
-  const css = dividerCss(menu.divider, scale);
-  for (const [role, face] of Object.entries({ ...menu.bar.faces, ...menu.menu.faces })) {
-    Object.assign(css, faceCss(role, face, scale));
-  }
-  // Border artwork brings its own outlines.
-  if (menu.menu.faces.menu?.border) css['menu-frame'] = '0px';
-  if (menu.bar.faces.bar?.border) css['bar-line'] = '0px';
+  const css = { ...facesCss(menu, scale), ...dividerCss(menu.divider, scale) };
   if (pattern) css.desktop = tileCss(pattern, scale);
   if (bevels) {
     [css.module, css.pressed] = bevels.map(pixels => `url("${bufferToCanvas(pixels).toDataURL()}")`);

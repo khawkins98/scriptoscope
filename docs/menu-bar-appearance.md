@@ -33,18 +33,19 @@ Distinguish artwork, sampled colors and host defaults in the appearance panel.
 Labels need at least 4.5 to 1 contrast. Depart from the scheme as little as
 that allows, in this order.
 
-1. Keep authored ink that already reads. On a pattern that means at least
-   nine tenths of its pixels.
-2. On a solid color, move the ink away from its paper just far enough. If
-   the ink is already black or white, move the paper instead.
-3. On a pattern, or a solid center inside border artwork, outline each
-   letter by one source pixel. Prefer the sampled paper color, then the
-   authored shadow, then black or white.
+1. Keep authored ink that already reads against the solid color, or against
+   nine tenths of a pattern's pixels. Apply the same test to border artwork
+   that reaches behind the letters.
+2. On a solid color, move the ink away from its paper just far enough. If no
+   ink in that direction works, move the paper instead. Border artwork is
+   drawn around its paper, so leave that paper alone.
+3. Otherwise outline each letter by one source pixel. Prefer the sampled
+   paper color, then the authored shadow, then black or white.
 
 Add the authored shadow one source pixel down and right only when distinct,
 available and compatible with readability. An unavailable command uses the
-midpoint of ink and paper at a 1.8 display gamma, with no shadow. This
-approximates the [observed gray](./research/menu-observations/2026-12-29/README.md#disabled-text-and-the-graphics-device).
+midpoint of the ink and paper on screen at a 1.8 display gamma, with no
+shadow. This approximates the [observed gray](./research/menu-observations/2026-12-29/README.md#disabled-text-and-the-graphics-device).
 It isn't the original calculation. Do not infer a historical font from
 these choices.
 
@@ -56,8 +57,9 @@ the last row of the bar. Border artwork brings its own outline, so draw one
 only when it is absent.
 
 Show one highlight per menu. Hover moves focus to a command, and the highlight
-marks both. Never let the highlight match the menu. Focused titles get a
-dotted outline. In forced colors, use the system highlight.
+marks both. If a solid highlight matches the menu, swap the menu's ink and
+paper. Focused titles get a dotted outline. In forced colors, draw menu edges,
+separators and pressed buttons with system colors.
 
 ## Separators
 

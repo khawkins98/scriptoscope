@@ -15,7 +15,7 @@ nav { display: flex; padding-inline: calc(12 * var(--u)); background: var(--bar-
 nav::after { content: ""; position: absolute; inset: auto 0 0; height: var(--bar-line, var(--u)); background: black; }
 details { position: relative; }
 summary { display: flex; align-items: center; padding-inline: calc(7 * var(--u)); cursor: pointer;
-  height: calc(20 * var(--u)); background: var(--idle-tile, transparent);
+  min-height: calc(20 * var(--u)); background: var(--idle-tile, transparent);
   border-image: var(--idle); color: var(--idle-ink, black); text-shadow: var(--idle-shadow, none); }
 /* A separate layer avoids subpixel smoothing, which blurs a bitmap font. */
 summary { will-change: transform; }
@@ -36,7 +36,7 @@ nav button[aria-pressed=true]::before { content: ""; position: absolute; left: c
   border: solid; border-width: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; }
 nav button:focus { outline: none; background: var(--highlight-tile, navy);
   border-image: var(--highlight); color: var(--highlight-ink, white); text-shadow: var(--highlight-shadow, none); }
-nav button:disabled { color: var(--menu-dim, #808080); text-shadow: none; cursor: default; }
+nav button:disabled { color: var(--menu-dim, #808080); text-shadow: none; pointer-events: none; }
 /* Hover moves focus, so a menu has one highlight. Titles need a separate mark. */
 summary:focus { outline: none; }
 summary:focus-visible span { outline: var(--u) dotted currentColor; outline-offset: var(--u); }
@@ -90,6 +90,7 @@ output { background: white; border: 1px solid black; padding: 3px 7px; font-size
 @media (pointer: coarse) {
   nav button { min-height: max(40px, calc(16 * var(--u))); }
   summary { min-width: 44px; justify-content: center; }
+  details:not([open]) summary::after { content: ""; position: absolute; inset: 0 0 min(0px, 20 * var(--u) - 40px); }
 }
 @media (max-width: 850px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 24px; }
@@ -104,6 +105,11 @@ output { background: white; border: 1px solid black; padding: 3px 7px; font-size
   details div { left: 4px; max-width: calc(100vw - 14px); box-sizing: border-box; }
   nav button { white-space: normal; }
 }
+/* Forced colors drop shadows and painted backgrounds. Restore edges and state. */
 @media (forced-colors: active) {
-  nav button:focus, details[open] summary { outline: 2px solid Highlight; outline-offset: -2px; }
+  nav::after { height: 0; border-bottom: 1px solid CanvasText; }
+  details div { outline: 1px solid CanvasText; }
+  hr { height: 0; padding: 0; background: none; border-top: 1px solid CanvasText; margin-block: calc(8 * var(--u)) calc(8 * var(--u) - 1px); }
+  nav button:disabled { color: GrayText; }
+  nav button:focus, details[open] summary, footer button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

@@ -18,6 +18,7 @@ Open [1984](http://127.0.0.1:8000/examples/menu-bar/?theme=1984) or
 - Close the Finder window to see its commands become unavailable.
 - Drag, resize or shade the Finder window. Use **File → Reset position**
   to retrieve it. Changing scheme or scale starts a fresh window preview.
+  A closed window stays closed.
 - The strip steps through schemes, toggles the desktop pattern and reopens
   Finder. **Host only** clears the scheme. Try **Platinum 8** to see a
   palette-based menu with a themed window and partial icon set.
@@ -105,8 +106,9 @@ These gaps remain.
   without border artwork. We don't know which color supplies it.
 - **1990.** Finder dithers unavailable commands and parts of the divider.
   The browser uses solid colors.
-- **Slimes, Platinum 8 and 1984.** The browser adjusts colors that fall
-  below 4.5 to 1 contrast. Finder doesn't.
+- **Legibility.** The browser adjusts low-contrast colors in Slimes,
+  Platinum 8, 1984 and 1991 evolution. It outlines letters over artwork in
+  Animals, Monkey Paradise, 1984, 1990 and 1991 evolution. Finder does neither.
 - **Lettering.** Charcoal 12 stands in for the system font. Matching the
   width of a few words doesn't make the glyphs identical.
 - **Not compared.** The right and bottom edges of a menu, submenus,
@@ -129,6 +131,7 @@ Install the Playwright browsers with `npx playwright install chromium firefox we
 Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. CI runs it
 with `--chromium-only`. The suite
 checks the catalog against the checkout, exercises every scheme at both scales,
+checks that replaced desktops release their images and listeners,
 checks decoded icons and applied styles, and samples browser pixels for
 Reference and 1984. Generated palettes and dividers check colors under masks,
 masked ends, partial repeats and fixed ends at two widths. Separate cases
