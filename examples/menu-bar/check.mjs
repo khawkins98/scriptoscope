@@ -1,7 +1,48 @@
 // From the checkout root after npm run build. No live server required.
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
+import { decodePng } from '../../scripts/lib/png-decode.mjs';
+import { parseResourceFork } from '../../tools/theme-loader/resource-fork.js';
+import { contrastRatio, encodeCicn, encodeCinf, Raster, writeResourceFork } from '../../tools/theme-author/index.js';
+
+// Change only the menu resources in a first-party archive. All meaningful
+// palette samples are hidden. The divider has distinct ends and a clear cell.
+function menuFixture(kind) {
+  const entries = parseResourceFork(readFileSync('authoring/schemes/scriptoscope/scheme.rsrc'))
+    .filter(e => e.id < -12288 || e.id > -12235);
+  const icon = (id, art) => entries.push({ type: 'cicn', id, data: encodeCicn(art) });
+  icon(-12288, new Raster(20, 8).set(0, 0, '#f00')
+    .swatch(8, 1, '#0ff').swatch(8, 2, '#0f0').swatch(8, 3, '#0ff')
+    .swatch(8, 4, '#f00').swatch(8, 5, '#00f'));
+  icon(-12287, new Raster(kind === 'invalid' ? 9 : 8, 4).set(0, 0, '#f00')
+    .swatch(1, 0, '#00f').swatch(2, 1, '#ff0').swatch(6, 3, '#00f'));
+  if (kind !== 'absent') icon(-12272, new Raster(8, 4).set(0, 0, '#f00')
+    .swatch(1, 0, '#fff').swatch(2, 1, '#00f').swatch(6, 3, '#fff'));
+  if (kind === 'tile' || kind === 'extend') {
+    const stripe = new Raster(7, 2);
+    ['#00f', '#fff', '#f00', null, '#0f0', '#ff0', '#f0f'].forEach((color, x) => stripe.vline(x, 0, 2, color));
+    icon(-12235, stripe);
+    entries.push({ type: 'cinf', id: -12235, data: encodeCinf({
+      cornerSize: 2, sideThickness: 1, tileSides: Number(kind === 'tile'),
+    }) });
+  }
+  return Buffer.from(writeResourceFork(entries));
+}
+
+async function checkDivider(rule, kind, scale, width) {
+  const { rgba, width: w, height: h } = decodePng(await rule.screenshot());
+  assert.deepEqual([w, h], [width * scale, 2 * scale]);
+  const middle = kind === 'tile' ? ['ff0000', 'ffffff', '00ff00'] : ['ff0000'];
+  const row = ['0000ff', 'ffffff', ...Array.from({ length: width - 4 }, (_, i) => middle[i % middle.length]),
+    'ffff00', 'ff00ff'];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const pos = (y * w + x) * 4;
+    const expected = kind === 'absent' ? (y < scale ? 'ff0000' : '0000ff') : row[Math.floor(x / scale)];
+    assert.equal(Buffer.from(rgba.subarray(pos, pos + 3)).toString('hex'), expected,
+      kind + ' at ' + scale + '×, ' + w + 'px, pixel ' + x + ',' + y);
+  }
+}
 
 const engines = process.argv.includes('--webkit') ? [webkit] : [chromium, firefox];
 for (const engine of engines) {
@@ -87,11 +128,12 @@ for (const engine of engines) {
     const expected = {
       bar: 'reference 1138 1984 animals beos-r503 crayon-os floppies monkey-paradise windows-31 windows-95',
       menu: 'reference 1138 1984 1990 animals beos-r503 crayon-os evolution monkey-paradise windows-31 windows-95',
-      divider: 'reference 1138 1984 1990 animals apple-lisa beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
       body: 'reference 1984 1990 animals crayon-os dolphin-som evolution floppies monkey-paradise',
       desktop: 'reference 1138 1984 1990 animals apple-lisa beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
       hostStrip: 'apple-lisa crayon-os slimes',
     };
+    const colorRules = ['apple-platinum-2', 'black-platinum', 'platinum-8', 'slimes', 'system7-nostalgia-silver'];
+    const panel = () => page.locator('#titles, #dropdown, #separator').allTextContents();
     const catalog = await theme.locator('option').evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
     const dirs = readdirSync('themes', { withFileTypes: true }).filter(d => d.isDirectory());
     assert.deepEqual(catalog.toSorted(), ['reference', ...dirs.map(d => d.name)].sort());
@@ -114,7 +156,10 @@ for (const engine of engines) {
           return {
             bar: border('nav') && border('details[open] summary') && border('details:not([open]) summary'),
             menu: border('details[open] div') && border('nav button:focus'),
-            divider: style('hr').backgroundImage !== 'none',
+            focus: style('nav button:focus').outlineStyle,
+            ruleHeight: document.querySelector('hr').offsetHeight,
+            labels: ['details:not([open]) summary span', 'nav [data-action=reset] span'].map(selector =>
+              [style(selector).color, style(selector).backgroundColor]),
             body: getComputedStyle(content).backgroundImage !== 'none',
             desktop: style('body').backgroundImage !== 'none',
             hostStrip: style('footer button').backgroundImage === 'none',
@@ -123,6 +168,26 @@ for (const engine of engines) {
         });
         for (const [role, ids] of Object.entries(expected)) {
           assert.equal(result[role], ids.split(' ').includes(id), id + ' ' + role);
+        }
+        const [titles, dropdown, divider] = await panel();
+        if (divider !== 'Host') {
+          const height = { '1138': 5, '1990': 7, animals: 7, 'apple-lisa': 5, 'crayon-os': 3,
+            'dolphin-som': 4, evolution: 4, floppies: 6, 'monkey-paradise': 7 }[id] ?? 2;
+          assert.equal(result.ruleHeight, height * scale, id + ' separator height');
+        }
+        if (id === 'floppies') assert.ok(['Artwork', 'Host'].includes(divider));
+        else assert.equal(divider, colorRules.includes(id) ? 'Colors' : 'Artwork', id);
+        assert.deepEqual([titles, dropdown], [result.bar, result.menu].map(art => art ? 'Artwork' : 'Colors'), id);
+        assert.notEqual(result.focus, 'none', id);
+        if (['animals', 'monkey-paradise', 'crayon-os'].includes(id)) {
+          for (const [ink, paper] of result.labels) {
+            const rgb = color => color.match(/[0-9.]+/g).map(Number);
+            const [r, g, b, alpha = 1] = rgb(paper);
+            for (const bg of [0, 255]) {
+              const backing = [r, g, b].map(v => v * alpha + bg * (1 - alpha));
+              assert.ok(contrastRatio(rgb(ink), backing) >= 4.5, id + ' patterned label ' + ink + ' on ' + paper);
+            }
+          }
         }
         const count = { reference: 0, 'apple-platinum-2': 0, 'system7-nostalgia-silver': 0,
           'platinum-8': 5, slimes: 3 }[id] ?? 6;
@@ -151,7 +216,9 @@ for (const engine of engines) {
     await done();
     assert.equal(await theme.inputValue(), '1984');
     await theme.selectOption('platinum-8');
-    await ready('Host menu bar');
+    await done();
+    assert.deepEqual(await panel(), ['Colors', 'Colors', 'Colors']);
+    assert.doesNotMatch(await page.locator('[role=status]').textContent(), /Host menu bar/);
     assert.equal(await bar.evaluate(n => getComputedStyle(n).borderImageSource), 'none');
     await file.focus();
     await page.evaluate(() => {
@@ -163,6 +230,7 @@ for (const engine of engines) {
     });
     await page.evaluate(() => window.pending);
     await ready('Host appearance');
+    assert.deepEqual(await panel(), ['Host', 'Host', 'Host']);
     await focus('File');
     assert.equal((await bar.boundingBox()).height, 40);
     assert.equal(await bar.evaluate(n => getComputedStyle(n).borderImageSource), 'none');
@@ -180,6 +248,42 @@ for (const engine of engines) {
     await key('Tab');
     await focus('View');
     assert.equal(await bar.locator('[open]').count(), 0);
+    await key('Escape');
+    // Keep the crop on the pixel grid as the open menu changes width.
+    await page.addStyleTag({ content: 'nav details div { padding: 0 } nav button { height: 60px } nav hr { margin: 0 }' });
+    const menu = bar.locator('details[open] div');
+    for (const kind of ['tile', 'extend', 'absent', 'invalid']) {
+      const body = menuFixture(kind);
+      const path = '**/authoring/schemes/scriptoscope/scheme.rsrc';
+      await page.route(path, route => route.fulfill({ body }));
+      await theme.selectOption('reference');
+      await done();
+      if (kind === 'invalid') {
+        await ready('Host menu bar');
+        assert.deepEqual(await panel(), ['Host', 'Host', 'Colors']);
+      } else for (const scale of [1, 2]) {
+        await page.locator('#scale').selectOption(String(scale));
+        await done();
+        assert.deepEqual(await panel(), ['Colors', 'Colors', kind === 'absent' ? 'Colors' : 'Artwork']);
+        await file.click();
+        await key('ArrowDown');
+        const cyan = [0, 255, 255];
+        assert.deepEqual(await snapshot(scale), [[0, 0, 255], cyan, cyan]);
+        const ink = await bar.locator('summary span, details[open] button span')
+          .evaluateAll(labels => labels.map(n => getComputedStyle(n).color));
+        const normal = kind === 'absent' ? 'rgb(0, 0, 0)' : 'rgb(0, 0, 255)';
+        // Selected File and Open Finder, two ordinary commands, idle View.
+        assert.deepEqual(ink, ['rgb(255, 255, 0)', 'rgb(255, 255, 0)', normal, normal, 'rgb(0, 0, 0)']);
+        for (const width of [155, 171]) {
+          await menu.evaluate((el, width) => { el.style.width = width + 'px'; }, width * scale);
+          await checkDivider(menu.locator('hr'), kind, scale, width);
+        }
+        await key('Escape');
+      }
+      await page.unroute(path);
+      await theme.selectOption('');
+      await done();
+    }
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'commands, replacement, host fallback and Tab passed');
   } finally {
