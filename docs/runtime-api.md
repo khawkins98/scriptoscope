@@ -128,8 +128,8 @@ pixel editor at 2× takes `{ width: 380, height: 174, scale: 2 }`. Keep those
 inputs while shaded. Feeding the decorated outer size back as content size
 adds the frame again on every repaint.
 
-For a host that needs CSS padding around its content, use the expanded
-snapshot from the matching theme, state and scale.
+For a host that needs CSS padding around its content, use the snapshot of
+the frame you are about to show.
 
 ```ts
 if (layout) {
@@ -143,9 +143,37 @@ if (layout) {
 With a slotted editor the renderer already positions the content. Skip the
 extra padding in that case.
 
-A future Classicy adapter can map these roles to its own commands and retain
-control of focus and stacking without duplicating theme selection or layout.
-See [#695](https://github.com/khawkins98/scriptoscope/issues/695).
+Read the borders again after every paint. They depend on the scheme and the
+window type, and some schemes use different borders when shaded. For the same
+content width, 1138's document frame is one pixel narrower when shaded. An
+empty title makes a Platinum 8 titled utility two pixels shorter. A
+measurement saved from another paint can leave the frame at the wrong size.
+
+If your host fixes the **outer width**, render once, then correct the content
+width if the frame missed the target. This works for top-titled windows,
+expanded or shaded. Correct the height the same way when expanded, and let the
+shaded height follow the frame.
+
+```ts
+import { getWindowGeometry, renderWindow, type RenderWindowOptions, type ThemeInput } from '@khawkins98/scriptoscope/renderer';
+
+async function renderAtOuterWidth(theme: ThemeInput, options: RenderWindowOptions, outerWidth: number) {
+  let frame = await renderWindow(theme, { ...options, width: outerWidth });
+  const { width, body, scale } = getWindowGeometry(frame)!;
+  const borders = (width - body.w) / scale;
+  if (borders) frame = await renderWindow(theme, { ...options, width: outerWidth - borders });
+  return frame;
+}
+```
+
+`outerWidth` is in native pixels, before `scale`. Check the final geometry
+before showing it, because a window can be too narrow for its borders and
+buttons. `WindowManager.setOuterSize` does this fitting for managed windows.
+
+The [Classicy demo](https://github.com/khawkins98/classicy-scriptoscope) maps
+these roles to Classicy's own commands while Classicy keeps control of focus
+and stacking. Follow-up work for external hosts is tracked in
+[#711](https://github.com/khawkins98/scriptoscope/issues/711).
 
 Thanks to Robbie Byrd and the [Classicy contributors](https://github.com/robbiebyrd/classicy).
 Their [appearance packages](https://classicy.ing/docs/appearance-packages/writing-a-package)
