@@ -36,25 +36,39 @@ function* patternColors({ pixels: { data } }) {
   for (let i = 0; i < data.length; i += 4) yield data.subarray(i, i + 3);
 }
 
-// Where lettering sits in each role, in source pixels.
-const label = { idle: [7, 20], selected: [7, 20], menu: [15, 16], highlight: [15, 16] };
+// Where lettering sits in each role, in source pixels: the inset from the side,
+// the height of the painted box, and the rows that letters cross. Border art
+// surrounds a whole menu, so its first, middle and last commands all differ.
+const label = {
+  idle: { inset: 7, height: 20, bands: [[3, 17]] },
+  selected: { inset: 7, height: 20, bands: [[3, 17]] },
+  menu: { inset: 16, height: 66, bands: [[4, 14], [20, 30], [52, 62]] },
+  highlight: { inset: 15, height: 16, bands: [[3, 13]] },
+};
 
-/** Border art that reaches behind a label, one list for each kind of column. */
-function artBehindLabel(role, { pixels, corner }, patterned) {
-  const [inset, height] = label[role];
+/** Border art that reaches behind a label, one list for each part of the box. */
+function artBehindLabel(role, { pixels, corner, tile }, patterned) {
+  const { inset, height, bands } = label[role];
   // CSS shrinks a border that is taller than its box.
   const edge = Math.min(corner, height / 2), ratio = corner / edge;
+  const middle = pixels.height - 2 * corner;
+  function sourceRow(y) {
+    if (y < edge) return Math.floor(y * ratio);
+    if (y >= height - edge) return pixels.height - corner + Math.floor((y - height + edge) * ratio);
+    return corner + (tile ? Math.floor((y - edge) * ratio) % middle : Math.floor((y - edge) / (height - 2 * edge) * middle));
+  }
   const near = Array.from({ length: Math.max(0, Math.floor(edge) - inset) }, (_, i) => Math.floor((inset + i) * ratio));
-  const columns = [[corner], near, near.map(x => pixels.width - 1 - x)];
-  return columns.map(xs => xs.flatMap(x => {
+  const center = Array.from({ length: pixels.width - 2 * corner }, (_, i) => corner + i);
+  const columns = [center, near, near.map(x => pixels.width - 1 - x)];
+  return bands.flatMap(([top, bottom]) => columns.map(xs => {
     const colors = [];
-    for (let y = 3; y < height - 3; y++) {
+    for (let y = top; y < bottom; y++) {
       // A pattern shows through in place of the painted center.
-      if (patterned && x >= corner && x < pixels.width - corner && y >= edge && y < height - edge) continue;
-      const row = y < edge ? Math.floor(y * ratio)
-        : y >= height - edge ? pixels.height - corner + Math.floor((y - height + edge) * ratio) : corner;
-      const rgba = pixels.getPixel(x, row);
-      if (rgba?.[3] === 255) colors.push(rgba.slice(0, 3));
+      if (patterned && xs === center && y >= edge && y < height - edge) continue;
+      for (const x of xs) {
+        const rgba = pixels.getPixel(x, sourceRow(y));
+        if (rgba?.[3] === 255) colors.push(rgba.slice(0, 3));
+      }
     }
     return colors;
   }));
@@ -110,7 +124,8 @@ function facesCss({ bar, menu }, scale) {
   // The highlight shows keyboard focus, so it can't look like its menu.
   const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 24);
   if (highlight && !highlight.border && !highlight.pattern && alike(highlight.fill, paper.fill)) {
-    faces.highlight = { fill: paper.ink, ink: paper.fill };
+    const fill = !alike(paper.ink, paper.fill) ? paper.ink : readable(black, paper.fill) ? black : white;
+    faces.highlight = legible('highlight', { fill, ink: paper.fill });
   }
   const css = Object.assign({}, ...Object.entries(faces).map(([role, face]) => faceCss(role, face, scale)));
   if (paper) css['menu-dim'] = rgb(dimmed(paper.ink, paper.fill));

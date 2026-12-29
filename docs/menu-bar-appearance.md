@@ -35,7 +35,7 @@ that allows, in this order.
 
 1. Keep authored ink that already reads against the solid color, or against
    nine tenths of a pattern's pixels. Apply the same test to border artwork
-   that reaches behind the letters.
+   that reaches behind the letters in any command.
 2. On a solid color, move the ink away from its paper just far enough. If no
    ink in that direction works, move the paper instead. Border artwork is
    drawn around its paper, so leave that paper alone.
@@ -58,7 +58,7 @@ only when it is absent.
 
 Show one highlight per menu. Hover moves focus to a command, and the highlight
 marks both. If a solid highlight matches the menu, swap the menu's ink and
-paper. Focused titles get a dotted outline. In forced colors, draw menu edges,
+paper, then make the result readable by the same rules. Focused titles get a dotted outline. In forced colors, draw menu edges,
 separators and pressed buttons with system colors.
 
 ## Separators

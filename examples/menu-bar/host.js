@@ -165,7 +165,7 @@ document.addEventListener('keydown', event => {
   if (menu && event.key === 'Escape') close(menu);
 });
 
-// The first-party scheme works even if the collection's catalog doesn't load.
+// The first-party scheme doesn't wait for the collection's catalog.
 const catalog = [{ slug: 'reference', name: 'Reference', author: 'Scriptoscope contributors',
   source: 'scheme.rsrc', path: '../../authoring/schemes/scriptoscope' }];
 theme.onchange = scale.onchange = update;
@@ -178,12 +178,21 @@ window.addEventListener('pagehide', event => {
   revision++;
   desktop?.dispose();
 });
-catalog.push(...await optional('Scheme catalog', async () => {
+for (const { name, slug } of catalog) theme.add(new Option(name, slug));
+theme.value = 'reference';
+update();
+const collection = await optional('Scheme catalog', async () => {
   const response = await fetch('../../demo/themes-manifest.json');
   if (!response.ok) throw new Error('HTTP ' + response.status);
-  return response.json();
-}) ?? []);
-for (const item of catalog) theme.add(new Option(item.name, item.slug));
+  const list = await response.json();
+  if (!Array.isArray(list)) throw new Error('not a list of schemes');
+  return list;
+}) ?? [];
+catalog.push(...collection);
+for (const { name, slug } of collection) theme.add(new Option(name, slug));
 const requested = new URLSearchParams(location.search).get('theme');
-theme.value = catalog.some(item => item.slug === requested) ? requested : 'reference';
-update();
+// Honor a link to one scheme, unless the visitor has already chosen another.
+if (theme.value === 'reference' && collection.some(item => item.slug === requested)) {
+  theme.value = requested;
+  update();
+}

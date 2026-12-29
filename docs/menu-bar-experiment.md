@@ -108,7 +108,7 @@ These gaps remain.
   The browser uses solid colors.
 - **Legibility.** The browser adjusts low-contrast colors in Slimes,
   Platinum 8, 1984 and 1991 evolution. It outlines letters over artwork in
-  Animals, Monkey Paradise, 1984, 1990 and 1991 evolution. Finder does neither.
+  Animals, Monkey Paradise, 1990 and 1991 evolution. Finder does neither.
 - **Lettering.** Charcoal 12 stands in for the system font. Matching the
   width of a few words doesn't make the glyphs identical.
 - **Not compared.** The right and bottom edges of a menu, submenus,

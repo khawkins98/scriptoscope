@@ -81,7 +81,7 @@ async function checkDivider(rule, kind, scale, width, backdrop) {
 
 const rgb = color => color.match(/[0-9.]+/g).slice(0, 3).map(Number);
 
-async function open(browser, options) {
+async function open(browser, options, query = '', first = 'Reference') {
   const context = await browser.newContext({ viewport: { width: 720, height: 480 }, ...options });
   const page = await context.newPage();
   // Count the image URLs and document listeners that outlive their desktop.
@@ -118,11 +118,13 @@ async function open(browser, options) {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route =>
     route.fulfill({ path: '.' + new URL(route.request().url()).pathname }));
-  await page.goto('http://localhost/examples/menu-bar/index.html');
+  await page.goto('http://localhost/examples/menu-bar/index.html' + query);
   const bar = page.locator('nav');
   const theme = page.locator('#theme');
   const ready = text => page.getByRole('status').filter({ hasText: text }).first().waitFor();
-  await ready('Reference');
+  await ready(first);
+  // The catalog may arrive after the first scheme.
+  await page.waitForFunction(() => document.querySelector('#theme').length > 2);
   return {
     context, page, errors, bar, theme, ready,
     file: bar.locator('summary').first(),
@@ -431,6 +433,15 @@ async function policy(browser, name) {
       return [bar.source, menu.source, menu.faces?.menu?.shadow];
     };
     return {
+      // A swapped highlight must read too, even over paper that can't move.
+      swaps: [[200, 150], [160, 150], [150, 150], [90, 100], [20, 0]].map(([ink, fill]) => {
+        const paper = { fill: [fill, fill, fill], ink: [ink, ink, ink], border: { ...border, pixels: solid(9, 9, [fill, fill, fill]) } };
+        return css(paper, { fill: paper.fill, ink: black });
+      }),
+      band: css({ fill: white, ink: black, border: { corner: 6, tile: true, pixels: (p => {
+        p.fillRect({ x: 7, y: 0, w: 7, h: 6 }, ...black, 255); return p; })(solid(20, 20, white)) } }),
+      tall: css({ fill: white, ink: black, border: { corner: 17, tile: true, pixels: (p => {
+        for (let y = 5; y < 17; y += 2) p.fillRect({ x: 0, y, w: 40, h: 1 }, ...black, 255); return p; })(solid(40, 40, white)) } }),
       dark: css({ fill: black, ink: black }), gray: css({ fill: gray, ink: gray }),
       twins: css({ fill: white, ink: black }, { fill: white, ink: black }),
       // Lime and cyan are equally bright, yet plainly different.
@@ -462,6 +473,12 @@ async function policy(browser, name) {
   }
   assert.equal(results.pushed['menu-ink'], 'rgb(255 255 255)');
   assert.deepEqual([results.twins['highlight-tile'], results.twins['highlight-ink']], ['rgb(0 0 0)', 'rgb(255 255 255)']);
+  for (const css of results.swaps) {
+    assert.ok(contrastRatio(rgb(css['highlight-ink']), rgb(css['highlight-tile'])) >= 4.5, 'swapped label');
+    assert.ok(Math.abs(rgb(css['highlight-tile'])[0] - rgb(css['menu-tile'])[0]) >= 24, 'swapped highlight');
+  }
+  assert.ok(outlined(results.band), 'art past the first middle column');
+  assert.ok(outlined(results.tall), 'art taller than half a command');
   assert.equal(results.hues['highlight-tile'], 'rgb(0 255 255)');
   assert.ok(!outlined(results.covered), 'a pattern hides the painted center');
   assert.ok(outlined(results.patterned) && results.patterned['menu-shadow'].endsWith('2px 2px rgb(255 255 255)'));
@@ -493,30 +510,58 @@ async function policy(browser, name) {
 }
 
 async function environments(browser, name) {
-  // Without its catalog the page still runs the first-party scheme.
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.route('http://localhost/**', route => {
-    const { pathname } = new URL(route.request().url());
-    return pathname.endsWith('themes-manifest.json') ? route.fulfill({ status: 404 }) : route.fulfill({ path: '.' + pathname });
-  });
-  await page.goto('http://localhost/examples/menu-bar/index.html');
-  await page.getByRole('status').filter({ hasText: 'Reference' }).waitFor();
-  await page.locator('summary').first().focus();
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await page.locator(':focus').textContent(), 'Open Finder');
-  await context.close();
+  // A missing, malformed or silent catalog doesn't hold up the first-party scheme.
+  await Promise.all([{ status: 404 }, { json: { error: 1 } }, undefined].map(async answer => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('http://localhost/**', route => {
+      const { pathname } = new URL(route.request().url());
+      if (!pathname.endsWith('themes-manifest.json')) return route.fulfill({ path: '.' + pathname });
+      if (answer) return route.fulfill(answer);
+    });
+    await page.goto('http://localhost/examples/menu-bar/index.html?theme=1984');
+    await page.getByRole('status').filter({ hasText: 'Reference' }).waitFor();
+    await page.locator('footer [data-action=next]').click();
+    assert.equal(await page.locator('#theme').inputValue(), 'reference');
+    await page.locator('summary').first().focus();
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.locator(':focus').textContent(), 'Open Finder');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }));
+  // A link opens its scheme once the catalog arrives.
+  const linked = await open(browser, {}, '?theme=1984', '1984');
+  assert.equal(await linked.theme.inputValue(), '1984');
+  await linked.context.close();
 
   if (name !== 'webkit') {
-    const forced = await open(browser, { forcedColors: 'active' });
+    // Slimes has no pressed bevel to show the state by itself.
+    const forced = await open(browser, { forcedColors: 'active' }, '?theme=slimes', 'slimes');
     await forced.file.click();
     await forced.key('ArrowDown');
     const edges = await forced.page.evaluate(() => {
       const style = selector => getComputedStyle(document.querySelector(selector));
       return [style('details[open] div').outlineStyle, style('hr').borderTopStyle, style('nav button:focus').outlineStyle,
-        style('footer [aria-pressed=true]').outlineStyle, style('footer [data-action=show]').outlineStyle];
+        style('footer [aria-pressed=true]').outlineStyle];
     });
-    assert.deepEqual(edges, ['solid', 'solid', 'solid', 'solid', 'none']);
+    assert.deepEqual(edges, ['solid', 'solid', 'solid', 'none']);
+    // Pressed and focused must each show, alone and together.
+    const looks = [];
+    for (const on of [false, true]) {
+      await forced.page.locator('#pattern').setChecked(on);
+      for (const action of ['show', 'next']) {
+        await forced.page.locator(`footer [data-action=${action}]`).focus();
+        await forced.key(action === 'next' ? 'Tab' : 'ArrowRight');
+        // Computed styles don't show what forced colors paint, so read a pixel.
+        const button = forced.page.locator('footer [data-action=pattern]');
+        const { rgba, width } = decodePng(await button.screenshot());
+        const pos = (5 * width + 5) * 4;
+        looks.push(rgba.subarray(pos, pos + 3).join() + await button.evaluate(n => getComputedStyle(n).outlineStyle));
+      }
+    }
+    assert.equal(new Set(looks).size, 4, 'strip states ' + looks);
     await forced.context.close();
   }
   if (name === 'chromium') {
@@ -530,7 +575,7 @@ async function environments(browser, name) {
     assert.ok(rows.every(height => height >= 40), 'touch rows ' + rows);
     await touch.context.close();
   }
-  console.log(name, 'missing catalog, forced colors and touch passed');
+  console.log(name, 'catalog failures, forced colors and touch passed');
 }
 
 // Expectations describe this bounded host policy, not classic Mac fidelity.

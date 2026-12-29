@@ -111,5 +111,7 @@ output { background: white; border: 1px solid black; padding: 3px 7px; font-size
   details div { outline: 1px solid CanvasText; }
   hr { height: 0; padding: 0; background: none; border-top: 1px solid CanvasText; margin-block: calc(8 * var(--u)) calc(8 * var(--u) - 1px); }
   nav button:disabled { color: GrayText; }
-  nav button:focus, details[open] summary, footer button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  nav button:focus, details[open] summary { outline: 2px solid Highlight; outline-offset: -2px; }
+  footer button[aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; text-shadow: none; }
+  footer button:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px; }
 }
