@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { matchesRegistry, packageName, pagesReady, registryVersion, resolveReleaseTag, selectReleaseGate, validateRelease, verifyCandidate, waitForRegistry } from './npm-release.mjs';
+import { matchesRegistry, packageName, pagesReady, registryVersion, resolveReleaseTag, selectReleaseGate, validateRelease, verifyCandidate, waitForLatest, waitForRegistry } from './npm-release.mjs';
 
 test('release identity rejects a mismatched tag, version constant or example dependency', () => {
   const manifest = { name: packageName, version: '0.10.0', publishConfig: { access: 'public' } };
@@ -67,6 +67,28 @@ test('publication propagation retries are bounded and never hide wrong bytes or 
   await assert.rejects(() => waitForRegistry(expected, { fetcher: async () => ({ ok: true, json: async () => ({ ...expected, dist: { integrity: 'wrong' } }) }), sleep }), /integrity/);
   await assert.rejects(() => waitForRegistry(expected, { fetcher: async () => ({ ok: false, status: 503 }), sleep }), /503/);
   assert.equal(waits, 0);
+});
+
+test('publication and promotion each get ten minutes to propagate by default', async () => {
+  const expected = { name: packageName, version: '0.10.0' };
+  for (const wait of [
+    options => waitForRegistry(expected, { fetcher: async () => ({ status: 404 }), ...options }),
+    options => waitForLatest('0.10.0', async () => '0.9.0', options),
+  ]) {
+    let waited = 0;
+    await assert.rejects(() => wait({ sleep: async ms => { waited += ms; } }), /bounded retries/);
+    assert.equal(waited, 600_000);
+  }
+});
+
+test('promotion retries an old version but not a failed install', async () => {
+  const versions = ['0.9.0', '0.9.0', '0.10.0'];
+  let waits = 0;
+  const sleep = async () => { waits++; };
+  await waitForLatest('0.10.0', async () => versions.shift(), { sleep });
+  assert.deepEqual([versions.length, waits], [0, 2]);
+  await assert.rejects(() => waitForLatest('0.10.0', async () => { throw new Error('install failed'); }, { sleep }), /install failed/);
+  assert.equal(waits, 2);
 });
 
 test('Pages requires matching latest plus a completed successful promotion, not prepare/next', async () => {
