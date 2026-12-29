@@ -49,7 +49,9 @@ function iconGrid(icons) {
   grid.append(...folders.map(([, label], i) => {
     const item = document.createElement('figure');
     const caption = document.createElement('figcaption');
-    caption.textContent = label;
+    const name = document.createElement('span');
+    name.textContent = label;
+    caption.append(name);
     item.title = icons[i]?.title ?? 'Host placeholder';
     item.append(icons[i]?.img ?? document.createElement('span'), caption);
     return item;

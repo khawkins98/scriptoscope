@@ -52,11 +52,13 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; pa
 #workspace > .icons { margin: 36px 28px; background: white; height: calc(192 * var(--u)); width: calc(374 * var(--u));
   max-width: calc(100% - 58px); border: 1px solid; }
 figure { margin: 0; display: grid; justify-items: center; align-content: start; gap: calc(3 * var(--u)); }
-figure img, figure span { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
-figure span { background: linear-gradient(#a9cfef, #6ea3d1); box-shadow: inset 0 0 0 1px black;
-  clip-path: polygon(0 10%, 40% 10%, 50% 24%, 100% 24%, 100% 90%, 0 90%); }
-figure:last-child span { background: #ccc; clip-path: polygon(16% 12%, 84% 12%, 74% 94%, 26% 94%); }
-figcaption { background: white; color: black; padding: 0 calc(3 * var(--u)); max-width: calc(96 * var(--u)); text-align: center; }
+figure img, figure > span { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+figure > span { background: 0 0 / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cpath d='M3 6h11v3h15v18H3z'/%3E%3Cpath fill='%239cf' d='M4 7h9v3h15v16H4z'/%3E%3Cpath fill='%23def' d='M4 11h24v1H5v14H4z'/%3E%3C/svg%3E"); }
+figure:last-child > span { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cpath d='M13 3h6v2h5v3h-1v21H9V8H8V5h5z'/%3E%3Cpath fill='%23ccc' d='M14 4h4v1h-4zM9 6h14v1H9zM10 8h12v20H10z'/%3E%3Cpath fill='%23777' d='M13 10h1v16h-1zM16 10h1v16h-1zM19 10h1v16h-1z'/%3E%3C/svg%3E"); }
+figcaption { max-width: calc(96 * var(--u)); text-align: center; }
+/* Each line gets its own paper, so a wrapped name doesn't sit in a wide box. */
+figcaption span { background: white; color: black; padding: 0 calc(3 * var(--u));
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 aside, footer div { background: #ddd; border: 1px solid black;
   box-shadow: inset 1px 1px white, inset -1px -1px #999, 1px 1px black; }
@@ -80,7 +82,7 @@ footer { position: fixed; bottom: 12px; display: flex; flex-wrap: wrap; align-it
 footer div { display: flex; padding: 2px 8px 2px 3px; border-left: 0; border-radius: 0 6px 6px 0; }
 footer button { border: 0; width: calc(40 * var(--u)); height: calc(26 * var(--u)); font-size: calc(13 * var(--u));
   background: var(--module, #eee) center/100% 100%; color: black; text-shadow: 0 0 2px white, 1px 1px white, -1px -1px white; }
-footer button:active, footer button[aria-pressed=true] { background-image: var(--pressed, none); }
+footer button:active, footer button[aria-pressed=true] { background-color: #bbb; background-image: var(--pressed, none); }
 footer button:focus-visible { outline: 2px solid black; box-shadow: 0 0 0 4px white; z-index: 1; }
 output { background: white; border: 1px solid black; padding: 3px 7px; font-size: 12px; }
 

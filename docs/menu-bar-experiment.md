@@ -95,7 +95,7 @@ their colors differ from the browser's by design.
 | Measure | Result |
 | --- | --- |
 | Command rows and text columns | Close Window covers columns 26–114 and rows 71–79 in both, wherever a plain background allows the measurement. |
-| Divider rows | Same rows in 18 schemes. Windows 3.1 follows its later first-selection capture, one row higher than the survey. |
+| Divider rows | Same rows in 16 schemes at the sampled column. Textured menus in Crayon OS and 1990 prevent an exact count. Windows 3.1 follows its later first-selection capture, one row above the survey. |
 | Divider ends | The menu outline hides the first source column and the last two. |
 | Outline | The left edge falls on the same column in all 19. |
 
