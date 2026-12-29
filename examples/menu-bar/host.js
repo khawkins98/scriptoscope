@@ -1,4 +1,5 @@
 import { loadOwnedTheme } from '@khawkins98/scriptoscope';
+import { paletteIds } from './faces.js';
 import { prepareDesktop } from './desktop.js';
 
 const bar = document.querySelector('nav');
@@ -15,11 +16,15 @@ function describe(id, text) {
   document.getElementById(id).textContent = text;
 }
 
+function menuBarLabel(css) {
+  return css.bar || css.idle || css.selected ? 'Artwork' : css['bar-tile'] ? 'Colors' : 'Host';
+}
+
 function report() {
   const { css, body, count } = desktop;
-  describe('titles', css.bar ? 'Scheme' : 'Host');
-  describe('dropdown', css.menu ? 'Scheme' : 'Host');
-  describe('separator', css.divider ? 'Scheme' : 'Host');
+  describe('titles', menuBarLabel(css));
+  describe('dropdown', css.menu || css.highlight ? 'Artwork' : css['menu-tile'] ? 'Colors' : 'Host');
+  describe('separator', css['divider-ends'] ? 'Artwork' : css.divider ? 'Colors' : 'Host');
   describe('interior', body ? 'Pattern' : 'Plain');
   describe('wallpaper', !pattern.checked ? 'Off' : css.desktop ? 'Pattern 17' : 'Host');
   describe('icons', count + ' of 6');
@@ -39,7 +44,9 @@ async function update() {
   let owned, candidate, failed = false;
   status.textContent = 'Loading…';
   try {
-    if (entry) owned = await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, { source: entry.source });
+    if (entry) owned = await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, {
+      source: entry.source, extraIconBlitCicnIds: paletteIds,
+    });
     if (request !== revision) return;
     candidate = await prepareDesktop(owned, factor, hide);
   } catch (error) {
@@ -62,8 +69,9 @@ async function update() {
   previous?.dispose();
   report();
   describe('credit', entry ? [entry.author, entry.year].filter(Boolean).join(' · ') : 'No scheme');
+  const appearance = menuBarLabel(desktop.css);
   status.textContent = !entry ? 'Host appearance' : failed ? 'Load failed · host appearance'
-    : entry.name + (desktop.css.bar ? ' · experimental artwork' : ' · Host menu bar');
+    : entry.name + ' · ' + (appearance === 'Host' ? 'Host menu bar' : 'experimental ' + appearance.toLowerCase());
 }
 
 function command(action) {
