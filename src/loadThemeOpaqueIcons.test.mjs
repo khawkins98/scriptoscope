@@ -75,6 +75,10 @@ for (const [bundle, archive] of [[loadTheme, loadKaleidoscopeScheme], [loadOwned
       [{ iconBlitCicnIds: [extra] }, [extra]],
       [{ iconBlitCicnIds: [], opaqueCicnIds: [extra] }, [extra]],
       [{ iconBlitCicnIds: [other], opaqueCicnIds: [extra, other] }, [extra, other]],
+      [{ iconBlitCicnIds: undefined }, []],
+      [{ iconBlitCicnIds: undefined, opaqueCicnIds: [extra] }, [extra]],
+      [{ opaqueCicnIds: new Set([extra]) }, [engine, extra]],
+      [null, [engine]],
     ]) {
       const theme = await archive(fork, options);
       try { assert.deepEqual(prepared(theme), expected, JSON.stringify(options)); } finally { theme.dispose?.(); }
