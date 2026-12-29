@@ -45,7 +45,7 @@ async function update() {
   status.textContent = 'Loading…';
   try {
     if (entry) owned = await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, {
-      source: entry.source, extraIconBlitCicnIds: paletteIds,
+      source: entry.source, opaqueCicnIds: paletteIds,
     });
     if (request !== revision) return;
     candidate = await prepareDesktop(owned, factor, hide);

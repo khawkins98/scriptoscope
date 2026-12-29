@@ -6,6 +6,7 @@ import { Raster, encodeCicn, writeResourceFork } from '../tools/theme-author/ind
 const { loadOwnedTheme, loadTheme } = await import('./loadTheme.ts');
 const { themeView } = await import('./ownedTheme.ts');
 const { loadKaleidoscopeScheme, loadOwnedKaleidoscopeScheme } = await import('./loadKaleidoscopeScheme.ts');
+const { createThemeResolver, createOwnedThemeResolver } = await import('./declarative/theme.ts');
 
 const engine = -8272, extra = -135, mono = 46, other = 47, missing = 48;
 const fork = writeResourceFork([engine, extra, mono, other].map(id => ({
@@ -19,19 +20,22 @@ function elements(theme) {
 function prepared(theme) {
   return [...elements(theme)].filter(([, e]) => e.iconBlit).map(([id]) => id).sort((a, b) => a - b);
 }
+function serveFork(t) {
+  const fetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = fetch; });
+  globalThis.fetch = async () => new Response(fork);
+}
 
 for (const [bundle, archive] of [[loadTheme, loadKaleidoscopeScheme], [loadOwnedTheme, loadOwnedKaleidoscopeScheme]]) {
-  test(bundle.name + ' snapshots extra icon requests per load and keeps the engine defaults', async t => {
-    const fetch = globalThis.fetch;
-    t.after(() => { globalThis.fetch = fetch; });
-    globalThis.fetch = async () => new Response(fork);
+  test(bundle.name + ' snapshots opaque icon requests per load and keeps the engine defaults', async t => {
+    serveFork(t);
     const options = { source: 'scheme.rsrc', meta: { name: 'Swatches' } };
     const base = await bundle('/base', options);
     t.after(() => base.dispose?.());
     assert.deepEqual(prepared(base), [engine]);
 
     const ids = [extra, extra, mono, missing];
-    const pending = bundle('/sample/', { ...options, base, extraIconBlitCicnIds: ids, yieldBetweenStages: true });
+    const pending = bundle('/sample/', { ...options, base, opaqueCicnIds: ids, yieldBetweenStages: true });
     ids.splice(0, ids.length, other);
     const result = await pending;
     t.after(() => result.dispose?.());
@@ -56,16 +60,51 @@ for (const [bundle, archive] of [[loadTheme, loadKaleidoscopeScheme], [loadOwned
       await assert.rejects(result.imageUrl(iconBlit.unmaskedAsset), { name: 'AbortError' });
       await themeView(base).asset(elements(base).get(engine).asset).pixels();
     }
-    for (const opts of [{}, { extraIconBlitCicnIds: [] }, { extraIconBlitCicnIds: [missing] }]) {
+    for (const opts of [{}, { opaqueCicnIds: [] }, { opaqueCicnIds: [missing] }]) {
       const later = await bundle('/sample', { ...options, ...opts });
       try { assert.deepEqual(prepared(later), [engine]); } finally { later.dispose?.(); }
     }
   });
 
-  test(archive.name + ' retains explicit replacement semantics', async () => {
-    for (const ids of [[], [extra]]) {
-      const theme = await archive(fork, { iconBlitCicnIds: ids });
-      try { assert.deepEqual(prepared(theme), ids); } finally { theme.dispose?.(); }
+  test(archive.name + ' adds opaque icons to the defaults or an explicit replacement', async () => {
+    for (const [options, expected] of [
+      [{}, [engine]],
+      [{ opaqueCicnIds: [] }, [engine]],
+      [{ opaqueCicnIds: [extra] }, [engine, extra]],
+      [{ iconBlitCicnIds: [] }, []],
+      [{ iconBlitCicnIds: [extra] }, [extra]],
+      [{ iconBlitCicnIds: [], opaqueCicnIds: [extra] }, [extra]],
+      [{ iconBlitCicnIds: [other], opaqueCicnIds: [extra, other] }, [extra, other]],
+    ]) {
+      const theme = await archive(fork, options);
+      try { assert.deepEqual(prepared(theme), expected, JSON.stringify(options)); } finally { theme.dispose?.(); }
     }
+  });
+
+  test(archive.name + ' copies the opaque icon list before it yields', async () => {
+    const ids = [extra];
+    // A Blob is read asynchronously, so the list changes while the load is pending.
+    const pending = archive(new Blob([fork]), { opaqueCicnIds: ids });
+    ids.splice(0, 1, other);
+    const theme = await pending;
+    try { assert.deepEqual(prepared(theme), [engine, extra]); } finally { theme.dispose?.(); }
+  });
+}
+
+for (const create of [createThemeResolver, createOwnedThemeResolver]) {
+  test(create.name + ' applies its opaque icon list to every bundle and the base', async t => {
+    serveFork(t);
+    const ids = [extra];
+    const themes = ['base', 'sample'].map(slug => ({ slug, name: slug, source: 'scheme.rsrc', meta: { name: slug } }));
+    const resolver = create({ baseSlug: 'base', themes, opaqueCicnIds: ids });
+    t.after(() => resolver.dispose());
+    ids.splice(0, 1, other);
+    const theme = await resolver.load('sample');
+    assert.deepEqual(prepared(theme), [engine, extra]);
+    assert.deepEqual(prepared(theme.base), [engine, extra]);
+
+    const plain = create({ themes });
+    t.after(() => plain.dispose());
+    assert.deepEqual(prepared(await plain.load('sample')), [engine]);
   });
 }

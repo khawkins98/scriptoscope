@@ -260,15 +260,17 @@ If your catalog already includes that complete sidecar, pass it as `ThemeEntry.m
 ### Read colors behind an icon mask
 
 Some schemes store palette samples in transparent cells. Canvas export can
-lose their RGB values. Pass `extraIconBlitCicnIds` to `loadTheme` or
-`loadOwnedTheme` with the signed color icon IDs you need. The loader
-copies the list when called and adds it to that load’s engine requests.
+lose their RGB values. Pass `opaqueCicnIds` with the signed color icon IDs
+you need. The bundle loaders, the archive loaders for dropped files and
+both theme resolvers accept it. Each copies the list when called and adds
+it to the icons the engine already prepares. A resolver applies its list to
+every bundle it loads.
 For an icon deeper than one bit, look for `element.iconBlit?.unmaskedAsset`
 on the matching chrome element. Use the normal asset for visible artwork.
 
 ```js
 const theme = await loadOwnedTheme('/themes/slimes', {
-  source: 'scheme.sit', extraIconBlitCicnIds: [-12288],
+  source: 'scheme.sit', opaqueCicnIds: [-12288],
 });
 try {
   const bar = Object.values(theme.source.manifest.chromeElements)
@@ -285,8 +287,9 @@ try {
 
 Import the three functions from `@khawkins98/scriptoscope`. Request only
 the icons you need because each companion requires an extra raster. Missing
-icons and one-bit icons have no opaque companion. The lower-level archive
-decoders keep their existing `iconBlitCicnIds` replacement option.
+icons and one-bit icons have no opaque companion. The archive loaders also
+keep `iconBlitCicnIds`, which replaces the engine's own list. Prefer
+`opaqueCicnIds` unless you mean to drop those defaults.
 
 ### Title fitting and errors
 
