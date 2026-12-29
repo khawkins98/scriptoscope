@@ -30,10 +30,10 @@ function menuFixture(kind) {
   return Buffer.from(writeResourceFork(entries));
 }
 
-async function checkDivider(rule, kind, scale, width) {
+async function checkDivider(rule, kind, scale, width, backdrop) {
   const { rgba, width: w, height: h } = decodePng(await rule.screenshot());
   assert.deepEqual([w, h], [width * scale, 2 * scale]);
-  const middle = kind === 'tile' ? ['ff0000', 'ffffff', '00ff00'] : ['ff0000'];
+  const middle = kind === 'tile' ? ['ff0000', backdrop, '00ff00'] : ['ff0000'];
   const row = ['0000ff', 'ffffff', ...Array.from({ length: width - 4 }, (_, i) => middle[i % middle.length]),
     'ffff00', 'ff00ff'];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -281,9 +281,13 @@ for (const engine of engines) {
         const normal = kind === 'absent' ? 'rgb(0, 0, 0)' : 'rgb(0, 0, 255)';
         // Selected File and Open Finder, two ordinary commands, idle View.
         assert.deepEqual(ink, ['rgb(255, 255, 0)', 'rgb(255, 255, 0)', normal, normal, 'rgb(0, 0, 0)']);
-        for (const width of [155, 171]) {
-          await menu.evaluate((el, width) => { el.style.width = width + 'px'; }, width * scale);
-          await checkDivider(menu.locator('hr'), kind, scale, width);
+        // The transparent cell must reveal both backdrops as the menu resizes.
+        for (const [width, backdrop] of [[155, 'ffffff'], [171, '00ffff']]) {
+          await menu.evaluate((el, [width, color]) => {
+            el.style.width = width + 'px';
+            el.style.backgroundColor = color === 'ffffff' ? '' : '#' + color;
+          }, [width * scale, backdrop]);
+          await checkDivider(menu.locator('hr'), kind, scale, width, backdrop);
         }
         await key('Escape');
       }
