@@ -199,6 +199,7 @@ async function main(command, directory = '.tmp/npm-release') {
     });
     return;
   }
+  assert.equal(command, 'registry-smoke', 'Unhandled release command');
   await waitForRegistry(candidate);
   const target = join(directory, 'registry');
   await mkdir(target, { recursive: true });

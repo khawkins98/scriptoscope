@@ -116,7 +116,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       RELEASE_SHA: ${{ needs.validate.outputs.sha }}
       CANDIDATE_INTEGRITY: ${{ needs.candidate.outputs.integrity }}
