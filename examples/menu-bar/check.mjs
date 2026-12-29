@@ -33,8 +33,8 @@ for (const engine of engines) {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0);
         const sample = x => [...ctx.getImageData(x, 10 * scale, 1, 1).data].slice(0, 3);
-        const [file, edit] = nav.querySelectorAll('summary');
-        return [file, edit].map(el => sample(Math.round(el.getBoundingClientRect().x + 6 * scale)))
+        const [file, view] = nav.querySelectorAll('summary');
+        return [file, view].map(el => sample(Math.round(el.getBoundingClientRect().x + 6 * scale)))
           .concat([sample(img.width - 16 * scale)]);
       }, { image, scale });
     };
@@ -58,6 +58,15 @@ for (const engine of engines) {
         await key('ArrowRight');
         await focus('View');
         assert.equal(await bar.locator('details[open] summary').textContent(), 'View');
+        if (scale === 2) {
+          await page.setViewportSize({ width: 375, height: 640 });
+          const menu = await bar.locator('details[open] div').boundingBox();
+          assert.ok(menu.x + menu.width <= 375);
+          // A shrink-to-fit menu used to wrap labels one letter per line.
+          assert.ok(await bar.locator('details[open] button span').evaluateAll(labels =>
+            labels.every(label => label.getClientRects().length <= 3)));
+          await page.setViewportSize({ width: 720, height: 480 });
+        }
         await key('ArrowDown');
         await focus('Previous scheme');
         await key('ArrowUp');

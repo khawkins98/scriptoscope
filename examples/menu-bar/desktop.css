@@ -57,11 +57,13 @@ footer button { border: 0; width: calc(40px * var(--scale)); height: calc(26px *
 footer button:active { background-image: var(--pressed, none); transform: translateY(1px); }
 output { background: white; padding: 3px 6px; font-size: 12px; }
 @media (max-width: 850px) {
+  html { scroll-padding-bottom: 100px; }
   main { grid-template-columns: 1fr; padding-bottom: 95px; }
   aside { margin: 0; max-width: 410px; }
   #workspace { height: 360px; }
-  details div { max-width: 60vw; }
-  nav button { white-space: normal; overflow-wrap: anywhere; }
+  details div { box-sizing: border-box; width: max-content; max-width: 60vw;
+    max-height: calc(100dvh - 60px); overflow: auto; }
+  nav button { white-space: normal; overflow-wrap: anywhere; padding-inline: .65em; }
   footer { gap: 3px; }
   footer button { max-width: 22vw; }
 }
