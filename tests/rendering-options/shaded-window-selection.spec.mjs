@@ -100,7 +100,7 @@ for (const mode of ['source', 'built']) {
       for (const [type, slugs] of Object.entries(have)) out.evidence[type] = [slugs.size, pixels[type]?.size ?? 0, size[type]?.size ?? 0];
       return out;
     });
-    await attachObservations(info, 'shaded-window-selection', `${mode}-case-1`, { mode, ...result });
+    await attachObservations(info, 'shaded-window-selection', `${mode}-case-1`, { mode, result });
     // 19 schemes x 9 types x 2 states x 2 titles. Every combination is one of the three outcomes.
     expect(BUNDLED).toHaveLength(18);
     expect([result.cases, result.variant, result.popup, result.expandedArtwork]).toEqual([684, 184, 52, 448]);
