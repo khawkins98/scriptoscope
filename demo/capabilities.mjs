@@ -219,8 +219,11 @@ async function assets() {
 
 async function schemeMenu() {
   const states = [['Normal', {}], ['Pressed', { pressed: true }], ['Disabled', { disabled: true }]];
-  const [menu, ...popups] = await Promise.all([readMenuAppearance(theme),
-    ...states.map(([, state]) => composePopupButton(theme, { label: 'Choose a view', minWidth: 144, ...state }))]);
+  const [menu, ...popups] = await Promise.all([readMenuAppearance(theme), ...states.map(async ([name, state]) => {
+    const label = `Pop-up button · ${name.toLowerCase()}`;
+    try { return sample(label, await composePopupButton(theme, { label: 'Choose a view', minWidth: 144, ...state })); }
+    catch (error) { return sample(label, null, `Failed: ${error}`); }
+  })]);
   if (disposed) return;
   const name = themes.find(t => t.slug === slug)?.name ?? slug;
   const picture = document.createElement('div');
@@ -231,7 +234,7 @@ async function schemeMenu() {
   picture.innerHTML = `<div class="cap-menu-bar"><span class="cap-menu-open">File</span><span>Edit</span><span>View</span></div>
     <div class="cap-menu-panel"><span>New</span><span class="cap-menu-highlight">Open…</span><hr><span class="cap-menu-dim">Close</span></div>`;
   $('scheme-menu').replaceChildren(picture);
-  $('scheme-popups').replaceChildren(...states.map(([name], i) => sample(`Pop-up button · ${name.toLowerCase()}`, popups[i])));
+  $('scheme-popups').replaceChildren(...popups);
   const origin = { artwork: 'scheme artwork', colors: 'scheme colors', none: 'none, so this page\'s own' };
   $('scheme-menu-result').textContent = `Menu bar: ${origin[menu.bar.source]} · Dropdown: ${origin[menu.dropdown.source]} · Divider: ${origin[menu.divider.source]}`
     + (menu.issues.length ? ` · ${menu.issues.length} unusable resource${menu.issues.length > 1 ? 's' : ''}` : '');

@@ -171,6 +171,7 @@ the part of an open button that its menu covers.
 | One-piece button | 6 | 83,470 | 0 |
 
 - **Label.** In all 19 schemes the word “name” covers the same pixels relative to its button.
+  With the control inactive, the word can't be seen in Windows 95 or 1984.
   Slimes and 1991 evolution show the shadow one pixel right and down.
 - **Both kinds of art.** BeOS has both. Kaleidoscope drew the sections.
 - **Crayon OS.** It has no arrow section and no pressed glyph. The text section

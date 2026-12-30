@@ -47,6 +47,18 @@ function hide() {
 // The scheme draws each closed select. The native control keeps its list, keys and name.
 const selects = { theme, scale };
 const choice = select => select.selectedOptions[0].text;
+// The panel is never narrower than this beside the window, so one face fits both layouts.
+const chooserWidth = 240;
+
+/** Use the faces that show the current choice and fit the panel. A cropped one would lose its arrow. */
+function dressSelects() {
+  for (const [id, select] of Object.entries(selects)) {
+    const [face] = desktop?.appearance.popups?.[id] ?? [];
+    const fits = face && desktop.labels[id] === choice(select) && face.width <= select.parentElement.clientWidth;
+    if (fits) select.dataset.face = desktop.labels[id];
+    else delete select.dataset.face;
+  }
+}
 
 /** Prepare everything for one scheme off screen. Takes ownership of the theme. */
 async function prepare(owned) {
@@ -56,7 +68,7 @@ async function prepare(owned) {
   const labels = Object.fromEntries(Object.entries(selects).map(([id, select]) => [id, choice(select)]));
   try {
     const appearance = await readDesktop(owned, {
-      theme: { label: labels.theme, minWidth: theme.parentElement.clientWidth }, scale: { label: labels.scale } });
+      theme: { label: labels.theme, minWidth: chooserWidth }, scale: { label: labels.scale } });
     // Nothing may fail after the window mounts, or its manager would leak.
     const css = { ...appearanceCss(appearance, factor), scale: factor };
     return { ...await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide }), appearance, css, labels };
@@ -71,7 +83,7 @@ async function update() {
   const entry = catalog.find(item => item.slug === theme.value);
   let candidate, failed = false;
   // A face shows one choice. Until its replacement is ready, the page's own select shows the new one.
-  for (const select of Object.values(selects)) if (select.dataset.face !== choice(select)) delete select.dataset.face;
+  dressSelects();
   status.textContent = 'Loading…';
   try {
     candidate = await prepare(entry && await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, { source: entry.source }));
@@ -88,10 +100,7 @@ async function update() {
   const style = document.body.style;
   for (const role of Object.keys(previous?.css ?? {})) style.removeProperty('--' + role);
   for (const [role, value] of Object.entries(desktop.css)) style.setProperty('--' + role, value);
-  for (const [id, select] of Object.entries(selects)) {
-    if (desktop.appearance.popups) select.dataset.face = desktop.labels[id];
-    else delete select.dataset.face;
-  }
+  dressSelects();
   workspace.replaceChildren(desktop.host);
   previous?.dispose();
   report();
@@ -194,6 +203,7 @@ pattern.onchange = () => {
 document.querySelector('footer').onclick = event => {
   if (event.target.dataset.action) command(event.target.dataset.action);
 };
+window.addEventListener('resize', dressSelects);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   revision++;

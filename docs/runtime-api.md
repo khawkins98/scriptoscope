@@ -538,7 +538,10 @@ button.replaceChildren(bufferToCanvas(face));
 | `fontSize` | 12 | At least 6 |
 
 - It returns `null` when the scheme has no usable artwork for that state. A base
-  theme is never used.
+  theme is never used. It rejects when artwork fails to load, or when the theme is
+  disposed first.
+- Label colors come from the scheme. Windows 95 gives a disabled label the button's
+  own gray, so it can't be seen there, as in the original.
 - It draws a picture only. Keep a native `<select>` for the list, keyboard and
   accessible name. The [desktop example](../examples/menu-bar/desktop.css) puts the
   picture behind one.

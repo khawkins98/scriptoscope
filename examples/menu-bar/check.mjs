@@ -538,6 +538,22 @@ async function environments(browser, name) {
     nodes.map(n => getComputedStyle(n).textShadow === 'none')), [false, true]);
   await linked.context.close();
 
+  // A scheme's closed select keeps its arrow at every width, or gives way to the browser's own.
+  const panel = await open(browser, {}, '?theme=slimes', 'slimes');
+  const dressed = () => panel.page.locator('select').evaluateAll(nodes => nodes.map(n => 'face' in n.dataset));
+  for (const [width, both] of [[720, true], [1280, true], [900, true], [320, true], [240, false], [1280, true]]) {
+    await panel.page.setViewportSize({ width, height: 640 });
+    await panel.page.waitForFunction(both => ('face' in document.querySelector('#theme').dataset) === both, both);
+    assert.ok(await panel.page.locator('#theme').evaluate(n => n.offsetWidth <= n.parentElement.clientWidth), `select fits at ${width}`);
+  }
+  await panel.page.evaluate(() => { document.querySelector('#theme').selectedOptions[0].text += ' with a name that is far too long for the panel'; });
+  await panel.page.locator('#scale').selectOption('2');
+  await panel.done('slimes');
+  assert.deepEqual(await dressed(), [false, true], 'long scheme name');
+  await panel.page.emulateMedia({ media: 'print' });
+  assert.notEqual(await panel.page.locator('#scale').evaluate(n => getComputedStyle(n).color), 'rgba(0, 0, 0, 0)', 'printed choice');
+  await panel.context.close();
+
   if (name !== 'webkit') {
     // Slimes has no pressed bevel to show the state by itself.
     const forced = await open(browser, { forcedColors: 'active' }, '?theme=slimes', 'slimes');
