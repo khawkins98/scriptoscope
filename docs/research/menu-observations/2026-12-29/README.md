@@ -1,9 +1,35 @@
 # Menu observations, 29 December 2026
 
 For spec writers and independent verifiers investigating [#705](https://github.com/khawkins98/scriptoscope/issues/705).
-See the [architecture guide](../../../spec/classic-menu-architecture.md) for
-the roles of the application, system and scheme. These exploratory observations
-do not promote fidelity status or define a public renderer.
+These exploratory observations do not promote fidelity status or define a
+public renderer.
+
+## Who draws a menu
+
+A screenshot of an open menu combines the work of several owners. Decide which
+one you are measuring.
+
+| Question | Owner |
+| --- | --- |
+| Can a command be chosen? | The application sets its state. The Menu Manager tracks selection. |
+| Where does a title sit, and what surrounds an open menu? | The menu bar definition function (`MBDF`) |
+| Where do commands and dividers sit? | The menu definition procedure (`MDEF`), then any clip or border drawn over it |
+| Which colors and artwork? | The active system appearance and the scheme |
+| What reaches the display? | QuickDraw and the Font Manager, for the current device |
+
+[Inside Macintosh, Menu Manager](https://dev.os9.ca/techpubs/mac/Toolbox/Toolbox-91.html)
+describes this division. Schemes and applications can replace either procedure.
+
+When you add a finding, record the OS, application, appearance, scheme selection
+order and display condition, and a comparison that could disprove it.
+
+- Compare a fresh first selection with the same scheme after a switch. Menus can
+  keep parts of the previous scheme.
+- Measure a divider at several widths, with uniquely colored source columns.
+  Clipping an end and painting a border over it can leave the same pixels.
+- Remove one color role at a time before inferring a fallback order.
+- Keep authored RGB, the device index and the captured RGB separate.
+- Measure text advance separately from visible ink.
 
 ## Conditions and controls
 

@@ -3,8 +3,8 @@
 For spec writers and independent verifiers following [#705](https://github.com/khawkins98/scriptoscope/issues/705).
 The [earlier study](../2026-12-29/README.md) found different results in
 different sessions. This follow-up holds more of the environment constant.
-It concerns the indexed System 7 guest only. See the [architecture guide](../../../spec/classic-menu-architecture.md)
-for the Mac OS 9 comparison and division of responsibilities.
+It concerns the indexed System 7 guest only. The earlier study also
+has the Mac OS 9 comparison and explains [who draws a menu](../2026-12-29/README.md#who-draws-a-menu).
 
 ## Conditions
 

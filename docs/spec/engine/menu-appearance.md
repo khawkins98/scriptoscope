@@ -172,9 +172,9 @@ Never mix paired and older faces inside one group. Choose each group separately.
 `middle.x` is the corner. `middle.width` is 1 when the geometry record doesn't
 tile. When it does, it is the image width less two corners, or 0 when that is
 negative. A host repeats those columns between two ends that are each `corner`
-wide, and leaves the space empty when the width is 0. See the
-[sampling draft](./menu-divider.md) for where this was measured. Using the same
-rule for other overlapping ends is this API's policy.
+wide, and leaves the space empty when the width is 0. The
+measurements cover ends that overlap by one column. Using the same rule for
+other overlaps, and for a middle of exactly 0, is this API's policy.
 
 ## Issues, failures and lifetime
 
