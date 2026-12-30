@@ -21,7 +21,7 @@
     },
     {
       "path": "src/resolveWindowType.ts",
-      "sha256": "f9fb6da028c054ad0f0426a2ba4d9cdf3c3b4c29558d11440df3b24263c8b3d7"
+      "sha256": "5cd1f1e645ed5c4fec6ec24235e2018c0d75058bda285795c95e8f93c9c2c776"
     },
     {
       "path": "src/wndCascade.ts",
