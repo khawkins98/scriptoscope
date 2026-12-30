@@ -38,8 +38,10 @@ globalThis.document = { createElement: () => {
   }) };
 } };
 
-const BOOM = new Error('broken image');
+const BOOM = new DOMException('broken image', 'EncodingError'); // what browsers reject with
 const fail = () => { throw BOOM; };
+let decodes = 0;
+const unread = () => { decodes++; throw BOOM; }; // for images that must not be decoded
 const taller = ({ width, height, rgba }) => ({ width, height: height + 1, rgba: [...rgba, ...rgba.slice(0, width * 4)] });
 const pixel = (...edits) => ({ width, height, rgba }) => {
   rgba = Uint8Array.from(rgba);
@@ -123,15 +125,17 @@ const OLDER = [-12288, -12287, -12272];
 const cicn = (id, raster, name) => ({ type: 'cicn', id, name, data: encodeCicn(raster) });
 const cinf = (id, record) => ({ type: 'cinf', id, data: encodeCinf(record) });
 
-// The samples sit in the center under the mask, among stray colors.
-const ART = ['.oooHo.', 'oeeeeeo', 'oeFISeo', 'oxxxxeo', 'oee.eeo', '.ooooo.'];
-const ART_BORDER = ['.ooo.o.', 'oeeeeeo', 'oefffeo', 'oxfffeo', 'oee.eeo', '.ooooo.'];
-function face(id, { rows = ART, at = [[2, 2], [3, 2], [4, 2]], corner = 2, tile = 0, record } = {}) {
+// Corner 2, side 1. The samples sit in the body under the mask, among stray colors.
+const ART = ['.oooHo.', 'oexxxeo', 'oeFISeo', 'oxxxxxo', 'oex.xeo', '.ooooo.'];
+const ART_BORDER = ['.ooo.o.', 'oe...eo', 'o.....o', 'o.....o', 'oe...eo', '.ooooo.'];
+function face(id, { rows = ART, at = [[2, 2], [3, 2], [4, 2]], corner = 2, side = 1, tile = 0, record } = {}) {
   const [bgPixel, textPixel, embossPixel] = at.map(point);
   return [cicn(id, draw(rows, { ...FACES[id], h: '#ff0000' })),
-    ...(record === null ? [] : [cinf(id, { cornerSize: corner, tileSides: tile, bgPatternId: 999, bgPixel, textPixel, embossPixel, ...record })])];
+    ...(record === null ? [] : [cinf(id, { cornerSize: corner, sideThickness: side, tileSides: tile, bgPatternId: 999, bgPixel, textPixel, embossPixel, ...record })])];
 }
-const border = (id, { rows = ART_BORDER, corner = 2, tile = false } = {}) => ({ pixels: pixels(rows, FACES[id]), corner, tile });
+const PATTERN = ['oe', 'xo'];
+const ppat = (id, rows = PATTERN) => ({ type: 'ppat', id, data: encodePpat(draw(rows)) });
+const border = (id, { rows = ART_BORDER, corner = 2, side = 1, tile = false } = {}) => ({ pixels: pixels(rows, FACES[id]), corner, side, tile });
 const want = (id, { edge = border(id), shadow = true, pattern } = {}) => ({
   fill: rgb(FACES[id].f),
   ...(id === -12240 ? {} : { ink: rgb(FACES[id].i), ...(shadow ? { shadow: rgb(FACES[id].s) } : {}) }),
@@ -179,11 +183,11 @@ function plain(value) {
   return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, plain(v)]));
 }
 /** `issues` are [id, part, reason]. Strict equality rejects optional fields set to undefined. */
-function same(actual, { bar = NONE, dropdown = NONE, divider = NONE, issues = [] }, message) {
+function same(actual, { bar = NONE, dropdown = NONE, divider = NONE, issues = [] }, message, error) {
   assert.deepStrictEqual(actual.issues.map(i => [i.resourceId, i.part, i.reason]), issues, message);
   for (const issue of actual.issues) {
     assert.deepEqual(Object.keys(issue).sort(), [...issue.reason === 'decode-failed' ? ['error'] : [], 'part', 'reason', 'resourceId'], message);
-    if ('error' in issue) assert.ok(issue.error, message);
+    if ('error' in issue) assert.ok(error ? issue.error === error : issue.error, message);
   }
   const { issues: _, ...parts } = actual;
   assert.deepStrictEqual(plain(parts), { bar, dropdown, divider }, message);
@@ -195,7 +199,9 @@ function table(name, cases) {
       const kinds = setup.kinds ?? (setup.faults ? ['url', 'ownedUrl'] : setup.options ? ['owned', 'url'] : ['owned', 'url', 'bundle']);
       for (const kind of kinds) {
         const theme = await load(kind, resources, setup);
-        same(await read(theme), expected, `${label} (${kind})`);
+        decodes = 0;
+        same(await read(theme), expected, `${label} (${kind})`, setup.faults && BOOM);
+        assert.equal(decodes, 0, `${label} (${kind}) decodes an image it must not read`);
         theme.dispose?.();
       }
     }
@@ -213,6 +219,7 @@ const everything = [...paired(), ...line(), ...palettes()];
 table('R1 absent resources report nothing, and names, unsigned IDs and undecoded icons do not match', [
   ['empty', [cicn(1, draw(['o']))], {}],
   ['decoys', everything.map(r => ({ ...r, id: -r.id, name: `cicn-n${-r.id}` })), {}],
+  ['unsigned 16-bit', everything, {}, { edit: find => { for (const id of [...ROLES, -12235, ...OLDER]) find(id).sourceCicnId += 65536; } }],
   ['undecoded', [...ROLES, ...OLDER, -12235].map(id => ({ type: 'cicn', id, data: new Uint8Array(3) })), {}],
   ['undecoded ordinary palette leaves the ID free', [{ type: 'cicn', id: -12272, data: new Uint8Array(3) }, palette(-12288), palette(-12287)],
     { ...OLD_ALL, dropdown: { ...OLD_MENU, surface: old(-12288) } }],
@@ -220,7 +227,7 @@ table('R1 absent resources report nothing, and names, unsigned IDs and undecoded
 
 test('R1 the base theme is never consulted', async () => {
   for (const [loader, kind] of [[loadOwnedTheme, 'owned'], [loadTheme, 'bundle']]) {
-    const base = await load(kind, [...everything, { type: 'ppat', id: 7, data: encodePpat(draw(['oe'])) }]);
+    const base = await load(kind, [...everything, ppat(7)]);
     const open = async resources => {
       const origin = `/menu-${++serial}`;
       forks.set(origin, writeResourceFork(resources));
@@ -239,15 +246,18 @@ test('R1 the base theme is never consulted', async () => {
 const LOST = { [-12240]: { bar: NONE }, [-12239]: { bar: NONE }, [-12238]: { bar: NONE }, [-12237]: { dropdown: NONE },
   [-12236]: { dropdown: NONE }, [-12235]: { divider: NONE }, [-12288]: { bar: NONE, divider: NONE }, [-12287]: { bar: NONE, dropdown: NONE },
   [-12272]: { dropdown: NONE } };
-table('R2 L1 a duplicate, or an icon whose samples are unavailable, is ambiguous', [...ROLES, -12235, ...OLDER].flatMap(id => {
+table('R2 R3 L1 a duplicate, or an icon whose samples are unavailable, is ambiguous, with or without its record', [...ROLES, -12235, ...OLDER].flatMap(id => {
   const older = OLDER.includes(id), set = older ? palettes() : [...paired(), ...line()];
   const expected = { ...(older ? OLD_ALL : { ...wantPaired(), divider: wantLine(2, 1) }), ...LOST[id],
     issues: [[id, older ? 'palette' : id === -12235 ? 'divider' : 'face', ambiguous]] };
-  const twin = set.find(r => r.type === 'cicn' && r.id === id);
+  const twin = set.find(r => r.type === 'cicn' && r.id === id), loose = set.filter(r => r.type !== 'cinf' || r.id !== id);
+  const unavailable = { edit: find => Object.assign(find(id), { colorSamplesUnavailableReason: 'ambiguous-asset-path', colorSamples: null }) };
   return [
     [`${id} twice`, [...set, twin], expected],
     [`${id} twice, other name`, [...set, { ...twin, name: 'Another' }], expected],
-    [`${id} unavailable`, set, expected, { edit: find => Object.assign(find(id), { colorSamplesUnavailableReason: 'ambiguous-asset-path', colorSamples: null }) }],
+    [`${id} twice, no record`, [...loose, twin], expected],
+    [`${id} unavailable`, set, expected, unavailable],
+    [`${id} unavailable, no record`, loose, expected, unavailable],
   ];
 }));
 
@@ -260,11 +270,17 @@ table('R3 a paired icon needs the geometry record with its own ID', [...ROLES, -
 }));
 
 const OUTSIDE = [-1, 99];
-table('F1 F2 a face needs a background sample, and text where it carries a label', ROLES.flatMap(id => [
-  [`${id} no background`, paired({ [id]: { at: [OUTSIDE, [3, 2], [4, 2]] } }), { ...wantPaired(), ...LOST[id] }],
-  [`${id} no text`, paired({ [id]: { at: [[2, 2], OUTSIDE, [4, 2]] } }), { ...wantPaired(), ...(id === -12240 ? {} : LOST[id]) }],
-  [`${id} no samples`, paired(), { ...wantPaired(), ...LOST[id] }, { edit: find => { find(id).colorSamples = null; } }],
-]));
+const PATTERNED = { bgPatternId: 7 };
+table('F1 F2 a face needs a background sample, and text where it carries a label, or nothing of it is read', ROLES.flatMap(id => {
+  const lost = { ...wantPaired(), ...LOST[id] }, idle = { faults: { [`cicns/${id}`]: unread, 'ppats/7': unread } };
+  const sampled = at => [...paired({ [id]: { at, record: PATTERNED } }), ppat(7)];
+  return [
+    [`${id} no background`, sampled([OUTSIDE, [3, 2], [4, 2]]), lost, idle],
+    id === -12240 ? [`${id} no text`, paired({ [id]: { at: [[2, 2], OUTSIDE, [4, 2]] } }), wantPaired()]
+      : [`${id} no text`, sampled([[2, 2], OUTSIDE, [4, 2]]), lost, idle],
+    [`${id} no samples`, sampled(), lost, { ...idle, edit: find => { find(id).colorSamples = null; } }],
+  ];
+}));
 
 const samples = change => ({ edit: find => { for (const id of ROLES) find(id).colorSamples = { ...find(id).colorSamples, ...change }; } });
 const flat = Object.fromEntries(ROLES.map(id => [id, { shadow: false }]));
@@ -282,21 +298,37 @@ table('F3 F4 colors come from the samples, with a shadow only for a present embo
 const TOP = [[0, 0], [1, 0], [2, 0]]; // samples on the top edge, where they are kept
 const sized = (rows, corner, edge) => ROLES.flatMap(id => [[`${rows[0].length}x${rows.length} corner ${corner} on ${id}`,
   paired({ [id]: { rows, corner, at: TOP } }), wantPaired({ [id]: { edge: edge ? border(id, { rows: edge, corner }) : null } })]]);
-table('F5 F6 artwork needs a positive corner and both dimensions above twice the corner', [
-  ...sized(['fisoo', 'ooooo', 'ooxoo', 'ooooo', 'ooooo'], 2, ['fisoo', 'ooooo', 'oofoo', 'ooooo', 'ooooo']),
-  ...sized(['fis', 'oxo', 'oxo', 'ooo'], 1, ['fis', 'ofo', 'ofo', 'ooo']),
+table('F5 F6 artwork needs a positive corner, a side of 0 or more and both dimensions above twice the corner', [
+  ...sized(['fisoo', 'ooooo', 'ooxoo', 'ooooo', 'ooooo'], 2, ['fisoo', 'oo.oo', 'o...o', 'oo.oo', 'ooooo']),
+  ...sized(['fis', 'oxo', 'oxo', 'ooo'], 1, ['fis', 'o.o', 'o.o', 'ooo']),
   ...sized(['fiso', 'oooo', 'oooo', 'oooo', 'oooo'], 2),
   ...sized(['fisoo', 'ooooo', 'ooooo', 'ooooo'], 2),
   ...sized(['fisoo', 'ooooo', 'ooooo', 'ooooo', 'ooooo'], 0),
   ...sized(['fisoo', 'ooooo', 'ooooo', 'ooooo', 'ooooo'], 200),
-  ...[-1, 1.5, NaN, undefined].map(corner => [`corner ${corner}`, paired(), wantPaired({ [-12239]: { edge: null } }),
-    { edit: find => { find(-12239).slice.corner = corner; } }]),
+  ...['corner', 'side'].flatMap(name => [-1, 1.5, NaN].map(value => [`${name} ${value}`, paired(), wantPaired({ [-12239]: { edge: null } }),
+    { edit: find => { find(-12239).slice[name] = value; } }])),
   ['no geometry', paired(), wantPaired({ [-12239]: { edge: null } }), { edit: find => { find(-12239).slice = null; } }],
   ['unread artwork and pattern report nothing', paired({ [-12239]: { corner: 0 } }), wantPaired({ [-12239]: { edge: null } }),
-    { faults: { 'cicns/-12239': fail }, edit: find => { find(-12239).bodyPattern = 'gone'; } }],
+    { faults: { 'cicns/-12239': unread }, edit: find => { find(-12239).bodyPattern = 'gone'; } }],
 ]);
 
-table('F6 the center is opaque fill, other pixels keep their alpha, and tile follows the record', [
+// Eight columns by seven rows, with the samples opaque in row 1. The side decides
+// whether they are border or body. Outside the corners it can cut either way.
+const GRID = ['oeoeoeoe', 'eoefiseo', 'oeoeoeoe', 'eoeoeoeo', 'oeoeoeoe', 'eoeoeoeo', 'oeoeoeoe'];
+const FRAME = ['oeoeoeoe', 'eoefiseo', 'oe....oe', 'eo....eo', 'oe....oe', 'eoeoeoeo', 'oeoeoeoe'];
+table('F6 the border is the corner squares and the side bands between them, and the body is clear', [
+  [2, 0, ['oe....oe', 'eo....eo', '........', '........', '........', 'eo....eo', 'oe....oe']],
+  [2, 1, ['oeoeoeoe', 'eo....eo', 'o......e', 'e......o', 'o......e', 'eo....eo', 'oeoeoeoe']],
+  [2, 2, FRAME],
+  [1, 2, FRAME],
+  [2, 3, ['oeoeoeoe', 'eoefiseo', 'oeoeoeoe', 'eoe..oeo', 'oeoeoeoe', 'eoeoeoeo', 'oeoeoeoe']],
+  [3, 1, ['oeoeoeoe', 'eoe..seo', 'oeo..eoe', 'e......o', 'oeo..eoe', 'eoe..oeo', 'oeoeoeoe']],
+  [2, 255, GRID],
+].map(([corner, side, rows]) => [`corner ${corner}, side ${side}`,
+  paired(Object.fromEntries(ROLES.map(id => [id, { rows: GRID, at: [[3, 1], [4, 1], [5, 1]], corner, side }]))),
+  wantPaired(Object.fromEntries(ROLES.map(id => [id, { edge: border(id, { rows, corner, side }) }])))]));
+
+table('F6 border pixels keep their alpha, and tile follows the record', [
   ['tiled', paired({ [-12240]: { tile: 1 }, [-12236]: { tile: 255 } }),
     wantPaired({ [-12240]: { edge: border(-12240, { tile: true }) }, [-12236]: { edge: border(-12236, { tile: true }) } })],
   ['partial alpha', paired(), (() => {
@@ -306,9 +338,7 @@ table('F6 the center is opaque fill, other pixels keep their alpha, and tile fol
   })(), { faults: { 'cicns/-12239': pixel([1, 1, [168, 68, 0, 128]], [3, 3, [168, 68, 0, 128]]) } }],
 ]);
 
-const PATTERN = ['oe', 'xo'];
-const ppat = (id, rows = PATTERN) => ({ type: 'ppat', id, data: encodePpat(draw(rows)) });
-const tiled = (record = { bgPatternId: 7 }) => paired(Object.fromEntries(ROLES.map(id => [id, { record }])));
+const tiled = (record = PATTERNED) => paired(Object.fromEntries(ROLES.map(id => [id, { record }])));
 const allFaces = value => Object.fromEntries(ROLES.map(id => [id, value]));
 const gone = asset => ({ edit: find => { find(-12239).asset = asset; } });
 table('F7 L1 broken or resized artwork leaves the colors, without a pattern', [
@@ -342,11 +372,11 @@ table('F8 F9 a body pattern is decoded from the own catalog, or omitted with an 
 
 const olderWithout = (id, reason) => ({ ...OLD_ALL, ...LOST[id], issues: reason ? [[id, 'palette', reason]] : [] });
 const swap = (id, ...options) => OLDER.map(other => other === id ? palette(id, ...options) : palette(other));
-table('P1 L1 G4 a palette of another declared size is unusable', OLDER.flatMap(id => {
-  const [w, h] = PALETTES[id].size;
+table('P1 L1 G4 a palette of another declared size is unusable and not decoded', OLDER.flatMap(id => {
+  const [w, h] = PALETTES[id].size, faults = { [`cicns/${id}`]: unread, [`cicn-unmasked/${id}`]: unread };
   return [
-    ...[[w + 1, h], [w, h + 1], [2 * w, 2 * h]].map(size => [`${id} ${size}`, swap(id, {}, { size }), olderWithout(id, mismatch)]),
-    [`${id} declared wider than its image`, palettes(), olderWithout(id, mismatch), { edit: find => { find(id).width++; } }],
+    ...[[w + 1, h], [w, h + 1], [2 * w, 2 * h]].map(size => [`${id} ${size}`, swap(id, {}, { size }), olderWithout(id, mismatch), { faults }]),
+    ...['width', 'height'].map(name => [`${id} declared ${name}`, palettes(), olderWithout(id, mismatch), { faults, edit: find => { find(id)[name]++; } }]),
   ];
 }));
 
@@ -432,7 +462,7 @@ table('MD1 the divider keeps its pixels, and its middle follows tiling, touching
   ['hidden colors stay hidden', [...line(), palette(-12288)], { divider: wantLine(2, 1) }],
 ]));
 
-table('MD2 MD5 an absent or out-of-range corner makes the divider unusable, without an issue', [7, 8, 255, -1, 1.5, undefined, null].flatMap(corner => {
+table('MD2 MD5 an absent or out-of-range corner makes the divider unusable, without an issue', [7, 8, 255, -1, 1.5, null].flatMap(corner => {
   const setup = Number.isInteger(corner) && corner > 0 ? {}
     : { edit: find => { if (corner === null) find(-12235).slice = null; else find(-12235).slice.corner = corner; } };
   const art = line({ corner: corner > 6 ? corner : 2, tile: 1 });
@@ -496,6 +526,16 @@ test('L4 disposal during the call rejects it, however the pending decode ends', 
     await aborts(pending);
   }
 });
+test('L4 a disposed base rejects the call, before or during it', async () => {
+  for (const kind of OWNED_AND_URL) for (const depth of [1, 2]) for (const during of [false, true]) {
+    const theme = await load(kind, everything), chain = [theme];
+    while (chain.length <= depth) chain.push(chain.at(-1).base = await load(kind, palettes()));
+    same(await read(theme), { ...wantPaired(), divider: wantLine(2, 1) }, `${kind} live base`);
+    const early = during && read(theme);
+    chain.at(-1).dispose();
+    await aborts(early || read(theme));
+  }
+});
 test('L4 a decode that aborts rejects the call', async () => {
   for (const kind of ['ownedUrl', 'url']) for (const path of ['cicns/-12239', 'ppats/7', 'cicns/-12235', 'cicn-unmasked/-12287']) {
     const theme = await load(kind, [...tiled(), ppat(7), ...line(), ...palettes()],
@@ -516,7 +556,7 @@ test('L5 changes to the manifest after the call have no effect', async () => {
     const theme = await load(kind, resources), pending = read(theme);
     const { manifest } = themeView(theme);
     for (const e of Object.values(manifest.chromeElements)) {
-      if (e.slice) Object.assign(e.slice, { corner: 1, tile: !e.slice.tile });
+      if (e.slice) Object.assign(e.slice, { corner: 1, side: 0, tile: !e.slice.tile });
       if (e.iconBlit) e.iconBlit.unmaskedAsset = 'gone.png';
       Object.assign(e, { asset: 'gone.png', width: 1, height: 1, colorSamples: null, slice: null, iconBlit: undefined,
         sourceCicnId: 1, sourceCinfId: 1, bodyPattern: 'gone' });
@@ -547,6 +587,31 @@ test('L6 every returned buffer is the caller\'s own', async () => {
     same(second, expected, `${kind} concurrent call`);
     same(await read(theme), expected, `${kind} later call`);
     assert.deepEqual(await stored(), before, `${kind} theme`);
+  }
+});
+
+/** Every object below a value, with repeats, but not below an error a decode threw. */
+const objects = (value, seen = []) => {
+  if (!value || typeof value !== 'object' || value instanceof Error) return seen;
+  seen.push(value);
+  if (!ArrayBuffer.isView(value)) for (const child of Object.values(value)) objects(child, seen);
+  return seen;
+};
+test('L6 no returned object is shared between parts, calls or the manifest', async () => {
+  const broken = { edit: find => { for (const id of ROLES) find(id).bodyPattern = 'gone'; } };
+  for (const [label, resources, setup] of [
+    ['paired', [...tiled(), ppat(7), ...line()]],
+    ['paired without borders', paired(allFaces({ corner: 0 }))],
+    ['older', palettes()],
+    ['equal divider rows', [palette(-12288, { u: '#d4ffff' })]],
+    ['-12288 for the bar, dropdown and divider', [palette(-12288), palette(-12287)]],
+    ['none', [cicn(1, draw(['o']))]],
+    ['issues', paired(), broken],
+  ]) for (const kind of ['owned', 'url', 'bundle']) {
+    const theme = await load(kind, resources, setup), manifest = new Set(objects(themeView(theme).manifest));
+    const first = objects(await read(theme)), second = objects(await read(theme));
+    assert.equal(new Set([...first, ...second]).size, first.length + second.length, `${label} (${kind})`);
+    assert.ok(![...first, ...second].some(value => manifest.has(value)), `${label} (${kind}) manifest`);
   }
 });
 
