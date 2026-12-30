@@ -158,6 +158,63 @@ for (const mode of ['source', 'built']) {
     expect.soft(result.defaultType, 'default window type').toEqual([]);
   }));
 
+  test(`${mode}: SV5 managed press: holding Close on a shaded window paints the shaded pressed artwork`, onCorpus(mode, async page => {
+    // One recipe and one built-in scheme whose shaded titled utility has visible pressed Close artwork.
+    for (const slug of ['animals', 'platinum-8']) {
+      const start = await page.evaluate(async slug => {
+        const { api, h, corpus } = window.shaded, { theme } = corpus.find(entry => entry.slug === slug);
+        const options = { windowType: 'titled-utility-window', title: 'Inspector', width: 180, height: 100, state: 'active' };
+        const normal = await h.draw(api, theme, { ...options, collapsed: true });
+        const pressed = await h.draw(api, theme, { ...options, collapsed: true, pressedWidget: 'close' });
+        const manager = new api.WindowManager();
+        const host = await manager.add(theme, options, { onClose() {} }, { collapsed: true });
+        Object.assign(host.style, { position: 'fixed', left: '40px', top: '40px' });
+        document.body.append(host);
+        window.shaded.press = {
+          // Which direct frame the live managed canvas equals right now.
+          painted() {
+            const live = h.snapshot(api, host.shadowRoot.querySelector('.scriptoscope-window'));
+            return h.sameChrome(live, normal) ? 'shaded' : h.sameChrome(live, pressed) ? 'shaded, Close pressed' : 'something else';
+          },
+          dispose() { manager.remove(host); host.remove(); delete window.shaded.press; },
+        };
+        const box = host.shadowRoot.querySelector('.scriptoscope-titlewidget-close').getBoundingClientRect();
+        return { visible: !h.sameChrome(pressed, normal), builtIn: h.isBuiltIn(theme), x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      }, slug);
+      const painted = () => page.evaluate(() => window.shaded.press.painted());
+      try {
+        expect(start.builtIn, `${slug} frame kind`).toBe(slug === 'platinum-8');
+        expect(start.visible, `${slug} has visible pressed Close artwork`).toBe(true);
+        expect(await painted(), `${slug} before the press`).toBe('shaded');
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await expect.configure({ soft: true }).poll(painted, { message: `${slug} while Close is held` }).toBe('shaded, Close pressed');
+        await page.mouse.up();
+        await expect.poll(painted, { message: `${slug} after release` }).toBe('shaded');
+      } finally {
+        await page.mouse.up();
+        await page.evaluate(() => window.shaded.press.dispose());
+      }
+    }
+  }));
+
+  test(`${mode}: SV2/SV5: a discovered name that renders a popup keeps the expanded popup`, onCorpus(mode, async page => {
+    // The child's my-tool has no active artwork, so the base owns the active request and supplies the
+    // name collapsed-my-tool. That name is resolved from the child, whose first usable type is its popup.
+    // The result must equal a call that names the variant, and SV2 makes that call ignore the flag.
+    // Direct calls only: the managed window for this scheme has a separate problem.
+    const child = { keys: ['popup-window', 'my-tool'], art: { 'my-tool': ['inactive'] } }, tools = ['my-tool', 'collapsed-my-tool'];
+    const [found, named, control] = await drawSynthetic(page, [
+      { theme: child, base: tools, type: 'my-tool' }, { theme: child, base: tools, type: 'collapsed-my-tool' },
+      // Control: without the child's popup the same request draws the base variant.
+      { theme: [], base: tools, type: 'my-tool' },
+    ]);
+    expect.soft(found.direct, 'discovered name').toEqual(['popup-window:active', 240, 120]);
+    expect.soft(named.direct, 'explicit name').toEqual(['popup-window:active', 240, 120]);
+    expect.soft(named.sameAsExpanded, 'explicit name equals the call without the flag').toBe(true);
+    expect.soft(control.direct, 'control: the base supplies the variant').toEqual(['base/collapsed-my-tool:active', 240, 0]);
+  }));
+
   test(`${mode}: case 2, SV1: without the flag expanded windows, collapsed types and collapsed states are unchanged`, onCorpus(mode, async page => {
     const result = await page.evaluate(async () => {
       const { api, h, corpus } = window.shaded, out = { requests: 0, shadedTypes: 0, mismatch: [], shadedMismatch: [] };
