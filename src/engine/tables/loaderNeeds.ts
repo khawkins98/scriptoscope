@@ -10,6 +10,7 @@ import { PF_ART, PF_UTILITY_ART, PF_UTILITY_GROW, PF_UTILITY_STRIPES } from './p
 import { SLIDER_IDS } from './slider.js';
 import { PROGRESS_FALLBACK, PROGRESS_IDS } from './progress.js';
 import { PUSH_IDS, PUSH_BUTTON } from './pushButton.js';
+import { POPUP_SECTION_IDS } from './popupButton.js';
 import { MENU_PALETTES } from './menuAppearance.js';
 
 export interface IdGrid {
@@ -36,6 +37,8 @@ export const ENGINE_LOADER_NEEDS: readonly FamilyLoaderNeeds[] = [
   { family: 'push-button', iconBlitCicns: [PUSH_IDS],
     cinfs: [PUSH_IDS, { bases: [PUSH_BUTTON.PB9.fallback, PUSH_BUTTON.DR5.fallback], terms: [] }],
     lineSampledCicns: [PUSH_IDS], source: 'push-button PB5–PB10, DR2–DR6; qd B2, E3/E4, S2/S4' },
+  { family: 'popup-button', iconBlitCicns: [POPUP_SECTION_IDS], cinfs: [POPUP_SECTION_IDS], lineSampledCicns: [POPUP_SECTION_IDS],
+    source: 'popup-button P1/P2 (section faces, as push-button); qd B2, E3/E4, S2/S4' },
   { family: 'scrollbar', iconBlitCicns: [SCROLLBAR_TRACK_IDS.horizontal, SCROLLBAR_TRACK_IDS.vertical], source: 'scrollbar AC5 (composite arrow cells, icon blit)' },
   {
     family: 'proceduralFrame',

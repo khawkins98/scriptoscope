@@ -44,6 +44,7 @@ export {
   type MenuAppearance, type MenuAppearanceIssue, type MenuBarAppearance, type DropdownAppearance, type MenuDividerAppearance,
   type MenuSurface, type MenuLabelSurface, type MenuBorder, type MenuColor,
 } from './menuAppearance.js';
+export { composePopupButton, type PopupButtonOptions } from './popupButtonFacade.js';
 export {
   platinumCheckable, platinumSlider, platinumButton, platinumScrollbar, platinumDisclosure,
   platinumBevelButton, platinumMenuBar, platinumMenu, platinumPopupMenu, platinumListHeader,

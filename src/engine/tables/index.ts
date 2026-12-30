@@ -17,6 +17,7 @@
 //   progress.ts      progress.md §1–§5 (CDEF 5: gate, frame, inset, split, slicing, indeterminate, procedural bar, idle, data)
 //   window.ts        window-widgets.md §4 (wnd# layout, too-short step, titled side, cell rects, widget remap/draw/hit)
 //   menuAppearance.ts menu-appearance.md resource ids, palette sizes and sample points
+//   popupButton.ts   popup-button.md resource ids, sizes and one-piece slicing
 //   loaderNeeds.ts   per-family loader inputs (icon-blit cicns), read by src/loadTheme.ts
 export * from './windowBlit.js';
 export * from './cinfFrame.js';
@@ -29,3 +30,4 @@ export * from './window.js';
 export * from './loaderNeeds.js';
 export * from './checkables.js';
 export * from './menuAppearance.js';
+export * from './popupButton.js';
