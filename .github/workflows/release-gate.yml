@@ -143,7 +143,7 @@ jobs:
             files="$(node --input-type=module -e "import { requiredInteractionSpecs } from './tests/rendering-options/interaction-specs.mjs'; console.log(requiredInteractionSpecs('$engine').join(','))")"
             expected="$(node tests/rendering-options/extended-jobs.mjs count "$engine-dpr1")"
             mapfile -t reports < <(find test-results/extended-reports -path "*extended-shard-report-$engine-dpr1-*" -name report.json | sort)
-            node tests/rendering-options/shards.mjs parity --list "test-results/interaction-list-$engine.json" --expect-reports "$expected" \
+            node tests/rendering-options/shards.mjs parity --list "test-results/interaction-list-$engine.json" --expect-reports "$expected" --expect-jobs "$engine" \
               --require-projects "$engine-dpr1" --require-files "$files" "${reports[@]}" || failed=1
           done
           exit "$failed"

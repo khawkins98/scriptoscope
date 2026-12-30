@@ -5,7 +5,9 @@
 //
 // Only crash messages count. An assertion failure, a timeout or a pass ends the
 // streak. The ambiguous "Target page, context or browser has been closed" does
-// not count by itself, because an ordinary test bug or timeout also produces it.
+// not count by itself, because an ordinary test bug or timeout also produces it. A
+// crash that surfaces through `expect(locator)` or `expect.poll` is reported as a
+// failed assertion, so it doesn't count either and ends the streak.
 //
 // Reporters cannot cancel a run, so this sends Playwright the same SIGINT as
 // Ctrl+C. Playwright then ends normally: every reporter still writes its output,
