@@ -38,6 +38,18 @@ export interface PopupButtonOptions {
  * @experimental
  */
 export function composePopupButton(theme: ThemeInput, options: PopupButtonOptions = {}): Promise<PixelBuffer | null> {
+  return composePopupFace(theme, options).then(face => face && face.pixels);
+}
+
+/** Internal result for the promoted select. */
+export interface PopupFace {
+  readonly pixels: PixelBuffer;
+  /** PS3a: the label has text that was not drawn, because the artwork gives no color for it. */
+  readonly labelMissing: boolean;
+}
+
+/** `composePopupButton` with the outcome of its label. Internal: not exported from the package. */
+export function composePopupFace(theme: ThemeInput, options: PopupButtonOptions): Promise<PopupFace | null> {
   return withThemeView(theme, async view => {
     try { return await compose(view, options); }
     catch (error) { assertThemeAlive(view); throw error; } // F3: disposal can surface as a decode failure
@@ -46,7 +58,7 @@ export function composePopupButton(theme: ThemeInput, options: PopupButtonOption
 
 // F4: everything before the first await runs in the caller's synchronous step, and
 // each reader captures its assets there too.
-async function compose(view: ThemeView, options: PopupButtonOptions): Promise<PixelBuffer | null> {
+async function compose(view: ThemeView, options: PopupButtonOptions): Promise<PopupFace | null> {
   const { pressed, disabled, minWidth = P.minWidth, height = P.height, fontSize = P.fontSize } = options;
   const label = (options.label ?? '').replace(/\r\n?|\n/g, ' '); // L1
   for (const [name, value] of Object.entries({ minWidth, height, fontSize })) // S3
@@ -87,7 +99,7 @@ async function compose(view: ThemeView, options: PopupButtonOptions): Promise<Pi
   }
   if (font && ink) // P4
     for (const pass of popupLabelPasses(out.width, out.height, label, font.metrics, ink, shadow)) browserPass(out, pass, font.font);
-  return out;
+  return { pixels: out, labelMissing: label !== '' && !ink };
 }
 
 /** Load a section with the inputs that a push button face gets. */

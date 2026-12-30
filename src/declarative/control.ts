@@ -2,8 +2,9 @@ import { prepareButtonPainter } from '../buttonComposition.js';
 // A mount owns each replacement face and only the native properties it changes.
 // Prepare off-DOM; commit only while the source location and mount are still valid.
 import { listenUntilAborted } from '../listenUntilAborted.js';
+import { debug } from '../debug.js';
 import { composeCheckable, bufferToCanvas, baselineCheckable, baselineButton } from '../controls.js';
-import { composePopupButton } from '../popupButtonFacade.js';
+import { composePopupFace } from '../popupButtonFacade.js';
 import type { ThemeInput } from '../ownedTheme.js';
 import type { PixelBuffer } from '../pixelBuffer.js';
 import { interactiveNativeSlider, disposeInteractiveControl } from '../interactive.js';
@@ -295,15 +296,21 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       const disabled = isDisabled();
       if (displayed && text === lastText && disabled === lastDisabled) return;
       let button: HTMLElement;
-      let popup: PixelBuffer | null;
+      let popup: PixelBuffer | undefined;
       try {
-        popup = await composePopupButton(theme, { label: text, disabled }); // PS1
+        try {
+          const face = await composePopupFace(theme, { label: text, disabled }); // PS1
+          if (face && !face.labelMissing) popup = face.pixels; // PS3a
+        } catch (error) { // PS3: only an abort or a disposed theme ends the request
+          if ((error as { name?: unknown } | null | undefined)?.name === 'AbortError') throw error;
+          debug('promote', `select: pop-up button artwork failed, trying the push button: ${String(error)}`);
+        }
         if (events.signal.aborted || request !== version) return;
         if (popup) {
           button = passiveFace(bufferToCanvas(popup)); // PS4
           const spare = Math.max(0, POPUP_TARGET_HEIGHT - popup.height), above = Math.floor(spare / 2); // PS5
           button.style.margin = `${above}px 0 ${spare - above}px`;
-        } else { // PS2
+        } else { // PS2, PS3, PS3a
           const painter = await prepareButtonPainter(theme, { label: `${text}  ▾`, disabled }, 1, events.signal);
           button = painter ? passiveFace(painter.canvas) : baselineButton(`${text}  ▾`, { disabled });
           painter?.dispose(); // The closed select owns a static face, not a second interactive button.

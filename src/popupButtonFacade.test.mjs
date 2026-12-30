@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Raster, encodeCicn, encodeCinf, writeResourceFork } from '../tools/theme-author/index.js';
 
-const { composePopupButton } = await import('./popupButtonFacade.ts');
+const { composePopupButton, composePopupFace } = await import('./popupButtonFacade.ts');
 const { loadOwnedKaleidoscopeScheme } = await import('./loadKaleidoscopeScheme.ts');
 const { POPUP_BUTTON_IDS } = await import('./engine/tables/popupButton.ts');
 
@@ -57,14 +57,33 @@ test('R1, R3, R4: an icon that the loader could not decode counts as absent', as
   assert.equal(await composePopupButton(theme, { disabled: true }), null);
 });
 
-test('L1: a carriage return with its line feed is one space', async t => {
-  const theme = await load(t, section(normal.text, '#ff0000')), measured = new Set(), drawn = [];
+/** Lets label code run without a browser. */
+function stubCanvas(t, measured = new Set(), drawn = []) {
   const context = { measureText: text => { measured.add(text); return { width: text.length * 10, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 3 }; },
     beginPath() {}, rect() {}, clip() {}, fillText: text => drawn.push(text),
     getImageData: (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }) };
   const previous = globalThis.document;
   t.after(() => { globalThis.document = previous; });
   globalThis.document = { createElement: () => ({ getContext: () => context }) };
+}
+
+test('PS3a: a label without ink is reported, and the public result keeps its face', async t => {
+  stubCanvas(t);
+  const outside = { type: 'cinf', id: pressed.text, data: encodeCinf({ cornerSize: 1, sideThickness: 1, tileSides: 1, bgPixel: { x: 2, y: 2 }, textPixel: { x: 9, y: 9 } }) };
+  const theme = await load(t, section(normal.text, '#ff0000'), cicn(pressed.text, '#ff0000'), outside,
+    { type: 'cicn', id: disabled.onePiece, data: encodeCicn(new Raster(30, 15).fillRect(0, 0, 30, 15, '#0000ff').set(7, 7, null)) });
+  const missing = async options => (await composePopupFace(theme, options)).labelMissing;
+  assert.equal(await missing({ label: 'Name' }), false, 'ink in the background color is still ink');
+  for (const state of [{ pressed: true }, { disabled: true }]) {
+    assert.equal(await missing({ ...state, label: 'Name' }), true);
+    assert.equal(await missing({ ...state, label: '' }), false, 'an empty label needs no ink');
+    assert.equal((await composePopupButton(theme, { ...state, label: 'Name' })).width, 4 * 10 + 34);
+  }
+});
+
+test('L1: a carriage return with its line feed is one space', async t => {
+  const theme = await load(t, section(normal.text, '#ff0000')), measured = new Set(), drawn = [];
+  stubCanvas(t, measured, drawn);
   assert.equal((await composePopupButton(theme, { label: 'By\r\nname' })).width, 7 * 10 + 34);
   assert.deepEqual([[...measured], [...new Set(drawn)]], [['By name'], ['By name']]);
 });
