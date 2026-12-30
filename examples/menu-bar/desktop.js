@@ -1,6 +1,5 @@
-import { WindowManager, composeBevelButton } from '@khawkins98/scriptoscope';
-import { readMenu } from './menu.js';
-import { image, optional, patternTile } from './resources.js';
+import { WindowManager, composeBevelButton, readMenuAppearance } from '@khawkins98/scriptoscope';
+import { image, optional, pixels } from './resources.js';
 
 // Conventional Finder roles, corroborated by labels across the collection.
 // A scheme's picker icon isn't a substitute for one of these resources.
@@ -27,17 +26,23 @@ async function readBevels(theme) {
   return bevels.every(Boolean) ? bevels : undefined;
 }
 
+async function readMenu(theme) {
+  const menu = await readMenuAppearance(theme);
+  for (const issue of menu.issues) console.warn('Part of the menu is unavailable.', issue);
+  return menu;
+}
+
 /** Everything the page shows from a scheme, as data. Each part falls back alone. */
 export async function readDesktop(theme) {
-  const host = { source: 'host', faces: {} };
-  const none = { menu: { bar: host, menu: host, divider: { source: 'host' } }, icons: [], body: false };
+  const host = { source: 'none' };
+  const none = { menu: { bar: host, dropdown: host, divider: host }, icons: [], body: false };
   if (!theme) return none;
   const { patterns, bodyBackground } = theme.source.manifest;
   const wallpaper = Object.values(patterns ?? {}).find(p => p.sourcePpatId === 17);
   const [menu, icons, pattern, bevels] = await Promise.all([
     optional('Menu', () => readMenu(theme)),
     readIcons(theme),
-    wallpaper && optional('Desktop pattern', () => patternTile(theme, wallpaper)),
+    wallpaper && optional('Desktop pattern', () => pixels(theme, wallpaper.asset)),
     optional('Bevel buttons', () => readBevels(theme)),
   ]);
   return { menu: menu ?? none.menu, icons, pattern, bevels, body: !!bodyBackground?.pattern };

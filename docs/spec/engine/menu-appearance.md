@@ -114,7 +114,7 @@ Each palette is a small color icon with colors at fixed points (x, y).
 | P3 | It has none, as with a one-bit icon or a load that did not prepare one | Sample the ordinary image. |
 | P4 | The image fails to decode, or decodes at another size than declared | Unusable. Report `decode-failed` or `size-mismatch` with part `palette`. |
 | P5 | The sampled pixel is not fully opaque | That color is missing. Transparent black is not evidence of black. |
-| P6 | Fill and ink are both present | The palette gives a face with those colors, and a shadow when that color is present. |
+| P6 | Fill and ink are both present | The palette gives a face with those colors, and a shadow when that color is present. An opaque companion always supplies one. |
 | P7 | Fill or ink is missing | No face. Report no issue. |
 
 Some palettes store these colors under a clear mask, so every ordinary theme
@@ -161,7 +161,7 @@ rule for other overlapping ends is this API's policy.
 | L1 | One unusable resource costs only its own part. It never rejects the call. |
 | L2 | Report each resource and part at most once, including −12288, which serves several roles. Order issues as in the resource table, and `border` before `pattern`. |
 | L3 | Report an issue even when an older palette or another part covers for it, and even when the palette it names was not chosen. |
-| L4 | If the theme is already disposed, or is disposed before the result settles, reject with an `AbortError`. Never report disposal as an issue or as `none`. A decode that itself rejects with an `AbortError` rejects the call. |
+| L4 | If the theme is already disposed, or is disposed before the result settles, reject with an `AbortError`. Never report disposal as an issue or as `none`. A disposed base rejects the call too, as in every other renderer, even though this API never reads from it. A decode that itself rejects with an `AbortError` rejects the call. |
 | L5 | Read the manifest and capture every asset before the first asynchronous step. Changes to the manifest after the call have no effect. |
 | L6 | Every returned buffer belongs to the caller. Changing one affects neither the theme, a later call nor another part of the same result. |
 | L7 | The result stays usable after the theme is disposed. |

@@ -17,15 +17,6 @@ export async function image(theme, ref) {
   return img;
 }
 
-/** A repeating pattern in source pixels. The URL lives as long as its theme. */
-export async function patternTile(theme, pattern) {
-  const url = await themeImageUrl(theme, pattern.asset);
-  const pixels = await loadCicnBuffer(url);
-  return { url, width: pixels.width, height: pixels.height, pixels };
-}
-
-/** Decoded pixels, if they agree with the size the manifest declares. */
-export async function pixels(theme, element, ref = element.asset) {
-  const buffer = await loadCicnBuffer(await themeImageUrl(theme, ref));
-  if (buffer.width === element.width && buffer.height === element.height) return buffer;
+export async function pixels(theme, ref) {
+  return loadCicnBuffer(await themeImageUrl(theme, ref));
 }

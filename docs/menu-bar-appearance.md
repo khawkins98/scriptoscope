@@ -7,28 +7,10 @@ and labels in HTML. Apply each result only to its own scheme and scale.
 
 ## Colors and labels
 
-Use signed source identities in the active manifest. Accept only usable,
-unambiguous resources. Prefer the existing paired menu faces and resolved
-patterns. Read display colors from their paired color samples, including
-text and a present emboss sample. When a pair has usable colors but no
-safe center geometry, a solid color preview is sufficient. When its pattern
-is unresolved, keep the border and fill the center with the sampled color.
-Do not invent a pattern. Treat the bar and dropdown as separate groups.
-
-For older artwork use these fixed palette layouts. Coordinates are zero-based
-(x, y). Request opaque companions for the three source IDs in the bundle load.
-An ordinary pixel is usable if opaque. Never take transparent black from a
-canvas as evidence of black ink. Reject missing or unusable samples.
-
-| Color icon | Dimensions | Surface | Text | Shadow |
-| --- | --- | --- | --- | --- |
-| −12288, bar and idle titles | 20 × 8 | (8,1) | (8,2) | (8,3) |
-| −12287, selected title and command | 8 × 4 | (1,0) | (2,1) | (6,3) |
-| −12272, ordinary dropdown | 8 × 4 | (1,0) | (2,1) | (6,3) |
-
-Use bar colors for an absent ordinary dropdown palette. Keep a plain host
-fallback if a group cannot provide usable normal and selected colors.
-Distinguish artwork, sampled colors and host defaults in the appearance panel.
+[`readMenuAppearance`](./spec/engine/menu-appearance.md) decides which resources
+supply each color, pattern, border and divider. This page starts from its result.
+Keep a plain host fallback for any part it reports as `none`, and show in the
+appearance panel whether a part is artwork, sampled colors or a host default.
 
 Labels need at least 4.5 to 1 contrast. Depart from the scheme as little as
 that allows, in this order.
@@ -63,27 +45,17 @@ separators and pressed buttons with system colors.
 
 ## Separators
 
-For a matched −12235 color icon and geometry record, keep the source height
-and the two corner-width ends. Repeat the middle horizontally from its left
-edge when tiling is requested, cropping the last repeat. Otherwise extend its
-first column. Preserve transparency. Scale in whole source pixels at 1× and 2×
-and adapt to the actual HTML menu width.
+Keep both ends of the artwork at their own width and repeat the middle between
+them, cropping the last repeat. Preserve transparency. Scale in whole source
+pixels at 1× and 2× and adapt to the actual HTML menu width.
 
 Center the artwork in an ordinary command row. Lay it out one source pixel
 beyond the commands on the left and two on the right, then clip those columns.
 The menu outline covers them in the Finder captures.
 
-The middle starts at the column after the first end, even when the ends touch
-or overlap. Untiled, extend that column. Tiled, leave the middle transparent,
-because nothing is left to repeat. The [sampling draft](./spec/engine/menu-divider.md)
-measured this for a five-column divider with three-column ends. Applying it to
-other widths is a host choice. In Floppies the choice is invisible, since the
-center columns match. Require the end to be narrower than the image.
-
-With no dedicated divider, use two full-width rows from the older
-bar at (8,4) and (8,5), upper first, even when equal. Keep a plain host
-rule when neither source works. A dedicated divider can coexist with older
-palettes.
+Draw divider colors as two full-width rows, even when they are equal. Keep a
+plain host rule when there is no divider. A dedicated divider can coexist with
+older palettes.
 
 This policy deliberately leaves edge clipping, indexed color realization,
 checker patterns, ambiguous geometry and changes carried over from an earlier

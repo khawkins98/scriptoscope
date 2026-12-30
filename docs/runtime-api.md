@@ -287,40 +287,6 @@ Picker `name`, `author`, and `year` are display labels. The loader fetches the c
 If your catalog already includes that complete sidecar, pass it as `ThemeEntry.meta`
 (or `loadTheme`’s `meta` option) to avoid the metadata request.
 
-### Read colors behind an icon mask
-
-Some schemes store palette samples in transparent cells. Canvas export can
-lose their RGB values. Pass `opaqueCicnIds` with the signed color icon IDs
-you need. The bundle loaders, the archive loaders for dropped files and
-both theme resolvers accept it. Each copies the list when called and adds
-it to the icons the engine already prepares. A resolver applies its list to
-every bundle it loads.
-For an icon deeper than one bit, look for `element.iconBlit?.unmaskedAsset`
-on the matching chrome element. Use the normal asset for visible artwork.
-
-```js
-const theme = await loadOwnedTheme('/themes/slimes', {
-  source: 'scheme.sit', opaqueCicnIds: [-12288],
-});
-try {
-  const bar = Object.values(theme.source.manifest.chromeElements)
-    .find(element => element.sourceCicnId === -12288);
-  const ref = bar?.iconBlit?.unmaskedAsset;
-  if (ref) {
-    const pixels = await loadCicnBuffer(await themeImageUrl(theme, ref));
-    console.log(pixels.getPixel(8, 1));
-  }
-} finally {
-  theme.dispose();
-}
-```
-
-Import the three functions from `@khawkins98/scriptoscope`. Request only
-the icons you need because each companion requires an extra raster. Missing
-icons and one-bit icons have no opaque companion. The archive loaders also
-keep `iconBlitCicnIds`, which replaces the engine's own list. Prefer
-`opaqueCicnIds` unless you mean to drop those defaults.
-
 ### Title fitting and errors
 
 Window titles use substitute browser fonts. Recipe titles fit every nonzero-alpha
@@ -492,6 +458,53 @@ Handle `unavailable` and `unsupported` explicitly. The initial supported subset
 uses solid bodies, binary masks and verified current-display sampling; patterns,
 device caches and recording remain outside it. See the [header-surface contract](https://github.com/khawkins98/scriptoscope/blob/main/docs/spec/header-surface.md)
 for state selection, list-view extension before clipping, diagnostics and limits.
+
+## Menu appearance
+
+**Experimental.** The shape may change in a minor release before 1.0.
+
+`readMenuAppearance(theme)` reads a scheme's menu bar, dropdown and divider
+as plain data. It draws nothing. Your page keeps its own menus, with their
+labels, keyboard handling and commands, and applies the colors and artwork.
+
+```js
+import { bufferToCanvas, loadOwnedTheme, readMenuAppearance } from '@khawkins98/scriptoscope';
+
+const theme = await loadOwnedTheme('/themes/1984', { source: 'scheme.sit' });
+const { bar, dropdown, divider, issues } = await readMenuAppearance(theme);
+theme.dispose(); // the result doesn't need the theme
+
+if (dropdown.source !== 'none') {
+  const { fill, ink, border } = dropdown.surface;
+  menu.style.backgroundColor = `rgb(${fill})`;
+  menu.style.color = `rgb(${ink})`;
+  if (border) {
+    const art = bufferToCanvas(border.pixels).toDataURL();
+    menu.style.borderImage = `url(${art}) ${border.corner} fill / ${border.corner}px ${border.tile ? 'repeat' : 'stretch'}`;
+  }
+}
+```
+
+| Result | Contents |
+| --- | --- |
+| `bar` | `surface`, `title` and `selectedTitle` |
+| `dropdown` | `surface` and `selectedItem` |
+| `divider` | Artwork with two fixed ends and a middle to repeat, or two rows of color |
+| `issues` | Resources that were present but unusable. The rest of the result still works. |
+
+- `source` is `artwork`, `colors` or `none`. Use your own appearance for
+  `none`. Each part is decided separately, and a base theme is never used.
+- Each surface has a `fill`. Labels add `ink` and sometimes a `shadow`.
+  A `pattern` and a `border` are there only when the scheme has them.
+- Lengths are source pixels. Multiply them by your display scale.
+- **Check contrast yourself.** Colors are the scheme's own, and some are too
+  faint to read. The [desktop example](./menu-bar-experiment.md) shows one policy.
+- Use the normal loaders with no extra options. If you replace
+  `iconBlitCicnIds`, some older schemes lose their menu colors.
+
+The [contract](./spec/engine/menu-appearance.md) lists every rule. The
+`platinumMenuBar`, `platinumMenu` and `platinumPopupMenu` helpers are separate:
+they draw a generic Platinum look and ignore the scheme.
 
 ## Button label sizing
 

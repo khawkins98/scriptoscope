@@ -1,7 +1,6 @@
 import { loadOwnedTheme } from '@khawkins98/scriptoscope';
 import { appearanceCss } from './css.js';
 import { mountFinder, readDesktop } from './desktop.js';
-import { opaqueCicnIds } from './menu.js';
 import { optional } from './resources.js';
 
 const bar = document.querySelector('nav');
@@ -18,12 +17,12 @@ function describe(id, text) {
   document.getElementById(id).textContent = text;
 }
 
-const sourceLabels = { artwork: 'Artwork', colors: 'Colors', host: 'Host' };
+const sourceLabels = { artwork: 'Artwork', colors: 'Colors', none: 'Host' };
 
 function report() {
   const { menu, pattern: tile, icons, bevels, body } = desktop.appearance;
   describe('titles', sourceLabels[menu.bar.source]);
-  describe('dropdown', sourceLabels[menu.menu.source]);
+  describe('dropdown', sourceLabels[menu.dropdown.source]);
   describe('separator', sourceLabels[menu.divider.source]);
   describe('interior', body ? 'Pattern' : 'Plain');
   describe('wallpaper', !pattern.checked ? 'Off' : tile ? 'Pattern' : 'Host');
@@ -67,9 +66,7 @@ async function update() {
   let candidate, failed = false;
   status.textContent = 'Loading…';
   try {
-    candidate = await prepare(entry && await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, {
-      source: entry.source, opaqueCicnIds,
-    }));
+    candidate = await prepare(entry && await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, { source: entry.source }));
   } catch (error) {
     if (request !== revision) return;
     failed = true;
@@ -89,7 +86,7 @@ async function update() {
   describe('credit', entry ? [entry.author, entry.year].filter(Boolean).join(' · ') : 'No scheme');
   const { source } = desktop.appearance.menu.bar;
   status.textContent = !entry ? 'Host appearance' : failed ? 'Load failed · host appearance'
-    : entry.name + ' · ' + (source === 'host' ? 'Host menu bar' : 'experimental ' + source);
+    : entry.name + ' · ' + (source === 'none' ? 'Host menu bar' : 'experimental ' + source);
 }
 
 function command(action) {

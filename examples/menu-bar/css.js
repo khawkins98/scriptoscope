@@ -32,7 +32,7 @@ function carries(colors, ink) {
   return colors.filter(color => !readable(ink, color)).length <= colors.length * .1;
 }
 
-function* patternColors({ pixels: { data } }) {
+function* patternColors({ data }) {
   for (let i = 0; i < data.length; i += 4) yield data.subarray(i, i + 3);
 }
 
@@ -96,15 +96,17 @@ function legible(role, face) {
   return { fill, ink, outline, drop, pattern, border };
 }
 
-function tileCss({ url, width, height }, scale) {
-  return `url("${url}") 0 0 / ${width * scale}px ${height * scale}px`;
+const url = pixels => `url("${bufferToCanvas(pixels).toDataURL()}")`;
+
+function tileCss(pixels, scale) {
+  return `${url(pixels)} 0 0 / ${pixels.width * scale}px ${pixels.height * scale}px`;
 }
 
 function faceCss(role, { fill, ink, outline, drop, pattern, border }, scale) {
   const css = { [role + '-tile']: pattern ? tileCss(pattern, scale) : rgb(fill) };
   if (border) {
     const { pixels, corner, tile } = border;
-    css[role] = `url("${bufferToCanvas(pixels).toDataURL()}") ${corner} ${pattern ? '' : 'fill'} / ${
+    css[role] = `${url(pixels)} ${corner} ${pattern ? '' : 'fill'} / ${
       corner * scale}px ${tile ? 'repeat' : 'stretch'}`;
   }
   if (!ink) return css;
@@ -117,8 +119,12 @@ function faceCss(role, { fill, ink, outline, drop, pattern, border }, scale) {
   return css;
 }
 
-function facesCss({ bar, menu }, scale) {
-  const faces = { ...bar.faces, ...menu.faces };
+function facesCss({ bar, dropdown }, scale) {
+  // The page's names for each surface. A group the scheme lacks adds none.
+  const faces = {
+    ...(bar.source !== 'none' && { bar: bar.surface, idle: bar.title, selected: bar.selectedTitle }),
+    ...(dropdown.source !== 'none' && { menu: dropdown.surface, highlight: dropdown.selectedItem }),
+  };
   for (const role in label) if (faces[role]) faces[role] = legible(role, faces[role]);
   const { menu: paper, highlight } = faces;
   // The highlight shows keyboard focus, so it can't look like its menu.
@@ -136,7 +142,7 @@ function facesCss({ bar, menu }, scale) {
 }
 
 function dividerCss(divider, scale) {
-  if (divider.source === 'host') return {};
+  if (divider.source === 'none') return {};
   const artwork = divider.source === 'artwork';
   const height = artwork ? divider.pixels.height : divider.rows.length;
   // Center the rule in an ordinary command row.
@@ -174,8 +180,6 @@ function dividerCss(divider, scale) {
 export function appearanceCss({ menu, pattern, bevels }, scale) {
   const css = { ...facesCss(menu, scale), ...dividerCss(menu.divider, scale) };
   if (pattern) css.desktop = tileCss(pattern, scale);
-  if (bevels) {
-    [css.module, css.pressed] = bevels.map(pixels => `url("${bufferToCanvas(pixels).toDataURL()}")`);
-  }
+  if (bevels) [css.module, css.pressed] = bevels.map(url);
   return css;
 }

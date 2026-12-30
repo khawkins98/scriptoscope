@@ -9,11 +9,9 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ### Added
 
-- Bundle loaders, archive loaders and theme resolvers accept `opaqueCicnIds`
-  to preserve colors hidden behind selected icon masks alongside the
-  engine’s normal artwork.
-  See [reading masked colors](./docs/runtime-api.md#read-colors-behind-an-icon-mask)
-  (#705).
+- Experimental: `readMenuAppearance(theme)` returns a scheme’s menu bar,
+  dropdown and divider as plain colors and artwork for menus your page owns.
+  See [menu appearance](./docs/runtime-api.md#menu-appearance) (#705).
 
 ## [0.12.0] — 2026-12-28
 

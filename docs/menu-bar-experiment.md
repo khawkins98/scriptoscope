@@ -3,8 +3,9 @@
 This [host experiment for #705](https://github.com/khawkins98/scriptoscope/issues/705)
 pairs a Scriptoscope-managed Finder window with HTML menus, desktop patterns,
 icons and a Control Strip. It tests how much a host can reuse through public APIs.
-The menu code is part of the example and not of the package. It makes no claim of
-historical pixel equivalence.
+It reads menu colors and artwork with [`readMenuAppearance`](./runtime-api.md#menu-appearance).
+The menus themselves belong to the example. It makes no claim of historical
+pixel equivalence.
 
 ## Run it
 
@@ -64,12 +65,12 @@ no dedicated strip compositor in the public API, so the example uses
 ## How the pieces fit together
 
 Data flows one way, from a scheme to the page. A host that uses a framework
-can take the first two files and replace the rest.
+can call `readMenuAppearance`, take css.js and replace the rest.
 
 | File | Responsibility |
 | --- | --- |
-| [menu.js](../examples/menu-bar/menu.js) | Knows the menu resources. Returns faces and a divider as plain data in source pixels, with their origin. |
-| [resources.js](../examples/menu-bar/resources.js) | Decodes one image or pattern. A failure costs only that part. |
+| [`readMenuAppearance`](./runtime-api.md#menu-appearance) | Part of the package. Reads the menu resources as plain data in source pixels, with their origin. |
+| [resources.js](../examples/menu-bar/resources.js) | Decodes one image. A failure costs only that part. |
 | [css.js](../examples/menu-bar/css.js) | Applies scale and [legibility policy](./menu-bar-appearance.md). Returns CSS custom properties. |
 | [desktop.js](../examples/menu-bar/desktop.js) | Reads icons, bevels and the desktop pattern. Mounts the Finder window. |
 | [host.js](../examples/menu-bar/host.js) | Owns commands, focus, loading and disposal. Knows no resource IDs. |
@@ -81,9 +82,8 @@ Try these examples at both scales.
   **Windows 95** extends one middle column instead. In **Floppies** the
   ends overlap. The same rule still extends the column after the first end.
 - **Slimes** uses older palette images. Some colors sit under a clear mask,
-  so the [bundle loader](./runtime-api.md#read-colors-behind-an-icon-mask)
-  requests opaque companions for those images. The original masked images
-  stay available for drawing. **System 7 Nostalgia Silver** borrows its
+  so every theme load prepares opaque companions for those images. The original
+  masked images stay available for drawing. **System 7 Nostalgia Silver** borrows its
   ordinary dropdown colors from the bar.
 - **Animals** puts lettering on a texture. The browser keeps real text and
   outlines each letter where the pattern would hide it. **Crayon OS** is
@@ -136,7 +136,7 @@ Install the Playwright browsers with `npx playwright install chromium firefox we
 Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. After
 `npm run build:demo`, add `--site` to check the published copy. Every PR checks
 both copies in Chromium. The extended rendering workflow, part of the release
-gate, checks the published copy in WebKit. The suite
+gate, checks the published copy in Firefox and WebKit. The suite
 checks the catalog against the checkout, exercises every scheme at both scales,
 checks that replaced desktops release their images and listeners,
 checks decoded icons and applied styles, and samples browser pixels for
@@ -147,8 +147,9 @@ reach 4.5 to 1 against its paper or its outline.
 The suite also checks commands, keyboard focus, hover, strip actions, superseded
 loading, errors and the loss of single images.
 
-These checks describe this browser host. Engine support still needs
-independent acceptance cases for geometry, partial sets, pattern alignment
-and color transfer. Dedicated Control Strip
+These checks describe this browser host. The reader has its own
+[contract](./spec/engine/menu-appearance.md) and acceptance tests. Drawing menus
+in the engine would still need independent cases for geometry, pattern
+alignment and color transfer. Dedicated Control Strip
 artwork and standalone desktop pictures need separate evidence and acceptance
 cases. The existing procedural Platinum helpers remain available.

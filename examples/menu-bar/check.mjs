@@ -1,5 +1,5 @@
 // From the checkout root after npm run build. No live server required.
-// Chromium and Firefox by default, or pass --chromium-only or --webkit.
+// Chromium and Firefox by default, or pass --chromium-only, --firefox or --webkit.
 // Pass --site after npm run build:demo to check the published copy instead.
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -300,13 +300,12 @@ async function interaction(browser, name) {
   const parts = await page.evaluate(async () => {
     const { loadOwnedTheme } = await import('@khawkins98/scriptoscope');
     const { readDesktop } = await import('./desktop.js');
-    const { opaqueCicnIds } = await import('./menu.js');
     async function read(damage) {
-      const theme = await loadOwnedTheme('../../themes/1984', { source: 'scheme.sit', opaqueCicnIds });
+      const theme = await loadOwnedTheme('../../themes/1984', { source: 'scheme.sit' });
       damage(theme.source);
       const { menu, icons, pattern, bevels } = await readDesktop(theme);
       theme.dispose();
-      return [menu.bar.source, menu.menu.source, menu.divider.source, icons.filter(Boolean).length, !!pattern, !!bevels];
+      return [menu.bar.source, menu.dropdown.source, menu.divider.source, icons.filter(Boolean).length, !!pattern, !!bevels];
     }
     const element = (source, id) => Object.values(source.manifest.chromeElements).find(e => e.sourceCicnId === id);
     return {
@@ -401,42 +400,18 @@ async function policy(browser, name) {
   const results = await page.evaluate(async () => {
     const { PixelBuffer } = await import('@khawkins98/scriptoscope');
     const { appearanceCss } = await import('./css.js');
-    const { readMenu } = await import('./menu.js');
     const black = [0, 0, 0], white = [255, 255, 255], gray = [88, 88, 88], mid = [128, 128, 128];
     const solid = (w, h, color) => { const p = new PixelBuffer(w, h); p.fillRect({ x: 0, y: 0, w, h }, ...color, 255); return p; };
     const plain = { fill: white, ink: black };
     function css(menu = plain, highlight = { fill: black, ink: white }, scale = 1) {
       return appearanceCss({ menu: {
-        bar: { source: 'colors', faces: { bar: { fill: black }, idle: plain, selected: plain } },
-        menu: { source: 'colors', faces: { menu, highlight } }, divider: { source: 'host' },
+        bar: { source: 'colors', surface: { fill: black }, title: plain, selectedTitle: plain },
+        dropdown: { source: 'colors', surface: menu, selectedItem: highlight }, divider: { source: 'none' },
       } }, scale);
     }
     const checker = solid(2, 2, white);
     checker.fillRect({ x: 0, y: 0, w: 1, h: 2 }, ...black, 255);
-    const pattern = { url: 'x.png', width: 2, height: 2, pixels: checker };
     const border = { pixels: solid(9, 9, mid), corner: 3, tile: true };
-
-    // Read one palette-only menu from a stand-in manifest.
-    const url = pixels => {
-      const canvas = document.createElement('canvas');
-      canvas.width = pixels.width;
-      canvas.height = pixels.height;
-      canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.data), pixels.width), 0, 0);
-      return canvas.toDataURL();
-    };
-    const wide = url(solid(20, 8, mid)), small = url(solid(8, 4, mid)), clear = url(new PixelBuffer(20, 8));
-    const icon = (id, asset, more) => ({ sourceCicnId: id, width: id === -12288 ? 20 : 8, height: id === -12288 ? 8 : 4, asset, ...more });
-    const old = [icon(-12288, wide), icon(-12287, small)];
-    const pair = (id, more) => ({ sourceCicnId: id, sourceCinfId: id, width: 9, height: 9, asset: url(solid(9, 9, white)),
-      slice: { corner: 3, tile: false }, ...more,
-      colorSamples: { background: { displayRgb: white }, text: { displayRgb: black }, emboss: { displayRgb: mid }, embossDecision: 'present', ...more?.colorSamples } });
-    const modern = [-12240, -12239, -12238, -12237, -12236].map(id => pair(id));
-    const read = async elements => {
-      const { bar, menu } = await readMenu({ kind: 'owned-theme', imageUrl: async ref => ref,
-        source: { manifest: { chromeElements: { ...elements } }, asset: ref => ({ imageUrl: async () => ref }) } })
-        .catch(error => ({ bar: { source: String(error) }, menu: {} }));
-      return [bar.source, menu.source, menu.faces?.menu?.shadow];
-    };
     return {
       // A swapped highlight must read too, even over paper that can't move.
       swaps: [[200, 150], [160, 150], [150, 150], [90, 100], [20, 0]].map(([ink, fill]) => {
@@ -451,24 +426,19 @@ async function policy(browser, name) {
       twins: css({ fill: white, ink: black }, { fill: white, ink: black }),
       // Lime and cyan are equally bright, yet plainly different.
       hues: css({ fill: [212, 255, 120], ink: black }, { fill: [0, 255, 255], ink: black }),
-      covered: css({ fill: black, ink: black, pattern: { ...pattern, pixels: solid(2, 2, white) },
+      covered: css({ fill: black, ink: black, pattern: solid(2, 2, white),
         border: { ...border, pixels: (p => { p.fillRect({ x: 3, y: 3, w: 3, h: 3 }, ...black, 255); return p; })(solid(9, 9, white)) } }),
       pushed: css({ fill: [137, 137, 137], ink: white }),
-      patterned: css({ fill: white, ink: black, pattern }, undefined, 2),
-      quiet: css({ fill: white, ink: black, pattern: { ...pattern, pixels: solid(2, 2, white) } }),
+      patterned: css({ fill: white, ink: black, pattern: checker }, undefined, 2),
+      quiet: css({ fill: white, ink: black, pattern: solid(2, 2, white) }),
       bordered: css({ fill: white, ink: black, border }), stretched: css({ fill: white, ink: black, border: { ...border, tile: false } }),
       art: css({ fill: white, ink: black, border: { ...border, pixels: solid(9, 9, [40, 40, 40]), corner: 4 } }),
       badDrop: css({ fill: white, ink: black, shadow: gray }), drop: css({ fill: white, ink: black, shadow: mid }),
       sameDrop: css({ fill: white, ink: black, shadow: white }),
-      soft: css({ fill: [200, 200, 200], ink: black, pattern }),
-      barArt: appearanceCss({ menu: { bar: { source: 'artwork', faces: { bar: { fill: white, border } } },
-        menu: { source: 'host', faces: {} }, divider: { source: 'host' } } }, 1),
+      soft: css({ fill: [200, 200, 200], ink: black, pattern: checker }),
+      barArt: appearanceCss({ menu: { bar: { source: 'artwork', surface: { fill: white, border }, title: plain, selectedTitle: plain },
+        dropdown: { source: 'none' }, divider: { source: 'none' } } }, 1),
       dim: css()['menu-dim'], names: Object.keys(css()),
-      old: await read(old), clear: await read([icon(-12288, clear), old[1]]), twice: await read([...old, old[0]]),
-      unavailable: await read([{ ...old[0], colorSamplesUnavailableReason: 'x' }, old[1]]),
-      badDropdown: await read([...old, icon(-12272, small, { width: 9 })]),
-      modern: await read(modern), unpaired: await read(modern.map(e => ({ ...e, sourceCinfId: 1 }))),
-      flat: await read(modern.map(e => pair(e.sourceCicnId, { colorSamples: { embossDecision: 'absent' } }))),
     };
   });
   const outlined = css => (css['menu-shadow'] ?? '').split(',').length >= 8;
@@ -501,14 +471,6 @@ async function policy(browser, name) {
   // Halfway at a 1.8 gamma, not the plain average of 128.
   assert.equal(results.dim, 'rgb(145 145 145)');
   assert.ok(!results.names.some(name => /^(bar-ink|bar-shadow|(?!menu).*-dim)$/.test(name)), results.names.join());
-  assert.deepEqual(results.old.slice(0, 2), ['colors', 'colors']);
-  assert.deepEqual(results.clear.slice(0, 2), ['host', 'host']);
-  assert.deepEqual(results.twice.slice(0, 2), ['host', 'host']);
-  assert.deepEqual(results.unavailable.slice(0, 2), ['host', 'host']);
-  assert.deepEqual(results.badDropdown.slice(0, 2), ['colors', 'host']);
-  assert.deepEqual(results.modern, ['artwork', 'artwork', [128, 128, 128]]);
-  assert.deepEqual(results.unpaired.slice(0, 2), ['host', 'host']);
-  assert.equal(results.flat[2], undefined);
   assert.deepEqual(errors, []);
   await context.close();
   console.log(name, 'appearance policy passed');
@@ -728,6 +690,7 @@ async function fixtures(browser, name, kinds) {
 }
 
 const engines = process.argv.includes('--webkit') ? [webkit]
+  : process.argv.includes('--firefox') ? [firefox]
   : process.argv.includes('--chromium-only') ? [chromium] : [chromium, firefox];
 for (const engine of engines) {
   const browser = await engine.launch();
