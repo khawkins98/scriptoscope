@@ -35,11 +35,13 @@ package into a separate consumer, checks its types in both modes and builds it a
 type without letting checkout dependencies satisfy the installed declaration graph.
 The browser loads a first-party `scheme.rsrc`, checks the native checkbox, clicks
 the example's restore button and verifies the original input, edited checked state
-and connected source DOM. Its theme is copied as external input from the checkout
+and connected source DOM. Its theme is copied as external input from `sample/`
 for offline CI; the example's pinned download is a separate setup step, not a CI
 network dependency. Archive/metadata SHA-256 pins require those offline inputs
-to match the documented download. Update the example revision and pins together
-when deliberately changing the sample.
+to match the documented download. `sample/` holds the bytes at the example's
+pinned revision, so the authored reference scheme can change without it. Update
+the example revision, `sample/` and the pins together when deliberately changing
+the sample.
 
 Vite builds the fixture with an explicit isolated configuration and no aliases.
 Every filesystem module must belong to that consumer; tool-generated virtual
