@@ -255,7 +255,9 @@ child-first render policy. A usable child fallback still wins over an exact
 collapsed type in its base; an empty child can defer to its base. Both sliced and
 corner-sprite types use the shared window eligibility check; a corner sprite does
 not require a sliced top-edge recipe. If no authored collapsed type is found,
-the manager retains the expanded type at zero body height. These are runtime
+the manager retains the expanded type at zero body height.
+[Shaded window selection](engine/shaded-window-selection.md) extends this choice to
+direct `renderWindow` calls. These are runtime
 identity/selection guarantees, not a claim about original Resource Manager search
 ownership or independently verified original window pixels.
 
