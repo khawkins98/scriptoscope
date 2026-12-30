@@ -3,7 +3,7 @@
 // content 1280 × 800), against a same-run `hit: 'box'` baseline (no clip).
 // WebKit is gated (median elementFromPoint ≤ 3.0 ms; hover frame p95 ≤ baseline + 3 ms;
 // drag frame p95 ≤ baseline + one 60 Hz frame, DRAG_P95_OVER_BASELINE_MS below).
-// Chromium and Firefox report only. The release-to-next-frame time (HP49 clip restore) is
+// Chromium and Firefox report only, in the weekly release gate (pr-tier.mjs). The release-to-next-frame time (HP49 clip restore) is
 // reported in every engine, never gated. Every engine records the runner identity and
 // both medians, so a slow runner can be told apart from a regression.
 import os from 'node:os';

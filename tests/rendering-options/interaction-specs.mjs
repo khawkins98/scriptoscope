@@ -3,12 +3,16 @@
 // focus. Chromium runs them in the bounded shards on every PR (pr-tier.mjs decides
 // which built twins and report-only specs wait for the release tier). The release
 // gate (release-gate.yml) requires that the extended matrix listed and ran each
-// spec in this list in Firefox and WebKit at DPR 1. The PR tier is Chromium-only.
+// spec in this list in Firefox and WebKit at DPR 1, except the report-only timing
+// trials that Firefox runs weekly (requiredInteractionSpecs). The PR tier is
+// Chromium-only.
 // `npm run test:rendering:interaction` (SCRIPTOSCOPE_RENDERING_SUITE=interaction)
 // runs just this list in Firefox and WebKit locally.
 //
 // This is the single list. The config, the npm script and the release gate's
 // per-spec execution check all read it.
+import { extendedIgnoredSpecs } from './pr-tier.mjs';
+
 export const INTERACTION_SPECS = Object.freeze([
   // Title-bar drag: pointer capture, pointercancel, sub-half-pixel jitter (#561, #563).
   'window-pointer-drag.spec.mjs',
@@ -26,7 +30,8 @@ export const INTERACTION_SPECS = Object.freeze([
   'frame-pass-through-recompute.spec.mjs',
   'frame-pass-through-deactivation.spec.mjs',
   'frame-pass-through-layers.spec.mjs',
-  // HPT36 is gated in WebKit (release tier) and report-only in Chromium and Firefox.
+  // HPT36 is gated in WebKit (every extended run) and report-only in Chromium and
+  // Firefox (weekly extended run).
   'frame-pass-through-perf.spec.mjs',
   // #621 overlapping capture lifetimes and manager disposal.
   'frame-pass-through-lifecycle.spec.mjs',
@@ -47,6 +52,12 @@ export const INTERACTION_SPECS = Object.freeze([
   // Shaded window selection (#711): content hidden by a built-in shaded frame takes no focus or Tab stop.
   'shaded-window-selection.spec.mjs',
 ]);
+
+/** The specs one engine's extended reports must contain. */
+export const requiredInteractionSpecs = (browser, reportOnly) => {
+  const ignored = extendedIgnoredSpecs(browser, reportOnly);
+  return INTERACTION_SPECS.filter(name => !ignored.includes(name));
+};
 
 // Not in this list: scrollbar-parts.spec.mjs (#567) is green in Firefox and
 // WebKit but its hold-to-repeat cases cost about 4.7 min per engine, more than
