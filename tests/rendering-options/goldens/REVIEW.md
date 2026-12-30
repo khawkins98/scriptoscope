@@ -1,3 +1,17 @@
+# #705 promoted-select candidate acquisition — 2026-12-30
+
+Current page-2 candidates come from [workflow 52827734594](https://github.com/khawkins98/scriptoscope/actions/runs/52827734594), input `174689aee8e8d1a845c087889556ea8eeaf8cab7`. Recording and verification passed all 54 sheets. A promoted select now draws the scheme's pop-up button, so all 18 page-2 sheets change and are 9 to 18 pixels shorter.
+
+The audit compared each of the 630 page-2 cases at its recorded position in both captures. The 72 `declarative/select` cases, four in each scheme, changed. The other 558 are pixel-identical. The page-1 sheets and 17 of the page-3 sheets are byte-identical.
+
+`monkey-paradise-page-3.png` keeps its committed bytes. The recording differs from it in two edge pixels of a title letter, which exact verification accepts as antialiasing. The recordings of `main` and of two other branches since 2026-12-27 have the same two pixels, so this change did not cause them.
+
+Author QA looked at the before and after faces of all 72 changed cases. In Windows 95 the disabled label can't be seen, as in the original. In Platinum 8 the enabled label is gray, also as in the original. This is acquisition and author inspection, not independent approval or a fidelity claim. The manifest records this run; its environment block did not change.
+
+The entries below are historical acquisitions. Their original scope and byte identities are preserved.
+
+---
+
 # #624/#625 font-fit candidate acquisition — 2026-11-02
 
 Current candidates come from [workflow 41368788539](https://github.com/khawkins98/scriptoscope/actions/runs/41368788539), actual source/input `7df9bcea953e76715f80591ef2ab96d117a7842a` including main `99ca7618`. Recording and verification passed all 54 sheets. Every sheet was compared against committed `debb9186`: 49 are byte-identical and five page-3 sheets changed (1984, 1990, floppies, windows-31, windows-95). The exact RGBA audit attributes all 3,984 changed pixels to each sheet's `window/titled-utility-window/collapsed/pressed-close` case, with unchanged image dimensions and no unattributed pixels.
