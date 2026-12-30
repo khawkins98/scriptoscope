@@ -16,10 +16,16 @@ readMenuAppearance(theme: ThemeInput): Promise<MenuAppearance>
 
 type MenuColor = readonly [number, number, number];   // display RGB, 0 to 255
 
+interface MenuBorder {
+  readonly pixels: PixelBuffer;                       // transparent where the body shows
+  readonly corner: number;                            // size of the four corner squares
+  readonly side: number;                              // thickness of the bands between them
+  readonly tile: boolean;                             // repeat the middle, or extend its first strip
+}
 interface MenuSurface {
   readonly fill: MenuColor;
   readonly pattern?: PixelBuffer;                     // one repeat
-  readonly border?: { readonly pixels: PixelBuffer; readonly corner: number; readonly tile: boolean };
+  readonly border?: MenuBorder;
 }
 interface MenuLabelSurface extends MenuSurface {
   readonly ink: MenuColor;
@@ -89,11 +95,24 @@ parse names or asset paths, and never consult the base theme.
 | F2 | A role that carries a label has no text sample | No face, as in F1. The bar surface carries no label: never give it ink or a shadow. |
 | F3 | Otherwise | `fill` and `ink` are the display RGB of the background and text samples. |
 | F4 | The emboss decision is `present` and the sample exists | `shadow` is its display RGB. Any other decision gives no shadow. |
-| F5 | The corner is a positive integer and both dimensions exceed twice the corner | Read the artwork. Otherwise the face has colors only: no border and no pattern, and no issue. |
-| F6 | The artwork decodes at the declared size | `border.pixels` is a copy whose center, inside the corner inset on all four sides, is painted with opaque `fill`. The center of the source holds color samples and must not reach a host. Keep every other pixel and its alpha. `border.tile` follows the geometry record. |
+| F5 | The corner is a positive integer, the side is an integer of 0 or more, and both dimensions exceed twice the corner | Read the artwork. Otherwise the face has colors only: no border and no pattern, and no issue. |
+| F6 | The artwork decodes at the declared size | `border.pixels` is a copy in which every body pixel is fully transparent, as defined below. Keep every other pixel and its alpha. `corner`, `side` and `tile` follow the geometry record. |
 | F7 | The artwork fails to decode or has another size | Colors only, and no pattern. Report `decode-failed` or `size-mismatch` with part `border`. |
 | F8 | F6 applies and the element names a body pattern present in the manifest's catalog | `pattern` holds its decoded pixels. If decoding fails, omit it and report `decode-failed` with part `pattern`. |
 | F9 | F6 applies and the named body pattern is not in the catalog | Omit it and report `missing` with part `pattern`. |
+
+A pixel belongs to the border when it lies in one of the four `corner` squares,
+or in a band between them: within `side` pixels of the top or bottom edge and
+outside the corner columns, or within `side` pixels of the left or right edge
+and outside the corner rows. Every other pixel is body. The side can be smaller
+or larger than the corner. Color samples in the body never reach a host, but one
+that a scheme places in the border is part of its artwork.
+
+A host paints `pattern`, or `fill` when there is none, over the whole surface and
+draws the border on top. Between the corners a tiled border repeats all of its
+middle. An untiled one extends the first middle column of the top and bottom
+bands and the first middle row of the side bands. This is the geometry of
+[other control faces](../control-face-geometry.md), applied to menus as policy.
 
 The body pattern is the element's `bodyPattern` key, never `bgPattern`. A pattern
 has no declared size to compare with. An element that names no body pattern gives
@@ -161,12 +180,12 @@ rule for other overlapping ends is this API's policy.
 
 | # | Requirement |
 | --- | --- |
-| L1 | One unusable resource costs only its own part. It never rejects the call. |
+| L1 | One unusable resource costs only its own part. It never rejects the call. This assumes a manifest that matches its types. A malformed one may reject. |
 | L2 | Report each resource and part at most once, including −12288, which serves several roles. Order issues as in the resource table. |
 | L3 | Report an issue even when an older palette or another part covers for it, and even when the palette it names was not chosen. |
 | L4 | If the theme is already disposed, or is disposed before the result settles, reject with an `AbortError`. Never report disposal as an issue or as `none`. A disposed base rejects the call too, as in every other renderer, even though this API never reads from it. A decode that itself rejects with an `AbortError` rejects the call. |
 | L5 | Read the manifest and capture every asset before the first asynchronous step. Changes to the manifest after the call have no effect. |
-| L6 | Every returned buffer belongs to the caller. Changing one affects neither the theme, a later call nor another part of the same result. |
+| L6 | Every returned buffer belongs to the caller. Changing one affects neither the theme, a later call a later call nor another part of the same result. The same holds for every other returned object, including color arrays: share none between parts, and none with the manifest. |
 | L7 | The result stays usable after the theme is disposed. |
 | L8 | Accept both owned and URL-backed themes, with the same result. |
 
