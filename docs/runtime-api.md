@@ -546,7 +546,8 @@ button.replaceChildren(bufferToCanvas(face));
   accessible name. The [desktop example](../examples/menu-bar/desktop.css) puts the
   picture behind one.
 - A `<select>` that Scriptoscope promotes uses this face too. For a state without
-  usable pop-up art it keeps its push button face.
+  usable pop-up art it keeps its push button face. That includes art that fails to
+  load, which does not reject. `setDebug({ categories: ['promote'] })` logs the reason.
 
 The [contract](./spec/engine/popup-button.md) says which rules were measured in
 Kaleidoscope and which are choices of this API.
