@@ -139,7 +139,7 @@ for (const mode of ['source', 'built']) {
       expect.soft({ wrapper: width, art: padded.art, select: padded.select }, `padding with ${sizing}`).toEqual({ wrapper: 66 + 18, art: [9, Math.floor((height - 20) / 2), 66, 20], select: [0, 0, width, height] });
       const reached = await page.evaluate(() => { // the corners of the artwork and its arrow
         const { native } = window.selects.now, r = native.closest('.scriptoscope-select').querySelector('canvas').getBoundingClientRect();
-        return [[1, 1], [r.width - 1, 1], [1, r.height - 1], [r.width - 1, r.height - 1], [r.width - 11, r.height / 2]].map(([x, y]) => document.elementFromPoint(r.x + x, r.y + y) === native);
+        return [[0.5, 0.5], [r.width - 0.5, 0.5], [0.5, r.height - 0.5], [r.width - 0.5, r.height - 0.5], [r.width - 11, r.height / 2]].map(([x, y]) => document.elementFromPoint(r.x + x, r.y + y) === native);
       });
       expect.soft(reached, `presses on the artwork with ${sizing}`).toEqual(Array(5).fill(true));
       await remove(page);
@@ -164,15 +164,17 @@ for (const mode of ['source', 'built']) {
       window.selects.pressed = [];
       document.addEventListener('mousedown', window.selects.press = event => { event.preventDefault(); window.selects.pressed.push(event.target === window.selects.now.native); }, true);
     });
-    const points = [[1, 1], [width / 2, 1], [width - 1, 1], [1, height / 2], [width / 2, height / 2], [width - 1, height / 2], [1, height - 1], [width / 2, height - 1], [width - 1, height - 1]];
-    const outside = [[width + 1, height / 2], [width / 2, height + 1]];
+    // The outermost pixels, corners included: WebKit rounds a native select's corners by default.
+    const points = [0.5, height / 2, height - 0.5].flatMap(y => [0.5, width / 2, width - 0.5].map(x => [x, y]));
+    const outside = [[width + 0.5, height / 2], [width / 2, height + 0.5]];
     for (const [x, y] of [...points, ...outside]) {
       await page.mouse.move(20 + x, 20 + y); await page.mouse.down();
       expect.soft(popupIssue(await read(page), fork, 'normal', 'AAAA'), `held at ${x}, ${y}`).toBeNull();
       await page.mouse.up();
     }
     const pressed = await page.evaluate(() => { document.removeEventListener('mousedown', window.selects.press, true); return window.selects.pressed; });
-    expect(pressed, 'presses that reached the select').toEqual([...points.map(() => true), ...outside.map(() => false)]);
+    expect(pressed).toHaveLength(points.length + outside.length);
+    expect([...points, ...outside].filter((_, i) => pressed[i]), 'presses that reached the select').toEqual(points);
     await expect(page.getByRole('combobox', { name: 'Choice' })).toHaveCount(1);
     await expect(page.getByRole('button')).toHaveCount(0);
   });
