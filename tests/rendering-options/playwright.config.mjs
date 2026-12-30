@@ -29,7 +29,7 @@ export default defineConfig({
   outputDir: '../../test-results/rendering-options',
   // CI shards (#576) also write a JSON report; tests/rendering-options/shards.mjs
   // checks their union against the unsharded `--list` inventory.
-  reporter: [['./failure-reporter.mjs'], ...(goldens ? [] : [['../rendering-requirements/reporter.mjs']]), ['list'], ['html', { outputFolder: '../../playwright-report/rendering-options', open: 'never' }],
+  reporter: [['./failure-reporter.mjs'], ['./crash-stop-reporter.mjs'], ...(goldens ? [] : [['../rendering-requirements/reporter.mjs']]), ['list'], ['html', { outputFolder: '../../playwright-report/rendering-options', open: 'never' }],
     ...(process.env.SCRIPTOSCOPE_RENDERING_JSON_REPORT ? [['json', { outputFile: process.env.SCRIPTOSCOPE_RENDERING_JSON_REPORT }]] : [])],
   // Goldens disable Chromium partial raster: re-rastering only an invalidated
   // part of a tile left the CSS fallback buttons' rounded anti-aliased edges
