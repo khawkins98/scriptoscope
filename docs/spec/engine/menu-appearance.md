@@ -54,7 +54,8 @@ interface MenuAppearance {
 }
 ```
 
-Lengths and coordinates are source pixels, zero based. Omit an optional field
+Lengths and coordinates are source pixels, zero based. A manifest without any
+chrome elements gives `none` for every part and no issues. Omit an optional field
 that has no value. Do not set it to `undefined`.
 
 ## Resources
@@ -76,16 +77,16 @@ parse names or asset paths, and never consult the base theme.
 
 | # | Condition | Result |
 | --- | --- | --- |
-| R1 | No element has the ID | The resource is absent. Report no issue. |
-| R2 | More than one element has the ID, or the only one declares its color samples unavailable | Unusable. Report `ambiguous` with part `face`, `palette` or `divider` by role. |
+| R1 | No element has the ID | The resource is absent. Report no issue. A load creates no element for an icon it can't decode, so that icon counts as absent. |
+| R2 | More than one element has the ID, or the only one declares its color samples unavailable | Unusable. Report `ambiguous` with part `face`, `palette` or `divider` by role. Check this before R3. |
 | R3 | A paired role whose element has a geometry record ID other than its own ID, or none | Unusable. Report no issue. |
 
 ## Paired faces
 
 | # | Condition | Result |
 | --- | --- | --- |
-| F1 | No background sample | No face. |
-| F2 | A role that carries a label has no text sample | No face. The bar surface carries no label: never give it ink or a shadow. |
+| F1 | No background sample | No face. Don't read its artwork or pattern, and report no issue for them. |
+| F2 | A role that carries a label has no text sample | No face, as in F1. The bar surface carries no label: never give it ink or a shadow. |
 | F3 | Otherwise | `fill` and `ink` are the display RGB of the background and text samples. |
 | F4 | The emboss decision is `present` and the sample exists | `shadow` is its display RGB. Any other decision gives no shadow. |
 | F5 | The corner is a positive integer and both dimensions exceed twice the corner | Read the artwork. Otherwise the face has colors only: no border and no pattern, and no issue. |
@@ -94,8 +95,10 @@ parse names or asset paths, and never consult the base theme.
 | F8 | F6 applies and the element names a body pattern present in the manifest's catalog | `pattern` holds its decoded pixels. If decoding fails, omit it and report `decode-failed` with part `pattern`. |
 | F9 | F6 applies and the named body pattern is not in the catalog | Omit it and report `missing` with part `pattern`. |
 
-A pattern has no declared size to compare with. An element that names no body
-pattern gives no pattern and no issue.
+The body pattern is the element's `bodyPattern` key, never `bgPattern`. A pattern
+has no declared size to compare with. An element that names no body pattern gives
+no pattern and no issue. Loaders clear the key when the scheme lacks the pattern,
+so F9 covers manifests from other sources.
 
 ## Older palettes
 
@@ -109,7 +112,7 @@ Each palette is a small color icon with colors at fixed points (x, y).
 
 | # | Condition | Result |
 | --- | --- | --- |
-| P1 | The declared size differs from the table | Unusable. Report `size-mismatch` with part `palette`. |
+| P1 | The declared size differs from the table | Unusable. Don't decode it. Report `size-mismatch` with part `palette`. |
 | P2 | The element has an opaque companion | Sample the companion. Do not fall back to the ordinary image if the companion fails. |
 | P3 | It has none, as with a one-bit icon or a load that did not prepare one | Sample the ordinary image. |
 | P4 | The image fails to decode, or decodes at another size than declared | Unusable. Report `decode-failed` or `size-mismatch` with part `palette`. |
@@ -159,7 +162,7 @@ rule for other overlapping ends is this API's policy.
 | # | Requirement |
 | --- | --- |
 | L1 | One unusable resource costs only its own part. It never rejects the call. |
-| L2 | Report each resource and part at most once, including −12288, which serves several roles. Order issues as in the resource table, and `border` before `pattern`. |
+| L2 | Report each resource and part at most once, including −12288, which serves several roles. Order issues as in the resource table. |
 | L3 | Report an issue even when an older palette or another part covers for it, and even when the palette it names was not chosen. |
 | L4 | If the theme is already disposed, or is disposed before the result settles, reject with an `AbortError`. Never report disposal as an issue or as `none`. A disposed base rejects the call too, as in every other renderer, even though this API never reads from it. A decode that itself rejects with an `AbortError` rejects the call. |
 | L5 | Read the manifest and capture every asset before the first asynchronous step. Changes to the manifest after the call have no effect. |
