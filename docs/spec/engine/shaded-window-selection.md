@@ -24,9 +24,9 @@ and the base chain
 | # | Condition | Result |
 | --- | --- | --- |
 | SV1 | `collapsed` is absent or false | No change. A `collapsed-*` type or state passed without the flag keeps its current meaning. |
-| SV2 | The expanded selection finds no usable type | Draw the CSS fallback as today, with zero height. |
-| SV3 | The expanded selection **renders** `popup-window` | Ignore the flag ([PM2](window-widgets.md)). This includes other requests that fall back to a popup. |
-| SV4 | The requested type is already shaded | Use it as given. Do not look for another variant. A type is already shaded when its canonical name starts with `collapsed-`, so raw keys such as `wnd--14332` count. |
+| SV2 | The expanded selection **renders** `popup-window`, or finds no usable type for a request whose canonical name is `popup-window` | Ignore the flag ([PM2](window-widgets.md)). This includes other requests that fall back to a popup, even when a shaded variant of the requested type exists. |
+| SV3 | The expanded selection finds no usable type for any other request | Draw the CSS fallback as today, with zero height. |
+| SV4 | The requested type is already shaded | Use it as given. Do not look for another variant. A type is already shaded when its canonical name starts with `collapsed`, so raw keys such as `wnd--14332` count. |
 | SV5 | The selected owner has a usable shaded variant | Draw that variant with the flag still set. |
 | SV6 | The selected owner has none | Draw the expanded type with the flag set, as today. |
 
@@ -35,7 +35,12 @@ the owner chosen by the expanded selection, so a child scheme never borrows
 shaded artwork from its base while drawing its own expanded frame. Pass the
 requested type, not the fallback type that rendered. Keep the search order:
 exact custom names first, then known equivalent names, then the existing name
-match.
+match. A variant is usable only if it has artwork for the requested state or
+active artwork.
+
+Discovery returns a name. Resolve that name from the requested theme like any
+other type. If a child scheme supplies it instead of the owner that was
+searched, draw the child's, as the manager does.
 
 SV4 matters for custom names. A scheme can hold both `collapsed-my-tool` and
 `collapsed-my-tool-palette`. Searching again from the first can return the
@@ -49,27 +54,31 @@ background, accessibility attributes and hidden content.
 
 - The title axis follows the type that rendered (HP48). Callers keep passing
   the expanded content size.
-- `state` passes through unchanged. It neither triggers nor prevents SV5.
-- Built-in frames hide the content element and make it inert. With the flag
-  alone they leave it reachable by keyboard at zero height.
+- `state` passes through unchanged. A `collapsed-*` state does not itself ask
+  for a variant.
+- A built-in shaded variant hides the content element and makes it inert.
+  Today the flag alone does that only for side utilities. Recipe windows and
+  SV6 frames leave the content reachable by keyboard at zero size. Direct
+  callers must still hide it themselves.
 
 ## Managed windows
 
-Managed output does not change, with one exception for custom names. Today the
-manager also searches again when the requested type is already shaded, so it can
-draw `collapsed-my-tool-palette` for `collapsed-my-tool`. It must follow SV4
-too. No bundled scheme is affected.
+Managed output does not change, with one exception for schemes with custom
+shaded names. Today the manager also searches again when the requested type is
+already shaded, so it can draw `collapsed-my-tool-palette` for
+`collapsed-my-tool`. It must follow SV4 too. No bundled scheme is affected.
 
 The manager may keep choosing the variant itself or leave it to `renderWindow`,
-but both must use one discovery function.
-Its expanded measurements, outer bounds, caching and retry limits stay as
+but both must use one discovery function. Its expanded measurements, outer
+bounds, caching and retry limits stay as
 [specified](rendered-window-geometry.md#managed-sizing). A type the manager has
 already chosen reaches `renderWindow` under SV4 or SV6 and is not mapped twice.
 
 ## Compatibility
 
 Make this the default in the next minor release, with a **Changed** entry in
-the changelog. Do not add an option or export the discovery function.
+the changelog. Do not add an option, and do not export the discovery function
+from the package entries.
 
 - A caller that passes both the flag and the shaded type sees no change. The
   host guide has recommended this, and the Classicy demo does it.
@@ -78,24 +87,34 @@ the changelog. Do not add an option or export the discovery function.
   narrower. Hosts that measure each paint need no change.
 - The previous flag-only frame has no direct replacement. Passing `height: 0`
   without the flag matches it in some schemes. In others it also draws the sides
-  that shading omits.
+  that shading omits, and it never suits side utilities, which shade to zero
+  width.
 
 An exported helper would leave the wrong frame as the default and make every
 host repeat the popup and custom name rules. An opt-in would do the same. No
-caller in this repository relies on the flag-only frame. The two golden cases
-that use it exist to cover pressed artwork.
+caller in this repository depends on the old frame. Two golden cases use the flag
+alone to cover pressed artwork. The other checks that do so keep the same result.
 
-The implementation updates the host guide, the `collapsed` option comment and
-the external host example, which can then drop its shaded type.
+The runtime implementer updates the `collapsed` option comment. The integrator
+updates the changelog, the host guide and the external host example, which can
+then drop its shaded type.
 
-## Known limit
+## Known limits
 
 Discovery starts from the requested type. Reference has no untitled or side
 utility, so both requests draw its titled utility. Shading them keeps that
 expanded artwork (SV6), even though Reference has a shaded titled utility.
 Crayon OS does the same for the untitled utility. So do Reference and the five
 built-in schemes when a popup request falls back to a document window. Managed
-windows behave this way now. Changing it would alter managed pixels and needs its own decision.
+windows behave this way now.
+
+Generic names can shade to a different kind of window. In the five built-in
+schemes, `utility` draws a movable modal when expanded and a titled utility when
+shaded. In Animals it goes from the titled to the untitled utility. Managed
+windows do this now, and direct callers will match them. Prefer the full type
+names.
+
+Changing either behavior would alter managed pixels and needs its own decision.
 
 ## Evidence
 
@@ -123,19 +142,23 @@ Independent checks should cover these cases and fail when the named rule is
 removed.
 
 1. For every bundled scheme, public type and activation state, the flag alone
-   equals the explicit variant with the flag, and equals the managed window
+   equals the explicit variant with the flag, or the unchanged frame where there
+   is no variant. It also equals the managed window in pixels and geometry
    (SV5, SV6).
 2. Expanded windows, `collapsed-*` types without the flag and `collapsed-*`
    states without the flag keep their pixels and geometry (SV1).
-3. A popup request, and a document request that falls back to a popup, keep
-   their expanded frame and body (SV3).
-4. With `collapsed-my-tool-palette` listed before `collapsed-my-tool`, asking
+3. A scheme holds only `popup-window` and `wnd--14300`. A titled utility request
+   draws the expanded popup, even though discovery would find a variant (SV2).
+4. A scheme has no usable window types. A popup request keeps its height, and a
+   document request has zero height (SV2, SV3).
+5. With `collapsed-my-tool-palette` listed before `collapsed-my-tool`, asking
    for `collapsed-my-tool` with the flag draws `collapsed-my-tool`, both directly
    and in a managed window (SV4).
-5. A child with its own document frame and no variant draws that frame, even
+6. A child with its own document frame and no variant draws that frame, even
    when its base has a variant. A child with no window types uses its base's
    variant (SV5, SV6).
-6. In a built-in scheme, a button inside the shaded content cannot take focus.
+7. In each built-in scheme, a button inside a shaded document, titled utility or
+   untitled utility cannot take focus.
 
 Two golden cases use the flag alone: the pressed Close button on a shaded
 titled utility and on a shaded side utility. A throwaway prototype of this rule
