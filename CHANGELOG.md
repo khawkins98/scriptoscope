@@ -31,10 +31,11 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 - A themed `<select>` now draws the scheme’s own pop-up button instead of a push
   button with “▾”. The native select still handles all input. A state without
-  pop-up art looks the same as before (#705). Check pages with themed selects:
+  usable pop-up art looks the same as before (#705). Check pages with themed selects:
   - The artwork is 20 px tall in a 24 px space, and as wide as its label needs.
     It no longer stretches, so center it with `align-items` or `justify-items`,
-    and give neighbors a `gap`.
+    and give neighbors a `gap`. A stylesheet `width` on `.scriptoscope-select`
+    has no effect. Use `min-width` for a wider click area.
   - Platinum 8, Slimes, Black Platinum, Apple Platinum 2 and System 7 Nostalgia
     Silver had a plain HTML button here. Their selects no longer wrap a long
     option or follow forced colors, like those of the other schemes.
