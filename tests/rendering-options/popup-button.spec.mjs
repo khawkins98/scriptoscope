@@ -235,6 +235,17 @@ for (const mode of ['source', 'built']) {
       [{ label: 'AA' }, 56, 20], [{ label: 'AAA' }, 58, 20], [{ label: 'AAA', minWidth: 57 }, 58, 20], [{ label: 'AAA', minWidth: 59 }, 59, 20],
       [{ label: 'AAAAA', fontSize: 24 }, 114, 20], [{ label: 'AAAAAAAAAA', fontSize: 6, height: 15 }, 74, 15], [{ label: 'AAAAA', fontSize: undefined, minWidth: undefined, height: undefined }, 74, 20]];
     const invalid = [NaN, Infinity, -Infinity].flatMap(v => [{ minWidth: v }, { height: v }, { fontSize: v }]).concat([{ fontSize: 5.9 }, { fontSize: 0 }, { fontSize: -12 }, { fontSize: 5.9, label: 'A' }]);
+    // WebKit measures ten letters at 6 px as a little over 40. S2 rounds the browser's own width up.
+    const labels = sizes.flatMap(([options]) => options?.label ? [[options.label, options.fontSize ?? 12]] : []);
+    const measured = await page.evaluate(labels => {
+      const context = document.createElement('canvas').getContext('2d');
+      return labels.map(([label, size]) => { context.font = `${size}px Chicago`; return context.measureText(label).width; });
+    }, labels);
+    for (const [i, row] of sizes.filter(([options]) => options?.label).entries()) {
+      const ideal = advance(...labels[i]);
+      expect(Math.abs(measured[i] - ideal), `width of ${labels[i]}`).toBeLessThan(0.5);
+      if (row[1] === ideal + 34) row[1] = Math.ceil(measured[i]) + 34;
+    }
     const rows = Object.entries({ split: STATES.flatMap(state => cases.labelled(state)), 'one-piece': ONE_PIECE }).flatMap(([kind, resources]) => [
       ...sizes.map(([options, width, height]) => ({ kind, theme: theme(resources), options, wanted: `${width}x${height}` })),
       ...invalid.map(options => ({ kind, theme: theme(resources), options, wanted: 'RangeError' }))]);
