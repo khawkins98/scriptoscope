@@ -10,7 +10,9 @@
 
 import { defineConfig } from 'vite';
 import { resolve, sep } from 'node:path';
-import { existsSync, statSync, createReadStream } from 'node:fs';
+import { existsSync, statSync, createReadStream, readFileSync } from 'node:fs';
+import { pickerIconFork, PICKER_ICON_FILE } from './tools/theme-author/picker-icon.js';
+import { firstPartySchemesPlugin } from './scripts/lib/first-party-schemes.mjs';
 
 // Tiny middleware to serve canonical theme bundles from `themes/<slug>/` at
 // `/themes/<slug>/...` during dev. Phase 4 runtime (`loadTheme()`) fetches
@@ -35,6 +37,16 @@ const serveThemesPlugin = () => ({
       // Stay inside the two served directories (no `/themes/../package.json`).
       const allowed = ['themes', 'authoring'].map((d) => resolve(import.meta.dirname, d) + sep);
       if (!allowed.some((root) => filepath.startsWith(root))) { res.statusCode = 404; res.end(); return; }
+      // A first-party scheme's icon on its own, cut from the current scheme.rsrc
+      // (the demo build writes the same file: scripts/copy-demo-assets.mjs).
+      const scheme = resolve(filepath, '../scheme.rsrc');
+      if (url.startsWith('/authoring/schemes/') && filepath === resolve(filepath, '..', PICKER_ICON_FILE) && existsSync(scheme)) {
+        let icon;
+        try { icon = pickerIconFork(readFileSync(scheme)); } catch { res.statusCode = 404; res.end(); return; }
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.end(req.method === 'HEAD' ? undefined : icon);
+        return;
+      }
       // Return a real 404 for missing files INSIDE /themes/ (and /authoring/) — falling through to
       // next() would let Vite serve the demo HTML for `/themes/<slug>/missing.json`,
       // which then 200s with HTML bytes and breaks `loadTheme`'s scheme.sit ←→
@@ -93,7 +105,7 @@ export default defineConfig(({ command }) => {
     return {
       root: 'demo',
       publicDir: false, // demo/assets/ is already under root
-      plugins: [serveThemesPlugin(), serveScriptoscopeCssPlugin()],
+      plugins: [serveThemesPlugin(), serveScriptoscopeCssPlugin(), firstPartySchemesPlugin()],
       server: {
         port: 5173,
         open: '/',

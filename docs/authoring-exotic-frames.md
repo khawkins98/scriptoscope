@@ -14,6 +14,7 @@ the top band is rows `0..A.top`, bottom `A.bottom..H`, left `0..A.left`, and rig
 source band into cells, then allocates those cells across the expanded window.
 The enclosing frame remains rectangular even when its mask has an irregular
 silhouette. Store compact source periods, not a screenshot of the expanded frame.
+Keep the whole image within classic's [32,767-byte limit](./authoring-a-scheme.md#48-test-in-real-kaleidoscope).
 
 ## 1. Cell codes (rules R1–R12)
 
@@ -54,6 +55,8 @@ tiles. Declare uniform filler groups for lint to catch accidental highlights.
 
 **R9. Code 0 skips.** It advances over source pixels without drawing them. Skip
 widths need not match the material period, but the remaining pieces must join.
+Use it for spare source width too. Painting that width into a fixed cell raises
+the edge's minimum, and a window below it loses its corner art.
 
 **R10. Title plate and caps.** The last code-5 cell is the horizontal title
 anchor. Its expanded width includes text and T4 margins; code-6 caps vanish with

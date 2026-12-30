@@ -43,7 +43,7 @@
 // only the side facing the content gets a hairline, plus one across the far
 // (bottom / right) end where it meets the corner. The other two sides are
 // open, which avoids doubled lines against the frame.
-import { Raster, encodeCicn } from '../../../../tools/theme-author/index.js';
+import { Raster, barRaster, scrollTracks, addScrollbars } from '../../../../tools/theme-author/index.js';
 import { C } from '../palette.mjs';
 
 // with a #cccccc shade on its content-facing side, white arrow plates with
@@ -59,30 +59,6 @@ const SB = {
   grip: C.accentLight,
   inactive: { line: C.deep, track: C.paper, trackShade: C.paper },
 };
-
-/**
- * A raster addressed in bar coordinates: u across the bar (0 = the side
- * facing the content), v along it. Shapes are given in (u, v) and mapped to
- * (x, y); colours are always functions of real (x, y), so gradients stay
- * "light from the top" in both orientations.
- */
-function barRaster(horizontal, cross, along) {
-  const r = horizontal ? new Raster(along, cross) : new Raster(cross, along);
-  const box = (u, v, w, h) => (horizontal ? [v, u, h, w] : [u, v, w, h]);
-  const pt = (u, v) => (horizontal ? [v, u] : [u, v]);
-  return {
-    r,
-    fill: (u, v, w, h, c) => r.fillRect(...box(u, v, w, h), c),
-    // Pixel art in (u, v): rows[j][i] is the pixel at u = u0 + i, v = v0 + j.
-    sprite: (u0, v0, rows, c) =>
-      rows.forEach((row, j) =>
-        [...row].forEach((ch, i) => {
-          if (ch === '#') r.set(...pt(u0 + i, v0 + j), c);
-        }),
-      ),
-    round: (u, v, w, h, rad, c) => r.fillRoundRect(...box(u, v, w, h), rad, c), // hard pixel corners
-  };
-}
 
 /** Paint plain track across the whole raster: hairline, shade, fill (uniform along). */
 function paintTrack(b, cross, along, look = SB) {
@@ -127,36 +103,6 @@ function paintArrow(b, t, v0, d, end, cap, dir, look) {
   if (cap) b.fill(0, v0 + d - 1, t, 1, SB.line);
   const ink = pressed ? '#ffffff' : look === 'off' ? SB.glyphOff : SB.glyph;
   chevron(b, (1 + t) / 2, (faceV0 + faceV1) / 2, dir, t >= 14, ink);
-}
-
-/**
- * A track image: arrow cells at both ends (two per end when `double`) around
- * a 3px track source. `look` is the arrow look: 'normal' | 'pressed' | 'off'.
- */
-function trackImage(horizontal, t, look, double) {
-  const d = t - 1,
-    cells = double ? 2 : 1,
-    mid = 3;
-  const along = 2 * cells * d + mid;
-  const b = barRaster(horizontal, t, along);
-  paintTrack(b, t, along);
-  // Single: up … down. Double-headed: up, down … up, down (§4.5 arrow indices 0, 1 … 2, 3).
-  const dirs = double ? [-1, 1] : [-1];
-  dirs.forEach((dir, i) => paintArrow(b, t, i * d, d, 'low', false, dir, look));
-  const highDirs = double ? [-1, 1] : [1];
-  highDirs.forEach((dir, i) =>
-    paintArrow(b, t, along - (cells - i) * d, d, 'high', i === cells - 1, dir, look),
-  );
-  return b.r;
-}
-
-/** Inactive: plain, lighter track with the far-end hairline; no arrows, no thumb. */
-function inactiveImage(horizontal, t) {
-  const along = 2 * (t - 1) + 3; // composite-sized, so a stray cell lookup finds plain track
-  const b = barRaster(horizontal, t, along);
-  paintTrack(b, t, along, SB.inactive);
-  b.fill(0, along - 1, t, 1, SB.inactive.line);
-  return b.r;
 }
 
 /** Thumb: an opaque track image carrying the concept’s square enamel slider and brass grip. */
@@ -216,61 +162,9 @@ function littleArrows(look, part = 'both') {
 }
 
 export function build(add) {
-  const orient = [
-    ['Horizontal', true, -8288],
-    ['Vertical', false, -8280],
-  ];
-  for (const [label, horizontal, base] of orient) {
-    for (const [size, t, off, dbl] of [
-      ['', 16, 0, 4],
-      ['Small ', 11, 18, 22],
-    ]) {
-      add(
-        'cicn',
-        base + off,
-        encodeCicn(inactiveImage(horizontal, t)),
-        `Inactive ${size}${label} Scroll Bar`,
-      );
-      const looks = [
-        [1, 'off', 'Nothing To Scroll'],
-        [2, 'normal', ''],
-        [3, 'pressed', 'Pressed'],
-      ];
-      for (const [tier, look, what] of looks) {
-        const name = (pre) => `${what ? `${what} ` : ''}${size}${pre}${label} Scroll Bar`;
-        add('cicn', base + off + tier, encodeCicn(trackImage(horizontal, t, look, false)), name(''));
-        add(
-          'cicn',
-          base + dbl + tier,
-          encodeCicn(trackImage(horizontal, t, look, true)),
-          name('Double-Headed '),
-        );
-      }
-    }
-  }
-  // Thumbs (TH3/TH4) and their small forms (+1956, TH5).
-  const thumbs = [
-    [-10208, false, false],
-    [-10207, false, true],
-    [-10206, true, false],
-    [-10205, true, true],
-  ];
-  for (const [id, horizontal, pressed] of thumbs) {
-    const label = `${pressed ? 'Pressed ' : ''}${horizontal ? 'Horizontal' : 'Vertical'} Thumb`;
-    add('cicn', id, encodeCicn(thumbImage(horizontal, 16, pressed)), label);
-    add('cicn', id + 1956, encodeCicn(thumbImage(horizontal, 11, pressed)), `Small ${label}`);
-  }
-  // Ghost thumbs (message 13; -8272 v, -8271 h, +18 small).
-  for (const [id, horizontal] of [
-    [-8272, false],
-    [-8271, true],
-  ]) {
-    const label = `${horizontal ? 'Horizontal' : 'Vertical'} Ghost Thumb`;
-    add('cicn', id, encodeCicn(thumbImage(horizontal, 16, false, true)), label);
-    add('cicn', id + 18, encodeCicn(thumbImage(horizontal, 11, false, true)), `Small ${label}`);
-  }
-  add('cicn', -10048, encodeCicn(littleArrows('inactive')), 'Inactive Little Arrows');
-  add('cicn', -10047, encodeCicn(littleArrows('normal')), 'Little Arrows');
-  add('cicn', -10046, encodeCicn(littleArrows('pressed', 'up')), 'Pressed Up Little Arrow');
-  add('cicn', -10045, encodeCicn(littleArrows('pressed', 'down')), 'Pressed Down Little Arrow');
+  addScrollbars(add, {
+    tracks: scrollTracks({ paintTrack, paintArrow, inactive: SB.inactive }),
+    thumb: thumbImage,
+    littleArrows,
+  });
 }

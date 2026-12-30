@@ -26,9 +26,30 @@ npm run dev
 | `classic/` | Native captures and exact-build validation record |
 
 Apply hidden colour swatches after importing PNGs, and reject accidental
-semi-transparent alpha. Copying an example's source does not transfer its review
+semi-transparent alpha. If another tool such as ResEdit re-saves a scheme, check that
+every resource still has attributes `0x60`; a scheme without the system-heap bit can
+crash [real Kaleidoscope](../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope). Copying an example's source does not transfer its review
 or VM proof. Update identity and credits, regenerate previews and validate your
 own final bytes.
 
-Use the [reference scheme folder](./schemes/scriptoscope/README.md) to locate its frame and control-family builders. `preview-layouts/` holds HTML fragments for `?layout=`, including the
+End each scheme's README with an "About this theme" section, as
+[Castle's](schemes/castle/README.md#about-this-theme) does: who it was made for, whether it
+was tested in Kaleidoscope, how the art was made (including any AI tools) and its license.
+
+Use the [reference scheme folder](./schemes/scriptoscope/README.md) to locate its frame and control art.
+Resource ids and slicing come from the [shared builders](../docs/authoring-a-scheme.md#64-shared-control-family-builders). `preview-layouts/` holds HTML fragments for `?layout=`, including the
 narrow/wide stress layout.
+
+## Additional themes
+
+These schemes build on the same toolkit and native reference. Each includes
+source art, a concept brief, browser previews and exact-build native observations.
+They are original, Kaleidoscope-compatible and free to use under the
+[MIT license](../LICENSE).
+
+| Scheme | Useful example |
+|---|---|
+| [Castle](schemes/castle/README.md) | Towers, masonry, whole crenellations and banner title |
+| [Brickworks](schemes/brickworks/README.md) | Toy-brick materials and repeating studded controls |
+| [Bonn](schemes/bonn/README.md) | Concept-derived landmarks, blossoms, bridge and custom medallions |
+| [Midnight 2027](schemes/new-year-2027/README.md) | Ornaments extracted at a non-integer grid, and segmented progress |

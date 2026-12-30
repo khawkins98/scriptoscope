@@ -1,4 +1,4 @@
-import { Raster, mix, encodeCicn, encodeCinf, encodePpat } from '../../../../tools/theme-author/index.js';
+import { Raster, mix, addProgress, addListHeaders, addDisclosures, addGrowBoxes } from '../../../../tools/theme-author/index.js';
 
 // Material roles for progress, list headers, disclosures and native grow boxes.
 const family = (C) => ({
@@ -58,31 +58,17 @@ function progressFill(p) {
 
 const progressTrack = (p) => new Raster(3, BAR.inner).fillRect(0, 0, 3, BAR.inner, p.trough);
 
-const frameCinf = () => encodeCinf({ cornerSize: BAR.corner, sideThickness: BAR.corner, tileSides: 1 });
-const sliceCinf = (cap) => encodeCinf({ cornerSize: cap, sideThickness: 0, tileSides: 0, patternAnchor: 0 });
-
 // Indeterminate (§4.7 IND1–IND4): ppat id = base + phase, base -10080 active /
 // -10072 inactive. When ppat base+1 exists the bar cycles through the steps
 // that exist (phase ≥ 8, or a missing step, resets to 0), one step per idle
 // advance (3 ticks). The pattern is phased at I's top-left, so rows 0..7 show.
 // A 16px power-of-two tile advances 2px per step and loops seamlessly.
-const STEPS = 8,
-  PAT = 16;
+const PAT = 16;
 function barberBase(p) {
   const r = new Raster(PAT, PAT).fillRect(0, 0, PAT, PAT, p.trough);
   for (let y = 0; y < PAT; y++)
     for (let x = 0; x < PAT; x++)
       if ((x - y + PAT) % 4 !== 3) r.set(x, y, p.colors[Math.floor(((x - y + PAT) % PAT) / 4)]);
-  return r;
-}
-
-function rolled(src, dx) {
-  const r = new Raster(src.width, src.height);
-  for (let y = 0; y < src.height; y++)
-    for (let x = 0; x < src.width; x++) {
-      const sx = (((x - dx) % src.width) + src.width) % src.width;
-      r.set(x, y, src.get(sx, y));
-    }
   return r;
 }
 
@@ -100,16 +86,6 @@ function header(h) {
   r.set(5, 5, h.text);
   return r;
 }
-const headerCinf = () =>
-  encodeCinf({
-    cornerSize: 2,
-    sideThickness: 2,
-    tileSides: 0,
-    patternAnchor: 0,
-    bgPatternId: 0,
-    bgPixel: { x: 3, y: 3 },
-    textPixel: { x: 5, y: 5 },
-  });
 
 // The list-view colours (-9550 background, -9549 sort column, -9548 divider)
 // ship with the other Finder colours in parts/menus.mjs.
@@ -182,72 +158,16 @@ function growBox(g) {
 
 export function build(add, { C }) {
   P = family(C);
-  // Progress bar.
-  for (const [state, base, label] of [
-    ['active', -10080, ''],
-    ['inactive', -10077, 'Inactive '],
-  ]) {
-    const p = P[state];
-    add('cicn', base, encodeCicn(progressFrame(p)), `${label}Progress Indicator Frame`);
-    add('cinf', base, frameCinf(), `${label}Progress Indicator Frame`);
-    add('cicn', base + 1, encodeCicn(progressFill(p)), `${label}Full Progress Indicator Section`);
-    add(
-      'cinf',
-      base + 1,
-      encodeCinf({ cornerSize: 0, sideThickness: 0, tileSides: 1, patternAnchor: 0 }),
-      `${label}Progress Indicator Fill`,
-    );
-    add('cicn', base + 2, encodeCicn(progressTrack(p)), `${label}Progress Indicator Track`);
-    add('cinf', base + 2, sliceCinf(1), `${label}Progress Indicator Track`);
-  }
-  for (const [state, base, label] of [
-    ['active', -10080, ''],
-    ['inactive', -10072, 'Inactive '],
-  ]) {
-    const step0 = barberBase(P[state]);
-    for (let k = 0; k < STEPS; k++) {
-      add(
-        'ppat',
-        base + k,
-        encodePpat(rolled(step0, (k * PAT) / STEPS)),
-        `${label}Indeterminate Progress Step ${k + 1}`,
-      );
-    }
-  }
-
-  // Headers.
-  add('cicn', -9568, encodeCicn(header(P.header.inactive)), 'Inactive Finder Header');
-  add('cinf', -9568, headerCinf(), 'Inactive Header');
-  add('cicn', -9567, encodeCicn(header(P.header.active)), 'Finder Header');
-  add('cinf', -9567, headerCinf(), 'Active Header');
-
-  // Disclosure triangles: right family -10112.., down family -10104...
-  const D = P.disclosure;
-  const families = [
-    [-10112, 0, 'Right Pointing Disclosure Triangle', [22.5, 45, 67.5], 'Opening'],
-    [-10104, 90, 'Down Pointing Disclosure Triangle', [67.5, 45, 22.5], 'Closing'],
-  ];
-  for (const [base, angle, name, frames, verb] of families) {
-    // 1138 spells the inactive right one "Tringle"; the runtime accepts both.
-    add('cicn', base, encodeCicn(disclosure(angle, D.inactive)), `Inactive ${name}`);
-    add('cicn', base + 1, encodeCicn(disclosure(angle, D.normal)), name);
-    add('cicn', base + 2, encodeCicn(disclosure(angle, D.pressed)), `Pressed ${name}`);
-    frames.forEach((a, i) =>
-      add(
-        'cicn',
-        base + 3 + i,
-        encodeCicn(disclosure(a, D.normal)),
-        `Disclosure Triangle ${verb} Frame ${['One', 'Two', 'Three'][i]}`,
-      ),
-    );
-  }
-
-  // Grow boxes: document window, and the movable-modal pair (corpus n=7).
-  const grows = [
-    [-14334, 'inactive', 'Inactive Grow Box'],
-    [-14333, 'active', 'Active Grow Box'],
-    [-14310, 'inactive', 'Inactive Movable Modal Grow Box'],
-    [-14309, 'active', 'Active Movable Modal Grow Box'],
-  ];
-  for (const [id, state, name] of grows) add('cicn', id, encodeCicn(growBox(P.grow[state])), name);
+  addProgress(add, {
+    corner: BAR.corner,
+    fillCap: 0,
+    tileFill: true,
+    frame: (state) => progressFrame(P[state]),
+    fill: (state) => progressFill(P[state]),
+    track: (state) => progressTrack(P[state]),
+    indeterminate: (state) => barberBase(P[state]),
+  });
+  addListHeaders(add, (state) => header(P.header[state]));
+  addDisclosures(add, (angle, tier) => disclosure(angle, P.disclosure[tier]));
+  addGrowBoxes(add, (state) => growBox(P.grow[state]));
 }

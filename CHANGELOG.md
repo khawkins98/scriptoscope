@@ -7,8 +7,24 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+### Added
+
+- **Additional first-party schemes** in `authoring/schemes/`: Castle,
+  Brickworks, Bonn and Midnight 2027. Each uses the authoring toolkit and ships
+  source art, a concept brief, browser previews and native compatibility records.
+  They are separate from the bundled community corpus (#626).
+- **Shared control-family builders** in the authoring toolkit. A scheme supplies
+  the art, and the toolkit owns resource ids, names, states and slicing. All five
+  first-party schemes use them (#626).
+- **Finder icons** for Castle, Brickworks, Bonn and Midnight 2027: 15 folders and
+  the empty and full Trash, built by the toolkit's new `addFinderIcons` (#626).
+- `npm run author` reports a scheme's largest frame image and warns above 32,767
+  bytes, where classic Kaleidoscope redraws windows several times slower (#626).
+
 ### Changed
 
+- The showcase finds first-party schemes from their folders, and its picker loads
+  a small icon-only file for each instead of the whole scheme (#626).
 - `renderWindow` with `collapsed: true` now draws the scheme's shaded frame for
   the requested window type, as managed windows already do. Previously it drew
   the expanded frame around an empty body, unless you also named the
@@ -22,6 +38,10 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ### Fixed
 
+- Schemes built with the authoring toolkit now load into the classic system heap,
+  as original schemes do. Before, schemes with large frames could crash classic
+  Kaleidoscope while dragging a window, or stop the Finder with error 25. All five
+  first-party schemes are rebuilt; their artwork is unchanged (#626).
 - A managed window that names a custom shaded type keeps that type when shaded,
   even if the scheme has another shaded type with a similar name (#711).
 

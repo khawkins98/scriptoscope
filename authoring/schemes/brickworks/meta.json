@@ -1,0 +1,13 @@
+{
+  "name": "Brickworks",
+  "author": {
+    "name": "Scriptoscope contributors",
+    "year": 2026
+  },
+  "origin": {
+    "kind": "first-party-authored",
+    "originalFormat": "rsrc",
+    "originalLicense": "MIT, the same license as the Scriptoscope repository. Free to use, share and change. An original design; a generic building-toy motif (plain round studs); no brand names, logos, minifigures or lettering from any toy maker.",
+    "sourceUrl": "https://github.com/khawkins98/scriptoscope/tree/main/authoring/schemes/brickworks"
+  }
+}

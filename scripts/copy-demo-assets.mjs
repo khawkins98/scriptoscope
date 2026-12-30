@@ -12,6 +12,8 @@
 import { cp, mkdir, readdir, access, readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { firstPartySchemes } from './lib/first-party-schemes.mjs';
+import { pickerIconFork, PICKER_ICON_FILE } from '../tools/theme-author/picker-icon.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
@@ -102,16 +104,16 @@ for (const slug of await readdir(themesDir)) {
 }
 
 // First-party schemes (authoring/schemes/<slug>/, original designs) for the
-// showcase's separate "First-party schemes" strip. Only the built fork and
-// meta.json ship; the build scripts, concepts and classic screenshots don't.
-// They stay out of themes/ so the corpus manifest and gates never list them.
+// showcase's separate "First-party schemes" strip. The built fork, meta.json
+// and an icon-only fork for the picker tiles ship; the build scripts, concepts
+// and classic screenshots don't. They stay out of themes/ so the corpus
+// manifest and gates never list them.
 const authoredDir = resolve(root, 'authoring/schemes');
-for (const slug of await readdir(authoredDir)) {
-  const srcDir = resolve(authoredDir, slug);
-  if (!(await exists(resolve(srcDir, 'scheme.rsrc')))) continue;
-  const dstDir = resolve(root, 'dist/demo/authoring/schemes', slug);
+for (const { dir } of firstPartySchemes({ root: authoredDir })) {
+  const srcDir = resolve(authoredDir, dir), dstDir = resolve(root, 'dist/demo/authoring/schemes', dir);
   await mkdir(dstDir, { recursive: true });
   for (const f of ['scheme.rsrc', 'meta.json']) await copy(resolve(srcDir, f), resolve(dstDir, f));
+  await writeFile(resolve(dstDir, PICKER_ICON_FILE), pickerIconFork(await readFile(resolve(srcDir, 'scheme.rsrc'))));
 }
 
 // ── Library files for integrators ──────────────────────────────────────

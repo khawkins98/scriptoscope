@@ -6,9 +6,11 @@
 
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { firstPartySchemesPlugin } from './scripts/lib/first-party-schemes.mjs';
 
 export default defineConfig({
   root: 'demo',
+  plugins: [firstPartySchemesPlugin()],
   // GitHub Pages serves at /scriptoscope/ (the repo slug, post-2026-05-31 rename from
   // /aaron-ui/). Override via the env var if/when the repo is renamed again. The legacy
   // AARON_UI_BASE_PATH env var is kept as a fallback alias so any old CI / scripts /

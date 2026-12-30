@@ -13,7 +13,7 @@ import { decodeWnd } from '../theme-loader/decoders/wnd.js';
 import { decodeCinf } from '../theme-loader/decoders/cinf.js';
 import { decodeColr } from '../theme-loader/decoders/colr.js';
 import { macChannelToSrgb } from '../theme-loader/mac-gamma.js';
-import { checkScheme } from './check-scheme.js';
+import { checkScheme, drawnBytes, FRAME_BYTES_LIMIT } from './check-scheme.js';
 import { windowLayout } from './window-layout.js';
 
 test('resource fork round-trips types, ids, names and bytes', () => {
@@ -30,6 +30,21 @@ test('resource fork round-trips types, ids, names and bytes', () => {
     assert.equal(got.name, r.name ?? '');
     assert.deepEqual([...got.data], [...r.data]);
   }
+});
+
+test('resources load purgeable into the system heap unless a scheme says otherwise', () => {
+  const data = new Uint8Array(4);
+  const parsed = parseResourceFork(writeResourceFork([
+    { type: 'cicn', id: 1, data }, { type: 'wnd#', id: 1, data }, { type: 'cicn', id: 2, data, attributes: 0 },
+  ]));
+  assert.deepEqual(parsed.map((r) => [r.type, r.id, r.attributes]), [['cicn', 1, 0x60], ['cicn', 2, 0], ['wnd#', 1, 0x60]]);
+});
+
+test('checkScheme warns when an image is kept out of the system heap', () => {
+  const at = (id, attributes) => ({ type: 'cicn', id, data: encodeCicn(new Raster(4, 4).fillRect(0, 0, 4, 4, '#336699')), attributes });
+  const heap = (resources) => checkScheme(resources).warnings.filter((w) => /system-heap/.test(w));
+  assert.deepEqual(heap([at(1, undefined), at(2, 0x60), at(3, 0x40)]), []);
+  assert.match(heap([at(1, 0), at(2, 0x20), at(3, 0x60)]).join(), /2 cicn\(s\) .*\(1, 2\)/);
 });
 
 test('resource fork rejects duplicates and bad type codes', () => {
@@ -424,6 +439,21 @@ test('summary: classic extras say whether utility windows with widgets have a -1
   assert.match(extras(util), /cicn -14298\) no/);
   assert.match(extras([...util, { type: 'cicn', id: -14298, data: frame(10, 10) }]), /cicn -14298\) yes/);
   assert.doesNotMatch(extras(scheme()), /-14298/, 'no utility windows, no line');
+});
+
+test('frame images past the classic size limit are reported and warned about', async () => {
+  // Timed in Kaleidoscope 2.3.1: 138x234 redrew in 0.5 s and 138x235 in 3.8 s (guide §4.8).
+  assert.ok(drawnBytes({ width: 138, height: 234 }) <= FRAME_BYTES_LIMIT);
+  assert.ok(drawnBytes({ width: 138, height: 235 }) > FRAME_BYTES_LIMIT, 'rows round up to 4 bytes');
+  const check = async (slug) => {
+    const { buildScheme } = await import(`../../authoring/schemes/${slug}/scheme.mjs`);
+    const { summary, warnings } = checkScheme((await buildScheme()).resources);
+    return { line: summary.find((l) => l.startsWith('largest frame image')), warned: warnings.filter((w) => w.startsWith('frame image')) };
+  };
+  const over = await check('brickworks'), under = await check('scriptoscope');
+  assert.equal(over.line, 'largest frame image: document-window, 184x190 covers 34,960 of 32,767 bytes');
+  assert.deepEqual(over.warned.map((w) => w.match(/cicn (-\d+)/)[1]).sort(), ['-14335', '-14336']);
+  assert.deepEqual(under.warned, []);
 });
 
 test('summary: classic extras report the control-panel options, and the about box must name what it shows', async () => {

@@ -1,5 +1,112 @@
 # Learnings
 
+## 2026-12-30 — The Finder keeps its old icons until a restart (#626)
+
+Our first Finder icons appeared to do nothing in Kaleidoscope 2.3.1 on System 7.5.5.
+The resources were fine: the control panel's **Finder Icons** box had gone from
+greyed out to ticked. The bundled scheme 1990 also left on-screen folders unchanged.
+After a restart, the new folders and Trash appeared in all four schemes.
+
+The real window also caught a drawing mistake the art sheet hid. Startup Items and
+Shutdown Items share icon -3981, so an "up" arrow was wrong for one of them.
+
+**Lesson:** compare a feature that seems dead with a scheme known to use it before
+changing the resources. The rules are in the
+[authoring guide](docs/authoring-a-scheme.md#66-finder-icons).
+
+## 2026-12-30 — Classic slows down sharply past 32,767 bytes of frame (#626)
+
+Bonn and Brickworks took about 3 seconds to redraw in classic Kaleidoscope. Every
+other scheme we timed took under half a second. We suspected a busy host or too little guest memory.
+
+- **One more empty row was enough.** Castle's frame at 138×234 redrew in 0.5 seconds
+  and at 138×235 in 3.8. The limit is 32,767 bytes at 8 bits a pixel, with rows
+  rounded up to 4 bytes. All 18 community schemes stay under it.
+- **More memory made it worse.** Bonn took 1.2 seconds with 16 MB and 5.4 with 128 MB.
+  An oversized frame causes a memory-full error on each redraw, and the recovery takes
+  longer the more memory there is.
+- **Two groups with nothing between them mean a threshold.** Times were either under
+  half a second or about 3 seconds. That pointed to a limit, not gradually costlier art.
+- **Write the prediction down before the run.** Window size and silhouette both fitted
+  the first results. Each failed a test that changed only that one thing.
+- **Pad the right thing.** Padding the end of the image data left the pixel area
+  unchanged, so that test wrongly seemed to clear image size.
+
+## 2026-12-30 — Scheme resources belong in the system heap (#626)
+
+Three authored schemes crashed classic Kaleidoscope or stopped the Finder with
+error 25. Header height, image size, colour depth and silhouette all looked
+guilty, and none separated pass from fail.
+
+- **The cause was one byte per resource.** The fork writer left every resource's
+  attributes at `0x00`. All 18 community schemes use `0x60` (system heap and
+  purgeable) on almost every image. Changing only that byte cured all three
+  schemes, and clearing it made two healthy community schemes fail the same way.
+- **The system-heap bit is the one that matters.** `0x40` alone passed and `0x20`
+  alone still failed. Likely reason: Kaleidoscope shares a scheme's resources
+  between applications, and a resource without the bit goes to whichever heap is
+  current. We did not trace the failing call, so treat that part as inference.
+- **Compare with originals before measuring your own work.** Our size and
+  height tables compared our schemes only with each other. All five shared
+  the fault, so the differences showed only what triggered it. A resource map
+  listing beside one original scheme shows it at once.
+- **A round-trip test cannot see a field it ignores.** The writer's tests compared
+  types, ids, names and data, and nothing looked at attributes. The browser does
+  not read them either.
+- **Give the guest more memory to test a memory theory.** With a 1 MB Finder
+  partition all three schemes still failed, in 10 of 10 runs. That ruled out
+  running short of room in the Finder's own heap.
+
+The [authoring guide](docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope) has
+the results table.
+
+## 2026-12-30 — Extract at the concept's own grid, and look again after every geometry change (#626)
+
+Midnight 2027 passed its checks and native run, but its fireworks, numerals and
+clock were hand-drawn enlargements that lost the concept's detail. A later
+refactor then removed the ornaments from dialogs to gain title room, and every
+check still passed. The maintainer saw both problems at once.
+
+- **Generated pixel art can have a usable grid that is not a whole number.** This
+  concept is regular at 3.742 image pixels per art pixel. Fitting the scale and
+  origin over the whole window, then taking one median sample per art pixel,
+  recovered clean sprites. Bonn's grid happened to be 3, so this had looked like
+  a special case.
+- **Work at the concept's scale before changing its composition.** At that scale
+  the header fell from 86 to 54px, and a 90px title went from needing a 337px
+  window to 244px. Correct art solved the title problem that removing art was
+  meant to solve.
+- **Palettes belong to sprites, not frames.** `fitPalette` on a finished frame
+  merged pink into gold and cyan into blue. One small palette per sprite kept
+  them, and stays stable when sprites are added.
+- **Wide fixed cells fail quietly.** Midnight's bottom edge had 281px of fixed
+  cells, so narrow windows lost the bottom-left corner. Spare width is now a
+  code-0 skip. Shared tests now cap fixed bottom cells and the window width a
+  90px title needs, in every scheme.
+- **Copied family code hides gaps.** Four schemes had copied ids and slicing from
+  each other. Three lacked bevel and popup pieces and nothing reported it. The
+  shared builders and a test against the reference's resources now do.
+- **Tests can miss what their names promise.** An independent review removed the
+  year from dialogs, and swapped pressed with disabled and on with off in the
+  shared builders. After a routine rebuild every test still passed: comparing
+  bytes with a rebuilt file proves nothing about meaning. Tests now read the
+  sprite back out of the frame, and pin which id shows which state.
+- **Drag a window over others in every native run.** Earlier runs never did, and
+  missed crashes in Bonn and Brickworks and an out-of-memory error in Midnight.
+  The entry above has the cause: one attribute byte, not the art.
+- **Drop a fix the evidence does not support.** Storing frames in 16 colours halved
+  their size and one run got further, but later runs failed as before. It was
+  removed instead of changing finished art on a guess.
+- **Check that a diagnostic run did what it claims.** Several runs that "passed"
+  had never opened the scheme. Look at a capture from each step before counting it.
+- **A slow guest looks like a frozen one.** On a busy host, one window drag took
+  over five seconds to repaint, and a single early capture read as a hang. Capture
+  the same step several times, find targets on screen instead of assuming their
+  position, and run the same steps on another scheme before blaming this one.
+
+The [authoring guide](docs/authoring-a-scheme.md#43-paint-over-the-concept) owns
+the extraction steps and the [builder table](docs/authoring-a-scheme.md#64-shared-control-family-builders).
+
 ## 2026-11-05 — Why WebKit stops running rAF after boot in CI, and the HPT36 drag ceiling
 
 Follow-up to the 2026-11-04 entry below, which worked around the stall without

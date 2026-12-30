@@ -126,7 +126,9 @@ branding may use its source geometry, as in the
 [reference brief](../authoring/schemes/scriptoscope/concept/brief.md); that choice
 does not authorize simplifying unrelated frame details.
 
-Compare at equal outer widths with both aspect ratios intact. Review silhouette,
+Compare at equal outer widths with both aspect ratios intact. For extracted
+pixel art, also compare at the same art-pixel scale: equal widths can hide an
+ornament that was redrawn larger or lost detail. Review silhouette,
 composition, material and texture separately, at 1× and with enlarged corners.
 Matching a palette and width alone is insufficient. Keep essential identity in
 the bar rows too: native menu bars can cover art above a window near screen top.
@@ -140,6 +142,8 @@ Save a before capture when improving an existing scheme. Useful diagnoses:
 | Stone reads as a wire grid | Quiet larger faces; fewer bright internal joints |
 | Skyline reads as disconnected icons | A low connecting mass within the recipe's fixed/title-cap/growing cells |
 | Fireworks read as confetti | Coherent ray directions, curved trails and deliberate dark gaps |
+| Ornaments look like a crude copy of the concept | Extract the concept's pixels at its own grid; don't redraw or resize them |
+| Dialogs look like a different scheme | Keep the signature ornament in every titled window; narrow fixed cells first |
 | Glass reads as a flat panel | Broad reflections and value transitions that survive palette fitting |
 | Controls look unrelated | Shared spacing, rim and lighting across the complete control family |
 
