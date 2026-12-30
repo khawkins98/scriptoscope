@@ -31,8 +31,7 @@ requested state. Coordinates below start at 0 in the top left corner of the cont
 ## Resources
 
 Match color icons by their signed source ID in the theme's own manifest, never by name.
-Use the first element with an ID. Never consult a base theme, as for sliders and
-checkboxes.
+Use the first element with an ID. Never consult a base theme.
 
 | Color icon | Disabled | Normal | Pressed |
 | --- | --- | --- | --- |
@@ -46,12 +45,13 @@ checkboxes.
 | R1 | The text section exists and has the geometry record with its own ID | Draw the split button. Ignore the one-piece button. | measured |
 | R2 | Otherwise, the one-piece button exists and is 30 × 15 | Draw the one-piece button. | measured |
 | R3 | Otherwise | `null`. Never substitute another state's artwork. | policy |
-| R4 | In a split button the arrow section is absent, or lacks its own geometry record | The text section covers the whole control. | absent: measured. No record: policy |
+| R4 | In a split button the arrow section is absent, or lacks its own geometry record | The text section covers the whole control. The glyph and the label keep their places. | absent: measured. No record: policy |
 | R5 | In a split button the glyph is absent | Draw no glyph. | measured |
 
 Each face needs exact raw color samples and the same prepared inputs as a push
 button face. Register the text and arrow sections with the engine's loader needs in
-the same way. Ordinary loads must work with no new option.
+the same way. Ordinary loads must work with no new option. A load that leaves out the
+geometry records counts as having none.
 
 ## Size
 
@@ -110,7 +110,7 @@ Without ink there is no label. Without a shadow color there is no shadow.
 
 | # | Rule | Basis |
 | --- | --- | --- |
-| L1 | One line. The pen starts at x = 6, in both kinds of button. | measured |
+| L1 | One line. A line break counts as a space. The pen starts at x = 6, in both kinds of button. | measured |
 | L2 | The baseline is `floor((H − (ascent + descent)) / 2) + ascent`. | measured at 12 px |
 | L3 | Draw the shadow or emboss first, one pixel right and down, then the ink. | measured |
 | L4 | Clip both to x from 6 to `W − 22` and to the control's height. | policy |
@@ -121,7 +121,7 @@ Without ink there is no label. Without a shadow color there is no shadow.
 | # | Requirement |
 | --- | --- |
 | F1 | Artwork that fails to load or decode rejects the call. It is never reported as `null`. |
-| F2 | Unsupported face metadata rejects, as it does for push buttons. |
+| F2 | Unsupported or malformed face metadata rejects, as it does for push buttons. So does a face whose color samples cannot be prepared because two icons share one asset. A face that paints without a text sample has no label. |
 | F3 | A disposed theme, or one disposed before the result settles, rejects with an `AbortError`. |
 | F4 | Read the options and capture every asset before the first asynchronous step. |
 | F5 | The buffer belongs to the caller. Changing it affects neither the theme nor a later call. |
