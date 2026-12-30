@@ -257,6 +257,9 @@ async function prepareCheckable(input: HTMLInputElement, kind: 'checkbox' | 'rad
 
 /** PS5: least height of a pop-up button face's wrapper, in CSS pixels. */
 const POPUP_TARGET_HEIGHT = 24;
+/** PS5, PS5a: wrapper styles that depend on the kind of face. */
+const BUTTON_LAYOUT = { display: 'inline-block', alignItems: '', width: '' };
+const POPUP_LAYOUT: typeof BUTTON_LAYOUT = { display: 'inline-flex', alignItems: 'center', width: 'fit-content' };
 
 /** A drawn button that only shows state. */
 function passiveFace(canvas: HTMLCanvasElement): HTMLElement {
@@ -274,7 +277,7 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
   const isDisabled = (): boolean => typeof el.matches === 'function' ? el.matches(':disabled') : el.disabled;
   const wrap = document.createElement('span');
   wrap.className = 'scriptoscope-select';
-  Object.assign(wrap.style, { position: 'relative', display: 'inline-block', verticalAlign: 'middle',
+  Object.assign(wrap.style, { position: 'relative', display: BUTTON_LAYOUT.display, verticalAlign: 'middle',
     cursor: isDisabled() ? 'default' : 'pointer' });
   const readText = (): string => {
     const opt = el.selectedOptions[0];
@@ -284,7 +287,7 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
   let displayed: HTMLElement | undefined;
   let lastText = '';
   let lastDisabled: boolean | undefined;
-  let popupDisplayed = false;
+  let layout = BUTTON_LAYOUT;
   const render = async (): Promise<void> => {
     const request = ++version;
     while (!events.signal.aborted) {
@@ -320,10 +323,12 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       lastText = text;
       lastDisabled = disabled;
       wrap.style.cursor = disabled ? 'default' : 'pointer';
-      // PS5: keep the size and centering when the page's own layout stretches the wrapper.
-      if (popup) Object.assign(wrap.style, { display: 'inline-flex', alignItems: 'center', width: `${popup.width}px` });
-      else if (popupDisplayed) Object.assign(wrap.style, { display: 'inline-block', alignItems: '', width: '' });
-      popupDisplayed = !!popup;
+      const nextLayout = popup ? POPUP_LAYOUT : BUTTON_LAYOUT;
+      if (nextLayout !== layout) { // PS5b. A value that the page has set since wins.
+        for (const name of ['display', 'alignItems', 'width'] as const)
+          if (wrap.style[name] === layout[name]) wrap.style[name] = nextLayout[name];
+        layout = nextLayout;
+      }
       button.setAttribute('aria-label', `${text}  ▾`);
       button.tabIndex = -1;
       button.setAttribute('aria-hidden', 'true');
