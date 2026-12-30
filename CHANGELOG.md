@@ -13,9 +13,11 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
   the requested window type, as managed windows already do. Previously it drew
   the expanded frame around an empty body, unless you also named the
   `collapsed-*` type. Direct callers that pass only the flag can get a different
-  frame size, so measure each paint. Passing the shaded type with the flag still
-  works, popups still ignore the flag, and schemes without shaded artwork keep
-  their previous frame. See the [host integration guide](./docs/runtime-api.md#host-owned-windows)
+  frame size, so measure each paint. In the five built-in schemes, the content of
+  document, titled utility and untitled utility windows is now also hidden and
+  inert while shaded. Passing the shaded type with the flag still works, popups
+  still ignore the flag, and schemes without shaded artwork keep their previous
+  frame. See the [host integration guide](./docs/runtime-api.md#host-owned-windows)
   (#711).
 
 ### Fixed
