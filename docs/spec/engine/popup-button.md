@@ -81,22 +81,30 @@ samples, under the push button's rules. The arrow section's samples color nothin
 
 ## One-piece button
 
-The icon holds a whole small button. Copy its pixels, keeping their transparency.
+The icon holds a whole small button: a frame, a divider and an arrow. Stretch the frame
+to the control, then place the arrow. Copy pixels with their transparency.
 
-| # | Destination | Source | Basis |
+| # | Destination columns | Source column | Basis |
 | --- | --- | --- | --- |
-| Q1 | columns 0 to 2 | the same column | measured |
-| Q2 | columns 3 to `W − 23` | column 3 | measured |
-| Q3 | the last 22 columns | columns 8 to 29, in order | measured |
-| Q4 | rows 0 to 3 | the same row | measured |
-| Q5 | the last 4 rows | rows 11 to 14, in order | measured |
-| Q6 | rows between, in the last 22 columns | With `u = floor((H − 15) / 2)`, row `y − u` where that is 4 to 10. Otherwise row 4. | measured |
-| Q7 | rows between, in every other column | row 4 | measured |
+| Q1 | 0 to 3 | the same | measured |
+| Q2 | 4 to `W − 23` | 3 | measured |
+| Q3 | `W − 22` to `W − 20`, the divider | 8 to 10, in order | measured |
+| Q4 | `W − 19` to `W − 5` | 11 | measured |
+| Q5 | `W − 4` to `W − 1` | 26 to 29, in order | measured |
 
-Q6 moves the arrow with the height without stretching it. Q7 keeps two marker pixels out
-of the result. Those markers give the label colors: ink at (7, 7) and shadow at (6, 7).
-A marker that is not fully opaque is missing. Without ink there is no label. Without
-a shadow marker there is no shadow.
+| # | Destination rows | Source row | Basis |
+| --- | --- | --- | --- |
+| Q6 | 0 to 3 | the same | measured |
+| Q7 | 4 to `H − 5` | 4 | measured |
+| Q8 | `H − 4` to `H − 1` | 11 to 14, in order | measured |
+
+| # | Then the arrow | Basis |
+| --- | --- | --- |
+| Q9 | Copy source columns 14 to 23 of rows 5 to 10 as one 10 × 6 block. Its left edge is `W − 16` and its top edge is `5 + floor((H − 15) / 2)`. It replaces the pixels there, including with transparent ones. | measured. Replacement: policy |
+
+Nothing else in the icon is drawn. Two pixels outside those parts give the label
+colors: ink at (7, 7) and shadow at (6, 7). One that is not fully opaque is missing.
+Without ink there is no label. Without a shadow color there is no shadow.
 
 ## Label
 
@@ -121,7 +129,7 @@ a shadow marker there is no shadow.
 
 ## Not covered
 
-- **Unmeasured:** the disabled state, heights other than 20 and pop-ups wider than 224.
+- **Unmeasured:** heights other than 20, and widths other than 140, 144 and 224.
   They follow the same rules by policy.
 - **Unused artwork:** the arrow-only buttons (−8202 to −8200, −8216 to −8214), the
   small arrow glyphs (−8196 to −8194) and −8193 to −8191. We have not seen
