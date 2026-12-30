@@ -626,7 +626,8 @@
           <!-- FIRST-PARTY SCHEMES — original schemes authored in this repo
                (authoring/schemes/), kept apart from the 18-scheme corpus:
                not in themes-manifest.json, so the corpus gates never see
-               them. Loaded from ./authoring/schemes/<slug>/scheme.rsrc. -->
+               them. Listed by first-party-schemes.mjs, loaded from
+               ./authoring/schemes/<slug>/scheme.rsrc. -->
           <p class="powers-first-party-heading" aria-hidden="true">First-party schemes, made for Scriptoscope</p>
           <div data-scriptoscope-theme-picker id="powers-first-party" class="powers-folders"
                data-scriptoscope-theme-picker-icon-id="-16455" aria-label="First-party schemes"></div>
@@ -792,13 +793,12 @@
     import { createOwnedThemeResolver, createPickerIconLoader, promoteThemePicker, syncThemePickerActive } from '../src/declarative/index.ts';
     import { mountShowcase, selectPageSources } from './explicit-host.mjs';
     import THEMES from './themes-manifest.json';
+    import { FIRST_PARTY, FIRST_PARTY_ICONS } from './first-party-schemes.mjs';
     const BASE = import.meta.env.BASE_URL;
     const themeBaseUrl = `${BASE}themes`.replace(/\/+$/, '');
     const powersSection = document.getElementById('powers');
     const toggleBtn = document.getElementById('powers-skin-toggle');
     const foldersEl = document.querySelector('[data-scriptoscope-theme-picker]');
-    const FIRST_PARTY = [['scriptoscope', 'Scriptoscope Reference Native Theme'], ['castle', 'Castle'], ['brickworks', 'Brickworks'], ['bonn', 'Bonn'], ['new-year-2027', 'Midnight 2027']]
-      .map(([dir, name]) => ({ slug: `./authoring/schemes/${dir}`, name, author: 'Scriptoscope', year: 2026, source: 'scheme.rsrc' }));
     const ALL_THEMES = [...THEMES, ...FIRST_PARTY];
     const firstPartyEl = document.getElementById('powers-first-party');
     const strips = [[foldersEl, THEMES], ...(firstPartyEl ? [[firstPartyEl, FIRST_PARTY]] : [])];
@@ -825,7 +825,7 @@
     const themeResolver = createOwnedThemeResolver({ themeBaseUrl, themes: ALL_THEMES, yieldBetweenStages: true });
     let resolveBootSettled;
     const bootSettled = new Promise(resolve => { resolveBootSettled = resolve; });
-    const rawPickerIconLoader = createPickerIconLoader({ themeBaseUrl, themes: ALL_THEMES });
+    const rawPickerIconLoader = createPickerIconLoader({ themeBaseUrl, themes: [...THEMES, ...FIRST_PARTY_ICONS] });
     const pickerIconLoader = async (slug, primaryId, fallbackId) => {
       await bootSettled;
       if (leaving) return null;
