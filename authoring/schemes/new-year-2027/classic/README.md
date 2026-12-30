@@ -9,25 +9,28 @@ and their complete notes remain in the
 
 ## Current build — 2026-12-30
 
-- `scheme.rsrc` SHA-256: `53fc6ab7f9c2b5b7e1f03d9c493ea2594535a47d2887e8511d01a124c03627c1`
-- `scheme.bin` SHA-256: `2e4d52aa7291600a822859288fe0c161b0344660f0914da47f8863b925df57d9`
+- `scheme.rsrc` SHA-256: `946d69ca4ab28f80cadee83db4ca7aae67f380aad3e4aab7d295bd8f5787e5ef`
+- `scheme.bin` SHA-256: `b387d6b8b2eab989876665b9c81b373cfc21165acd2d1b2cc366d9673f97bbef`
 
-Tested once under the conditions below, except that the scheme file was opened
-from the Finder instead of through **Select Scheme…**. With two other Finder
-windows open, the run opened Find File, quit it, then duplicated a file. The
-drag did not register in this run. It worked in two runs of the build just before
-(`scheme.rsrc` SHA-256 `10f08347b73fe3802c4794f1e1573eb3c892326aef8034d5522b91c5ae39d44a`),
-which differs only in how many empty rows its frame images store.
+Only the resource attribute byte differs from the build just before
+(`scheme.rsrc` SHA-256 `53fc6ab7f9c2b5b7e1f03d9c493ea2594535a47d2887e8511d01a124c03627c1`):
+every resource now loads into the system heap. Resource data is identical, so
+the earlier observations still describe this art. See the [system-heap fix](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+
+Each run opened the scheme file from the Finder instead of through **Select
+Scheme…**. With two other Finder windows open, it dragged a window over them,
+opened and quit Find File, then duplicated a file.
+
+All six runs of these exact bytes duplicated the file without an error; the drag
+did not register in one of them. The build before stopped with Finder error 25,
+out of memory, at the duplicate step in four of four comparable runs.
 
 | Capture | Observation |
 |---|---|
 | `concept-desktop.png` | Scheme open; fireworks, plate, 2027 and clock draw at the concept's scale |
-| `concept-window-moved.png` | Previous build: window dragged, windows behind redraw |
+| `concept-window-moved.png` | Window dragged, windows behind redraw |
 | `concept-find-file.png` | Navy popup buttons with gold arrows and the gold default ring |
-| `concept-duplicate-error.png` | Finder error 25 when duplicating a file |
-
-**Known limitation: the Finder could not duplicate a file.** It stopped with
-error 25, out of memory, and kept running. See [frame size and classic stability](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+| `concept-duplicated.png` | Finder after duplicating a file; no error |
 
 Not checked for this art: narrow widths, pressed widgets, collapse, the picker,
 About and bevel buttons.

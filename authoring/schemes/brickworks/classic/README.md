@@ -7,28 +7,35 @@ full earlier notes remain in the
 
 ## Current build — 2026-12-30
 
-- `scheme.rsrc` SHA-256: `e1cb5df41f15c1d163e7d5e46c42ef874832e68345cfd72bbb43aefa49f66dc8`
-- `scheme.bin` SHA-256: `96e72e6b697ae7264230f4ff0dd92162329398fe194993df9ca826dcec78b4e8`
+- `scheme.rsrc` SHA-256: `63b39c3e10942646012f1aa740976cf3a49c74a5dbadb12cc92b3c513628c7a1`
+- `scheme.bin` SHA-256: `99a3961efdab321d4c74d6e60863aba298864d4a869ed341e986274d1692424b`
 
-This build adds 60 bevel-button and popup resources and two utility extras to
-the one below, and corrects the utility pressed strip. Frames and controls are
-otherwise unchanged, so the earlier observations still describe the same art.
-These runs opened the scheme file from the Finder instead of through
-**Select Scheme…**.
+Only the resource attribute byte differs from the build just before
+(`scheme.rsrc` SHA-256 `e1cb5df41f15c1d163e7d5e46c42ef874832e68345cfd72bbb43aefa49f66dc8`):
+every resource now loads into the system heap. Resource data is identical, so
+the earlier observations still describe this art. See the [system-heap fix](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
 
-**Known limitation: dragging a window can crash this scheme in our lab.** With
-two other Finder windows open, the emulator crashed at or soon after the drag in
-most runs, while the guest was reading addresses far outside its memory. With the
-other windows closed, one run completed the drag (`builders-window-moved.png`) and
-one stopped with Finder error 25, out of memory. A test build without the crane
-passed every step. Storing the frames in 16 colours did not cure it. See
-[frame size and classic stability](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+Each run opened the scheme file from the Finder instead of through **Select
+Scheme…**. With two other Finder windows open, it dragged a window over them,
+opened and quit Find File, then duplicated a file.
+
+Seven of eight patient runs of these exact bytes ended with the file duplicated
+and no error. One was still redrawing at its last capture. The drag itself did
+not register in two of the seven, because the guest was still painting when the
+mouse moved. The build before crashed in all six comparable runs.
+
+Redrawing is slow: with three overlapping windows it can take 10 seconds or more
+here. Wait for it before sending input.
 
 | Capture | Observation |
 |---|---|
-| `builders-window-moved.png` | Finder window after a drag, other Finder windows closed |
+| `builders-window-moved.png` | Finder window dragged over two others; crane and windows behind redraw |
+| `builders-find-file.png` | Yellow brick popup buttons and the default ring |
+| `builders-duplicated.png` | Finder after duplicating a file; no error |
 
-Bevel buttons were not used by any application in these runs.
+The build before added 60 bevel-button and popup resources and two utility extras
+to the one below, and corrected the utility pressed strip. Bevel buttons were not
+used by any application in these runs.
 
 ## Earlier build and conditions
 

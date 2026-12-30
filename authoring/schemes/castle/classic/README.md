@@ -5,15 +5,23 @@ compatibility illustrations, **not** admitted fidelity evidence. Historical upsc
 full earlier notes remain in the
 [archive](https://github.com/khawkins98/scriptoscope/tree/6c4067db5c760d617435188b5fb3e5c20a7e86d4/authoring/schemes/castle/classic).
 
-## Current build
+## Current build — 2026-12-30
 
-- `scheme.rsrc` SHA-256: `b84c8c3460e2f04d07eb3b669642e4abb1b41900d1d610bb82261a483229de1e`
-- `scheme.bin` SHA-256: `deacdc5d45659b4a1ec15c46368cf2edfde75c6040ec0249c75944816210bfff`
+- `scheme.rsrc` SHA-256: `2f7b67286cf766049b4b407680e09f7de65bcc4ae3996c609e6089c496934597`
+- `scheme.bin` SHA-256: `f3c357c1e5b2dd50374b93bba9d44f792369ca2976c89cb48b8b95d5366badcf`
 
-This build adds 60 bevel-button and popup resources to the earlier one below. No
-existing resource changed, so the earlier observations of frames, menus, picker
-and About still describe the same art. The focused run used the same conditions,
-but opened the scheme file from the Finder instead of through **Select Scheme…**.
+Only the resource attribute byte differs from the build just before
+(`scheme.rsrc` SHA-256 `b84c8c3460e2f04d07eb3b669642e4abb1b41900d1d610bb82261a483229de1e`):
+every resource now loads into the system heap. Resource data is identical, so
+the earlier observations still describe this art. See the [system-heap fix](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+
+Each run opened the scheme file from the Finder instead of through **Select
+Scheme…**. With two other Finder windows open, it dragged a window over them,
+opened and quit Find File, then duplicated a file.
+All four runs of these exact bytes completed every step.
+
+The build before added 60 bevel-button and popup resources to the earlier one
+below.
 
 | Capture | Observation |
 |---|---|

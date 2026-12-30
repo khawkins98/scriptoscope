@@ -256,7 +256,8 @@ npm run check:schemes
 ```
 
 Read diagnostics, sampled title/button colours and the largest frame image, not
-only the exit code ([§4.8](#48-test-in-real-kaleidoscope) says why size matters).
+only the exit code. Large frames redraw slowly in classic
+([§4.8](#48-test-in-real-kaleidoscope)).
 `--sheet` writes a gitignored contact sheet with an 8-bit comparison;
 `--palette` reports palette mappings, collapses and contrast. Declare important
 colour pairs in `palette.mjs`'s `CONTRAST` export.
@@ -268,7 +269,8 @@ also check rules that hold for every scheme:
 - a 90px title fits a 360px document, a 260px movable dialog and a 210px utility window;
 - fixed bottom cells total no more than 170px, so narrow windows keep their left corner;
 - the utility pressed strip matches the widgets drawn in the utility frame;
-- every `cicn` and `cinf` the reference ships is present.
+- every `cicn` and `cinf` the reference ships is present;
+- every resource loads into the system heap and is purgeable ([§4.8](#48-test-in-real-kaleidoscope)).
 
 A budget failure usually means a fixed cell is too wide. Narrow the cell, or
 make spare width a code-0 skip, before removing the ornament.
@@ -349,27 +351,41 @@ input. A busy host can take many seconds to repaint, so capture a step more than
 once before calling it frozen. If the guest or its host fails, repeat the same
 steps with a scheme that is known to work.
 
-**Tall headers and large frame images are risky in classic.** The same steps
-(three overlapping windows, drag, Find File, duplicate a file) gave these results
-at 8 bpp in the reference environment, in one or a few runs each:
+**Scheme resources must load into the system heap.** A resource carries an
+attribute byte. Original schemes set it to `0x60` (system heap and purgeable) on
+nearly every resource. The toolkit used to write `0x00`, and schemes with large
+frames then crashed the guest or stopped the Finder with error 25.
+`writeResourceFork` now writes `0x60` by default. Leave `attributes` unset, and
+check it if you edit a scheme with another tool.
 
-| Scheme | Header | Largest frame image | All frame images | Result |
-|---|---:|---:|---:|---|
-| Castle | 76px | 28 KB | 198 KB | passed |
-| Brickworks, test build without its crane | 56px | 28 KB | 201 KB | passed |
-| Castle, test build with 40 empty rows on top | 116px | 35 KB | 241 KB | Finder error 25 (out of memory) |
-| Midnight 2027 | 54px | 28 KB | 292 KB | error 25 when duplicating |
-| Brickworks | 105px | 44 KB | 255 KB | error 25, or a crash while dragging |
-| Brickworks, test build in 16 colours | 105px | 27 KB | 200 KB | crash or hang |
-| Bonn | 144px | 79 KB | 510 KB | crash while dragging |
+Changing only that byte changed the result. Each run used the steps in this
+section with three overlapping windows: drag, Find File, then duplicate a file.
 
-The exact cause is not known, and no single number separates the passes from the
-failures. A header near 76px and about 200 KB of frame images is the largest
-combination that has passed. `npm run author` prints the largest frame image. If
-a design goes well past that, test it natively before finishing the art, and
-include a drag over other windows. The simplest saving is the empty content hole:
-a side cell stores a full-width row for each of its pixels, so a plain grower
-needs only 1px.
+| Scheme | `0x00` | `0x20` purgeable only | `0x40` system heap only | `0x60` |
+|---|---|---|---|---|
+| Bonn | 0 of 7 | 0 of 3 | 3 of 3 | 6 of 6 |
+| Brickworks | 0 of 6 | 0 of 3 | 3 of 3 | 7 of 7 |
+| Midnight 2027 | 0 of 4 | 0 of 3 | 3 of 3 | 6 of 6 |
+| Castle, test build with 40 empty rows on top | 0 of 3 | – | – | 3 of 3 |
+| Castle | 2 of 2 | – | – | 4 of 4 |
+| Reference scheme | 3 of 3 | – | – | 3 of 3 |
+| Crayon OS (community) | 0 of 6 | – | – | 3 of 3 |
+| 1990 (community) | 0 of 6 | – | – | 3 of 3 |
+
+Numbers are runs that finished without a crash, hang or error. Three `0x60` runs
+(two Bonn, one Brickworks) are left out: they were still redrawing at the last
+capture, with no sign of a fault. In six of the counted `0x60` runs of the first
+three schemes, the drag did not register because the guest was still painting.
+
+Giving the Finder a 1 MB partition did not cure the `0x00` builds (0 of 10 runs).
+Header height, image size and silhouette only affected which `0x00` schemes failed.
+
+Ornate frames are still slow. Bonn and Brickworks can take 10 seconds or more to
+redraw three overlapping windows in the reference environment. Capture several
+times, and don't send input before the redraw ends.
+`npm run author` prints the largest frame image. The simplest saving is the empty
+content hole: a side cell stores a full-width row for each of its pixels, so a
+plain grower needs only 1px.
 
 A later byte change needs a new native result. A focused recheck may cite a
 broader earlier run, but must identify both hashes and the checks each covers.
@@ -544,8 +560,8 @@ Active/inactive frame pairs must have equal dimensions.
 ## 8. What the checks catch
 
 `checkScheme` reports missing/mismatched frames, invalid content/widget
-rectangles, missing metadata/states, invisible sampled labels, recipe clipping
-and broken About references. `frameLayout` validates cell allocations and
+rectangles, missing metadata/states, invisible sampled labels, recipe clipping,
+images kept out of the system heap and broken About references. `frameLayout` validates cell allocations and
 `layout.lint` checks repeated cells and drawable extent. See the diagnostics
 and [`check-scheme.js`](../tools/theme-author/check-scheme.js) rather than
 maintaining a second rule list here. Design contrast floors are stricter

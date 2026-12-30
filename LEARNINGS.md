@@ -1,5 +1,33 @@
 # Learnings
 
+## 2026-12-30 — Scheme resources belong in the system heap (#626)
+
+Three authored schemes crashed classic Kaleidoscope or stopped the Finder with
+error 25. Header height, image size, colour depth and silhouette all looked
+guilty, and none separated pass from fail.
+
+- **The cause was one byte per resource.** The fork writer left every resource's
+  attributes at `0x00`. All 18 community schemes use `0x60` (system heap and
+  purgeable) on almost every image. Changing only that byte cured all three
+  schemes, and clearing it made two healthy community schemes fail the same way.
+- **The system-heap bit is the one that matters.** `0x40` alone passed and `0x20`
+  alone still failed. Likely reason: Kaleidoscope shares a scheme's resources
+  between applications, and a resource without the bit goes to whichever heap is
+  current. We did not trace the failing call, so treat that part as inference.
+- **Compare with originals before measuring your own work.** Our size and
+  height tables compared our schemes only with each other. All five shared
+  the fault, so the differences showed only what triggered it. A resource map
+  listing beside one original scheme shows it at once.
+- **A round-trip test cannot see a field it ignores.** The writer's tests compared
+  types, ids, names and data, and nothing looked at attributes. The browser does
+  not read them either.
+- **Give the guest more memory to test a memory theory.** With a 1 MB Finder
+  partition all three schemes still failed, in 10 of 10 runs. That ruled out
+  running short of room in the Finder's own heap.
+
+The [authoring guide](docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope) has
+the results table.
+
 ## 2026-12-30 — Extract at the concept's own grid, and look again after every geometry change (#626)
 
 Midnight 2027 passed its checks and native run, but its fireworks, numerals and
@@ -32,10 +60,8 @@ check still passed. The maintainer saw both problems at once.
   bytes with a rebuilt file proves nothing about meaning. Tests now read the
   sprite back out of the frame, and pin which id shows which state.
 - **Drag a window over others in every native run.** Earlier runs never did, and
-  missed that Bonn and Brickworks can crash the guest there. Midnight stops with
-  an out-of-memory error when a file is duplicated. Adding 40 empty rows to
-  Castle, which otherwise passed, caused the same error, and removing Brickworks'
-  crane cured it. Neither header height nor image size explains every result.
+  missed crashes in Bonn and Brickworks and an out-of-memory error in Midnight.
+  The entry above has the cause: one attribute byte, not the art.
 - **Drop a fix the evidence does not support.** Storing frames in 16 colours halved
   their size and one run got further, but later runs failed as before. It was
   removed instead of changing finished art on a guess.

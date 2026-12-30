@@ -20,22 +20,36 @@ explain menu-bar clipping and web/classic differences.
 
 ## Current build — 2026-12-30
 
-- `scheme.rsrc` SHA-256: `7883c1c43ba503a2fff9fb92876eec8d8674420140a6372fbab503664673d9d9`
-- `scheme.bin` SHA-256: `e739c7b93bd0e174cdacd7e13e0a7a63a49201c5e42c4428ee08e9a90b8e5575`
+- `scheme.rsrc` SHA-256: `fd0e67af17f033a27ab98b93bb548d358393b379dd2f4fa64746d69bccb0484b`
+- `scheme.bin` SHA-256: `3634c46cdd5db943ad312431ea7c7be5275c93247d1af7b249126d4858ece0df`
 
-Only the About box changed since the ribbon check below (`DITL` and `DLOG`
-−14320: the text no longer names a tower the art does not show). Every other
-resource is the same, so the observations below still describe the current art.
-The new About text has not been seen natively.
+Only the resource attribute byte differs from the build just before
+(`scheme.rsrc` SHA-256 `7883c1c43ba503a2fff9fb92876eec8d8674420140a6372fbab503664673d9d9`):
+every resource now loads into the system heap. Resource data is identical, so
+the earlier observations still describe this art. See the [system-heap fix](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
 
-**Known limitation: dragging a window can crash this scheme in our lab.** Its
-document frames are 79 KB each, the largest of the five schemes. With two other
-Finder windows open, dragging a window crashed the emulator in every patient
-run, while the guest was reading addresses far outside its memory. With the
-other windows closed, one run completed the drag (`builders-window-moved.png`)
-and one crashed. The runs opened the scheme file from the Finder; the earlier
-ones below used **Select Scheme…**. See
-[frame size and classic stability](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+Each run opened the scheme file from the Finder instead of through **Select
+Scheme…**. With two other Finder windows open, it dragged a window over them,
+opened and quit Find File, then duplicated a file.
+
+Six of eight patient runs of these exact bytes ended with the file duplicated and
+no error. The other two were still redrawing or copying at their last capture.
+The drag itself did not register in three of the six, because the guest was still
+painting when the mouse moved. The build before crashed or hung in all seven
+comparable runs.
+
+Redrawing is slow: with three overlapping windows it can take 10 seconds or more
+here. Wait for it before sending input.
+
+| Capture | Observation |
+|---|---|
+| `builders-window-moved.png` | Finder window dragged over two others; skyline and windows behind redraw |
+| `builders-find-file.png` | Full skyline over Find File; peach popup buttons and red default ring |
+| `builders-duplicated.png` | Finder after duplicating a file; no error |
+
+The build before changed only the About box since the ribbon check below (`DITL`
+and `DLOG` −14320: the text no longer names a tower the art does not show). The
+new About text has not been seen natively.
 
 ## Ribbon-padding check — 2026-11-01
 

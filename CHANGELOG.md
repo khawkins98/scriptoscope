@@ -16,13 +16,20 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 - **Shared control-family builders** in the authoring toolkit. A scheme supplies
   the art, and the toolkit owns resource ids, names, states and slicing. All five
   first-party schemes use them (#626).
-- `npm run author` reports a scheme's largest frame image, because schemes with
-  large ones have failed in classic Kaleidoscope (#626).
+- `npm run author` reports a scheme's largest frame image, because large frames
+  redraw slowly in classic Kaleidoscope (#626).
 
 ### Changed
 
 - The showcase finds first-party schemes from their folders, and its picker loads
   a small icon-only file for each instead of the whole scheme (#626).
+
+### Fixed
+
+- Schemes built with the authoring toolkit now load into the classic system heap,
+  as original schemes do. Before, schemes with large frames could crash classic
+  Kaleidoscope while dragging a window, or stop the Finder with error 25. All five
+  first-party schemes are rebuilt; their artwork is unchanged (#626).
 
 ## [0.12.0] — 2026-12-28
 
