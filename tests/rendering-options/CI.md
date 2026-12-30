@@ -94,17 +94,17 @@ Playwright puts neighbouring tests in the same shard and balances test counts, n
 minutes. A file's tests stay together unless the file runs in parallel mode, and
 even then its tests stay next to each other. So the slow `chromium-dpr1` corpus
 matrix needs its own jobs. Measure before changing the layout: `--list --shard=i/n`
-shows which tests a shard gets, and the shard JSON reports hold their durations. From
-runs 52807116954 and 52829958853 the longest extended job should take about 21
-minutes, or 24 on slow runners, against 42 and 48 before. Playwright 1.64 has no
+shows which tests a shard gets, and the shard JSON reports hold their durations. In
+run 52855801155 the longest extended job took 23 minutes, against 42 before. Slow
+runners and the weekly run may take up to about 28. Playwright 1.64 has no
 documented way to weight shards. Each job runs one worker, because timing trials
 and pointer tests share the machine. More workers would need their own experiment.
 
 Five browser crashes in a row stop a run early
 ([`crash-stop-reporter.mjs`](./crash-stop-reporter.mjs)). The job fails with
 "Browser keeps crashing" and still uploads its evidence. The parity check then
-fails too, because the remaining tests did not run. Assertion failures and
-timeouts never stop a run.
+fails too, and first names each job whose report is missing, empty or incomplete.
+Assertion failures and timeouts never stop a run.
 
 WebKit's Mesa shader cache is a timing optimization keyed to the image digest, not a pixel
 baseline or reason to relax coverage.

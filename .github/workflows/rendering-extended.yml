@@ -31,9 +31,9 @@ concurrency:
 permissions:
   contents: read
 # Split into jobs since #576: one job per entry in extended-jobs.mjs, which also
-# explains the balance. The longest should take about 20 minutes, 25 on a slow
-# runner and up to 6 more with the report-only timing trials. The limit leaves
-# room for that and still ends a hung job. The parity job proves that the jobs
+# explains the balance. The longest took 23 minutes in run 52855801155 (42 before).
+# Slow runners and the weekly run may take up to about 28. The limit leaves room
+# for that and still ends a hung job. The parity job proves that the jobs
 # together ran exactly the unsharded inventory for the selected browsers.
 env:
   SCRIPTOSCOPE_RENDERING_BROWSERS: ${{ inputs.browsers == 'all' && 'chromium,firefox,webkit' || inputs.browsers }}
@@ -178,11 +178,13 @@ jobs:
           path: test-results/shard-reports
       - name: Shards vs unsharded list
         shell: bash
+        env:
+          BROWSERS: ${{ inputs.browsers }}
         run: |
           set -euo pipefail
           SCRIPTOSCOPE_RENDERING_PROFILE=extended npx playwright test --config tests/rendering-options/playwright.config.mjs --list --reporter=json > test-results/rendering-list.json
           mapfile -t reports < <(find test-results/shard-reports -name report.json | sort)
-          node tests/rendering-options/shards.mjs parity --list test-results/rendering-list.json "${reports[@]}"
+          node tests/rendering-options/shards.mjs parity --list test-results/rendering-list.json --expect-jobs "$BROWSERS" "${reports[@]}"
       - name: All shards passed
         if: always()
         run: test "${{ needs.rendering.result }}" = success
