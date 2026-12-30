@@ -260,8 +260,8 @@ export function addBevelButtons(add, { side, tileSides = 0, face }) {
 // cleanly named (docs/archive/popup-menu-controls.md, docs/spec/kdef231-reference.md
 // §2.4). The text section is open on the right and the arrow section open on
 // the left, so the two butt together. docs/spec/engine/popup-button.md has the
-// layout measured in 2.3.1. composePopupButton draws all but the arrow-only
-// pieces and small glyphs; a promoted <select> keeps the push-button face.
+// layout measured in 2.3.1. composePopupButton, and so a promoted <select>,
+// draws all but the arrow-only pieces and small glyphs.
 
 /**
  * @param {{ piece(part: 'text'|'arrow'|'both', width: 14|16, tier): Raster, glyph(width, height, tier): Raster }} art

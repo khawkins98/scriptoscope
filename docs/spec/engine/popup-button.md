@@ -128,6 +128,23 @@ Without ink there is no label. Without a shadow color there is no shadow.
 | F5 | The buffer belongs to the caller. Changing it affects neither the theme nor a later call. |
 | F6 | Owned and URL-backed themes give the same pixels. |
 
+## Promoted select
+
+`promoteControl` and `promoteGuardedControl` paint a passive face behind a native
+`<select>`. Kaleidoscope never drew a closed pop-up menu as a push button, so the
+face is this pop-up button wherever the scheme has one.
+
+| # | Rule | Basis |
+| --- | --- | --- |
+| PS1 | The face is `composePopupButton(theme, { label, disabled })` with every other option left out. `label` is the text of the selected option, read as before, with no added “▾”. `disabled` is the select's effective state, including a disabled fieldset. | drawing: measured. Use for a `<select>`: policy |
+| PS2 | When that is `null`, keep today's push button face with its “▾”, and the baseline button behind that. Nothing about that path changes, its base theme included. | policy |
+| PS3 | When it rejects, the promotion fails exactly as it does today for a push button face that rejects. Do not fall back to a button. The native select stays as it was. | policy |
+| PS4 | One source pixel is one CSS pixel, drawn with hard pixel edges like the button face. | policy |
+| PS5 | The wrapper is at least 24 CSS pixels tall for this face. The artwork keeps its own size, centered vertically with any odd pixel below it, and the wrapper is exactly as wide as it. The native select covers the whole wrapper, so the target for a finger is taller than the artwork. | policy |
+| PS6 | Everything else about the promotion stays: the native select owns focus, keys, name, form value and list. The face is one hidden, inert, unfocusable child of the wrapper with the class `scriptoscope-button` and the `aria-label` it has today. | policy |
+| PS7 | A change of option, option text or disabled state repaints, and only the newest request may show. A new theme can change the kind of face in either direction, and the wrapper's height with it. Disposal and abort behave as they do today. | policy |
+| PS8 | Draw no pressed state, as today. The browser owns the open list and doesn't report reliably when it closes. | policy |
+
 ## Not covered
 
 - **Unmeasured:** heights other than 20, and widths other than 140, 144 and 224.
@@ -136,4 +153,4 @@ Without ink there is no label. Without a shadow color there is no shadow.
   small arrow glyphs (−8196 to −8194) and −8193 to −8191. We have not seen
   when Kaleidoscope draws them.
 - **Elsewhere:** native type, keyboard focus and opening the menu. The procedural
-  `platinumPopupMenu` and the face of a promoted `<select>` do not change.
+  `platinumPopupMenu` does not change.
