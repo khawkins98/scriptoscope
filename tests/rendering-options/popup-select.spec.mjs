@@ -1,4 +1,4 @@
-// Independent acceptance checks for "Promoted select" (PS1-PS8) in docs/spec/engine/popup-button.md.
+// Independent acceptance checks for "Promoted select" (PS1-PS8, PS5a, PS5b) in docs/spec/engine/popup-button.md.
 // The face is compared with popup-button-model.mjs, never with what composePopupButton returns.
 import { test, expect, unpack, problem, expectNone, theme, expectLabel } from './popup-button-page.mjs';
 import { STATES, IDS } from './popup-button-model.mjs';
@@ -19,8 +19,9 @@ async function installSelects(entry) {
   const canvasOf = face => face?.matches('canvas') ? face : face?.querySelector('canvas');
   const pixels = canvas => canvas ? pack({ width: canvas.width, height: canvas.height, data: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data }) : null;
   const s = window.selects = {
-    /** `within` is where the select sits: '' or 'fieldset' or 'legend' of a disabled fieldset. */
-    create({ texts, selected = 0, disabled = false, within = '', css = '' }) {
+    /** `within` is where the select sits: '' or 'fieldset' or 'legend' of a disabled fieldset.
+     * `parentCss` styles its parent, and `rules` is a page stylesheet. */
+    create({ texts, selected = 0, disabled = false, within = '', css = '', parentCss = '', rules = '' }) {
       const holder = document.createElement('div');
       holder.style.cssText = `position: absolute; left: 20px; top: 20px; ${css}`;
       holder.innerHTML = '<form><fieldset style="border: 0; margin: 0; padding: 0"><legend style="padding: 0"></legend><p style="margin: 0"></p></fieldset></form>';
@@ -29,7 +30,8 @@ async function installSelects(entry) {
       texts.forEach((text, i) => native.add(new Option(text, `v${i}`, i === selected, i === selected)));
       native.disabled = disabled;
       const parent = holder.querySelector(within === 'legend' ? 'legend' : 'p'), fieldset = holder.querySelector('fieldset');
-      fieldset.disabled = !!within; parent.append(native); document.body.append(holder);
+      fieldset.disabled = !!within; parent.style.cssText += parentCss; parent.append(native);
+      holder.append(Object.assign(document.createElement('style'), { textContent: rules })); document.body.append(holder);
       s.now = { holder, parent, native, fieldset, form: holder.firstChild, before: native.outerHTML, life: new AbortController() };
       return native;
     },
@@ -114,13 +116,32 @@ for (const mode of ['source', 'built']) {
     expectNone(rows, 'faces');
   });
 
-  check('PS5 PS6 PS8: the native select takes every press on the wrapper, and a press does not repaint', async page => {
+  check('PS5 PS5a PS6 PS8: the native select takes every press on the wrapper, and a press does not repaint', async page => {
     const fork = forkOf(split), spec = { theme: theme(fork), texts: ['AAAA'] };
     // An inherited line height may make the wrapper taller, never move the art off its center.
     for (const css of ['font: 16px/45px serif', 'font: 9px/9px serif']) {
       const seen = await mount(page, { ...spec, css });
       expect.soft(seen.wrapper[1], css).toBeGreaterThanOrEqual(24);
       expect.soft(popupIssue(seen, fork, 'normal', 'AAAA', seen.wrapper[1]), css).toBeNull();
+      await remove(page);
+    }
+    // PS5a: the width comes from the artwork, also where the parent stretches its children.
+    for (const parentCss of ['display: grid; width: 300px', 'display: flex; flex-direction: column; width: 300px']) {
+      expect.soft(popupIssue(await mount(page, { ...spec, parentCss }), fork, 'normal', 'AAAA'), parentCss).toBeNull();
+      await remove(page);
+    }
+    const narrow = await mount(page, { ...spec, texts: ['A'.repeat(30)], parentCss: 'width: 200px', rules: 'canvas { max-width: 100% }' });
+    // Browsers may round a scaled canvas to a fraction of a pixel.
+    expect.soft({ canvas: narrow.canvas?.width, wrapper: Math.round(narrow.wrapper[0]), art: narrow.art && [narrow.art[0], narrow.art[2]].map(Math.round) }, 'a long face in a narrow parent').toEqual({ canvas: 274, wrapper: 200, art: [0, 200] });
+    await remove(page);
+    for (const sizing of ['border-box', 'content-box']) {
+      const padded = await mount(page, { ...spec, rules: `* { box-sizing: ${sizing} } .scriptoscope-select { padding: 5px 9px }` }), [width, height] = padded.wrapper;
+      expect.soft({ wrapper: width, art: padded.art, select: padded.select }, `padding with ${sizing}`).toEqual({ wrapper: 66 + 18, art: [9, Math.floor((height - 20) / 2), 66, 20], select: [0, 0, width, height] });
+      const reached = await page.evaluate(() => { // the corners of the artwork and its arrow
+        const { native } = window.selects.now, r = native.closest('.scriptoscope-select').querySelector('canvas').getBoundingClientRect();
+        return [[1, 1], [r.width - 1, 1], [1, r.height - 1], [r.width - 1, r.height - 1], [r.width - 11, r.height / 2]].map(([x, y]) => document.elementFromPoint(r.x + x, r.y + y) === native);
+      });
+      expect.soft(reached, `presses on the artwork with ${sizing}`).toEqual(Array(5).fill(true));
       await remove(page);
     }
     const seen = await mount(page, spec), [width, height] = seen.wrapper;
@@ -180,6 +201,22 @@ for (const mode of ['source', 'built']) {
         await page.evaluate(act);
         await settles(page, await issue(state, text), `${kind}, ${name}`);
         expect((await read(page)).value, `${kind}, ${name}: form value`).toBe(value);
+      }
+      await remove(page);
+    }
+  });
+
+  check('PS5b: inline styles that a page sets on the wrapper survive a repaint', async page => {
+    const fork = forkOf(split);
+    for (const [name, value] of [['display', 'none'], ['width', '150px']]) {
+      await mount(page, { theme: theme(fork), texts: ['A', 'AAA'] });
+      const style = () => page.evaluate(name => window.selects.now.native.closest('.scriptoscope-select').style[name], name);
+      await page.evaluate(([name, value]) => { window.selects.now.native.closest('.scriptoscope-select').style[name] = value; }, [name, value]);
+      for (const [change, act, text] of [['option', () => window.selects.choose(1), 'AAA'], ['option text', () => { window.selects.now.native.options[1].text = 'AAAAAA'; }, 'AAAAAA']]) {
+        await page.evaluate(act);
+        const expected = expectLabel(fork, 'normal', { label: text });
+        await settles(page, seen => seen.canvas ? problem(unpack(seen.canvas), expected) : 'no artwork', `${name}: another ${change} is painted`);
+        expect.soft(await style(), `${name} after another ${change}`).toBe(value);
       }
       await remove(page);
     }
