@@ -69,10 +69,14 @@ latest successful request, keeping the previous view on failure. Close
 invalidates pending results. Release the owned theme once all paints settle
 and the frame is disconnected.
 
-Keep passing expanded content dimensions when shaded. The example requests
-`windowType: 'collapsed-document-window'` with `collapsed: true` so built-in
-frames select shaded artwork and omit the grow box. Make the editor inert
-and hide it explicitly since borders can outlive a zero-height body. Keep
+Keep passing the expanded window type and content dimensions when shaded, and
+add `collapsed: true`. The renderer picks the scheme's shaded frame, or keeps
+the expanded artwork if there is none. Popups ignore the flag. Version 0.12.0
+and earlier also need the shaded type, such as
+`windowType: 'collapsed-document-window'`. Passing both still works.
+
+Make the editor inert and hide it explicitly, since some frames leave
+the content focusable and borders can outlive a zero-height body. Keep
 Restore reachable outside the host. Move focus out before shading a focused
 editor and avoid stealing it back when restoring.
 

@@ -236,9 +236,11 @@ async function checkChangingBorders(page, scale) {
         const { width, height } = frame.querySelector('canvas');
         return { layout: getWindowGeometry(frame), painted: [width * scale, height * scale] };
       };
-      const shade = { windowType: shadedType, collapsed: true };
+      const shade = { windowType, collapsed: true };
       const expanded = await paint({ windowType });
-      const shaded = await paint({ ...shade });
+      const shaded = await paint(shade);
+      // Naming the shaded type as well still gives the same frame.
+      const named = await paint({ ...shade, windowType: shadedType });
       // The guide's outer width fit, for both forms.
       const fitted = [];
       for (const options of [{ windowType }, shade]) {
@@ -258,7 +260,7 @@ async function checkChangingBorders(page, scale) {
       manager.dispose();
       host.remove();
       theme.dispose();
-      results.push({ id, expanded, shaded, fitted, managed });
+      results.push({ id, expanded, shaded, named, fitted, managed });
     }
     const theme = await loadOwnedTheme('../../themes/platinum-8', { source: 'scheme.sit' });
     const heights = [];
@@ -269,7 +271,8 @@ async function checkChangingBorders(page, scale) {
     theme.dispose();
     return { results, heights };
   }, scale);
-  for (const { id, expanded, shaded, fitted, managed } of results) {
+  for (const { id, expanded, shaded, named, fitted, managed } of results) {
+    assert.deepEqual(named, shaded, id);
     for (const { layout, painted } of [expanded, shaded]) {
       assert.deepEqual(painted, [layout.width, layout.height], id);
       assert.equal(layout.body.w, 300 * scale, id);

@@ -12,7 +12,7 @@ import type { IconSource } from './raster.js';
 import { rasterizeText } from './textRaster.js';
 import { createTitleRequest, measureTitle, paintTitle, resolveTitleStyle, truncateTitle, type TitleFontStyle } from './titleFont.js';
 import { TITLE_TEXT } from './engine/tables/window.js';
-import { alternateWindowWidgets, resolveWindowSelection } from './resolveWindowType.js';
+import { alternateWindowWidgets, resolveShadedWindow, resolveWindowSelection } from './resolveWindowType.js';
 import { canonicalWindowTypeSlug } from './wndCascade.js';
 import { dialogContentColour, rgbHex } from './dialogContent.js';
 import { SIDE_TITLED_TYPES } from './hitRegion.js';
@@ -34,7 +34,9 @@ export interface RenderWindowOptions {
    *  built-in frame's pressed icon (procedural-frame §2 parts 4/5/9), or a wnd# scheme's
    *  pressed strip cicn (window-widgets WD9; none drawn when the scheme ships none). */
   pressedWidget?: TitleWidgetRole;
-  /** The window is collapsed (window-shade). WindowManager sets it; pass the EXPANDED content size.
+  /** Draw the shaded (window-shade) form. Pass the EXPANDED window type and content size: the
+   *  scheme's shaded variant of that type is drawn when it has one, otherwise the expanded type's
+   *  own frame. A type that is already shaded is used as given; popup windows ignore the flag.
    *  The content rect is emptied on the rendered type's title axis (window-widgets §2.1 `C`,
    *  hit-regions HP48): zero height for top-titled types, zero width for side-titled ones (the
    *  height is kept). A `wnd#` layout then draws only the title-axis sides (WD4, SR6). The CSS
@@ -117,9 +119,10 @@ export async function renderWindow(
 ): Promise<HTMLElement> {
   const theme = themeView(input);
   assertThemeAlive(theme);
-  const requestedSlug = opts.windowType ?? 'document-window';
-  const slug = canonicalWindowTypeSlug(requestedSlug);
   const state: WindowState = opts.state ?? 'active';
+  // Everything below follows the selected type, so shading equals naming the variant (SV5).
+  const shaded = resolveShadedWindow(theme, opts.windowType ?? 'document-window', state, opts.collapsed === true);
+  const slug = canonicalWindowTypeSlug(shaded.windowType);
   const title = opts.title ?? '';
   const expandedH = Math.max(0, Math.round(opts.height ?? 120));
   const expandedW = Math.max(0, Math.round(opts.width ?? 240));
@@ -132,10 +135,10 @@ export async function renderWindow(
   // bundle the chrome + body assets are loaded from. With nothing in the chain, a
   // procedural default window from the (original) scheme's header colors renders
   // (North Star: render any scheme).
-  const resolved = resolveWindowSelection(theme, requestedSlug, state);
+  const resolved = resolveWindowSelection(theme, shaded.windowType, state);
   const key = resolved?.renderedType ?? slug;
-  // PM2: normalize before emptying either content dimension.
-  const collapsed = opts.collapsed === true && key !== 'popup-window';
+  // PM2: normalize before emptying either content dimension (a variant can itself fall back to a popup).
+  const collapsed = shaded.collapsed && key !== 'popup-window';
   // HP48 and UG3: keep the full vertical title bar when shading a resolved side utility.
   const renderedSlug = canonicalWindowTypeSlug(key);
   const sideTitle = !!resolved && SIDE_TITLED_TYPES.has(renderedSlug);

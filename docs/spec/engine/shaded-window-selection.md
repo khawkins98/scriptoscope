@@ -2,7 +2,7 @@
 
 Modern browser API policy for #711. It decides which window type `renderWindow`
 draws when a caller asks for a shaded window. It introduces no historical
-rendering rule. Version 0.12.0 does not behave this way yet.
+rendering rule. It applies from 0.13.0.
 
 ## Rule
 
@@ -10,9 +10,9 @@ rendering rule. Version 0.12.0 does not behave this way yet.
 expanded type, and `renderWindow` finds the shaded one. The result is the
 frame `WindowManager` already draws for the same request.
 
-Today only the manager does this. A direct caller that passes the flag alone
-gets the expanded type's artwork around an empty body. In most schemes that
-frame is the wrong size.
+Up to 0.12.0 only the manager did this. A direct caller that passed the flag
+alone got the expanded type's artwork around an empty body. In most schemes that
+frame was the wrong size.
 
 ## Selection
 
@@ -20,6 +20,9 @@ Apply the rows in order. "Expanded selection" means the existing owner and
 type selection for the requested type and state, including aliases, fallback
 and the base chain
 ([window type selection](../compositor-spec.md#window-type-selection-before-composition)).
+A type is usable only if it has artwork for the requested state or active artwork.
+So SV3 applies to an active request when the expanded type has only inactive
+artwork, even if a shaded type is usable.
 
 | # | Condition | Result |
 | --- | --- | --- |
@@ -41,6 +44,9 @@ active artwork.
 Discovery returns a name. Resolve that name from the requested theme like any
 other type. If a child scheme supplies it instead of the owner that was
 searched, draw the child's, as the manager does.
+
+If the name renders a popup, `renderWindow` ignores the flag, as in SV2. Managed
+windows do not handle this rare case yet: they hide the popup's content.
 
 SV4 matters for custom names. A scheme can hold both `collapsed-my-tool` and
 `collapsed-my-tool-palette`. Searching again from the first can return the
@@ -147,7 +153,7 @@ removed.
    (SV5, SV6).
 2. Expanded windows, `collapsed-*` types without the flag and `collapsed-*`
    states without the flag keep their pixels and geometry (SV1).
-3. A scheme holds only `popup-window` and `wnd--14300`. A titled utility request
+3. A scheme holds only `popup-window` and `wnd--14300`, in that order. A titled utility request
    draws the expanded popup, even though discovery would find a variant (SV2).
 4. A scheme has no usable window types. A popup request keeps its height, and a
    document request has zero height (SV2, SV3).
