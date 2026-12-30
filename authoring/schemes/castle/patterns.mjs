@@ -3,15 +3,15 @@
 // Web runtime (docs/authoring-exotic-frames.md R21): document bodies tile the
 // ppat named by cinf -9551's bgPatternId (else -9550's); utility, dialog,
 // alert and modal bodies tile ppat 42. All of them are parchment: a stone
-// frame round a stone floor had no value step between frame and content (design
-// review §1.2, §2.4), so the interior is light and quiet behind live text.
+// frame round a stone floor has no value step between frame and content, so
+// the interior is light and quiet behind live text.
 // Classic Kaleidoscope uses -9551/-9550 for Finder icon/list views, not for
 // ordinary window bodies (R22), so this is web-only decoration there.
 //
 // The desktop (ppat 17, classic only) is a calm sky behind the keep: grey
 // stone reads best against a cool, quiet ground, and stone or grass texture
 // would fight the frames. See `desktop()`.
-import { Raster, encodePpat, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
+import { Raster, encodePpat, addFinderColours } from '../../../tools/theme-author/index.js';
 import { C } from './palette.mjs';
 
 export const PARCHMENT_PPAT = 42;
@@ -27,8 +27,8 @@ function parchment() {
  * sparse grain of short, pale #99cccc wisps, one to three pixels long,
  * scattered by hand: off any grid and far apart,
  * so at 1x it reads as a still sky and the tile never shows as rows.
- * Both are exact 8-bit system palette entries, stored raw (gamma: false), as
- * Kingfisher's, Bonn's and Midnight 2027's desktops are.
+ * Both are exact 8-bit system palette entries, stored raw (gamma: false), like
+ * every first-party desktop.
  */
 const SKY = '#6699cc', WISP = '#99cccc';
 // [x, y, length]
@@ -42,27 +42,15 @@ function desktop() {
   return r;
 }
 
-function finderSwatch(fill, text) {
-  return new Raster(8, 8).fillRect(0, 0, 8, 8, fill).set(1, 1, text);
-}
-const finderCinf = (bgPatternId = 0) => encodeCinf({
-  cornerSize: 0, sideThickness: 0, tileSides: 0, patternAnchor: 0, bgPatternId,
-  bgPixel: { x: 3, y: 3 }, textPixel: { x: 1, y: 1 }, embossPixel: { x: 0, y: 0 },
-});
-
 export function build(add) {
   add('ppat', PARCHMENT_PPAT, encodePpat(parchment()), 'Parchment');
   add('ppat', 17, encodePpat(desktop(), { gamma: false }), 'Desktop Pattern');
   const ink = '#333333';
-  const finder = [
-    [-9552, 'Desktop Text Color And Background', '#ffffff', ink, 0],
-    [-9551, 'Icon View Background', C.body, ink, PARCHMENT_PPAT],
-    [-9550, 'List View Background', C.body, ink, PARCHMENT_PPAT],
-    [-9549, 'List View Sort Color', '#e3dccb', ink, 0],
-    [-9548, 'List View Divider Line', '#cccccc', ink, 0],
-  ];
-  for (const [id, name, fill, text, ppat] of finder) {
-    add('cicn', id, encodeCicn(finderSwatch(fill, text)), name);
-    add('cinf', id, finderCinf(ppat), name);
-  }
+  addFinderColours(add, {
+    desktop: ['#ffffff', ink],
+    iconView: [C.body, ink, PARCHMENT_PPAT],
+    listView: [C.body, ink, PARCHMENT_PPAT],
+    sortColumn: ['#e3dccb', ink],
+    divider: ['#cccccc', ink],
+  });
 }

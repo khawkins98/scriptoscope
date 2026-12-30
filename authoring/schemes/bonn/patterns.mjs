@@ -7,7 +7,7 @@
 //
 // Bodies are plain white: live DOM text sits on them, and the frame's
 // sandstone, skyline and river already carry the scheme (R23, design brief).
-import { Raster, encodePpat, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
+import { Raster, encodePpat, addFinderColours } from '../../../tools/theme-author/index.js';
 import { C } from './palette.mjs';
 import { ROSETTE } from './skyline.mjs';
 
@@ -39,28 +39,16 @@ function desktop() {
   return r;
 }
 
-function finderSwatch(fill, text) {
-  return new Raster(8, 8).fillRect(0, 0, 8, 8, fill).set(1, 1, text);
-}
-const finderCinf = (bgPatternId = 0) => encodeCinf({
-  cornerSize: 0, sideThickness: 0, tileSides: 0, patternAnchor: 0, bgPatternId,
-  bgPixel: { x: 3, y: 3 }, textPixel: { x: 1, y: 1 }, embossPixel: { x: 0, y: 0 },
-});
-
 export function build(add) {
   add('ppat', BODY_PPAT, encodePpat(plain(C.body)), 'Document Body');
   add('ppat', 42, encodePpat(plain(C.body)), 'Utility Pattern');
   add('ppat', 17, encodePpat(desktop(), { gamma: false }), 'Desktop Pattern');
   const ink = '#000000';
-  const finder = [
-    [-9552, 'Desktop Text Color And Background', '#ffffff', ink, 0],
-    [-9551, 'Icon View Background', C.body, ink, BODY_PPAT],
-    [-9550, 'List View Background', C.body, ink, BODY_PPAT],
-    [-9549, 'List View Sort Color', '#ffffcc', ink, 0],
-    [-9548, 'List View Divider Line', '#ffcc99', ink, 0],
-  ];
-  for (const [id, name, fill, text, ppat] of finder) {
-    add('cicn', id, encodeCicn(finderSwatch(fill, text)), name);
-    add('cinf', id, finderCinf(ppat), name);
-  }
+  addFinderColours(add, {
+    desktop: ['#ffffff', ink],
+    iconView: [C.body, ink, BODY_PPAT],
+    listView: [C.body, ink, BODY_PPAT],
+    sortColumn: ['#ffffcc', ink],
+    divider: ['#ffcc99', ink],
+  });
 }

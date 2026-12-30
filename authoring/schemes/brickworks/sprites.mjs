@@ -152,4 +152,3 @@ export const PLATE_STUD = [
   '.ollllllo.',
   '..oooooo..',
 ];
-export const PLATE_STUD_W = 10;

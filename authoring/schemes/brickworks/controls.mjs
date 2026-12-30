@@ -8,7 +8,7 @@
 // a 2px gap, repeated by cinf.tileSides, so the whole button reads as one
 // studded brick at any width. Flat plastic: base face, one
 // hi row on top, one lo column on the right, the warm outline.
-import { Raster, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
+import { Raster, addPushButtons, addCheckables } from '../../../tools/theme-author/index.js';
 import { BRICK, OUTLINE, INK } from './palette.mjs';
 import { STUD_SMALL as STUD } from './sprites.mjs';
 
@@ -27,11 +27,6 @@ function pushFace(b, { text, outline }) {
   return r;
 }
 
-const pushCinf = () => encodeCinf({
-  cornerSize: BTN.corner, sideThickness: BTN.side, tileSides: 1, patternAnchor: 0, bgPatternId: 0,
-  bgPixel: { x: 12, y: 14 }, textPixel: { x: BTN.size - 1, y: 0 }, embossPixel: { x: 0, y: 0 },
-});
-
 // Default ring: drawn 4px outside the face, after it; its corners are copied
 // 1:1, so everything inside the band is transparent. A red plate frame: an
 // outline, 2px of red (lit on the top and left) and an outline.
@@ -44,10 +39,6 @@ function ringFace(band, hi, edge) {
   for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) r.set(x, y, null);
   return r;
 }
-const ringCinf = () => encodeCinf({
-  cornerSize: 9, sideThickness: 4, tileSides: 0, patternAnchor: 0, bgPatternId: 0,
-  bgPixel: { x: 15, y: 15 }, textPixel: { x: 15, y: 15 }, embossPixel: { x: 0, y: 0 },
-});
 
 // Checkboxes and radios: id = -9504 + 12·kind + 3·value + tier.
 // A checkbox is a white 1×1 plate seen from above; a radio a yellow round
@@ -98,24 +89,19 @@ function checkable(kind, value, tier) {
   return r.sprite(4, 4, DOT, { X: ink, x: disabled ? ink : red.hi });
 }
 
-export function build(add) {
-  const Y = BRICK.yellow;
-  const faces = [
-    [-10240, 'Inactive Push Button', { hi: '#ffffff', base: '#eeeeee', lo: '#cccccc' }, { text: '#999999', outline: '#999999' }],
-    [-10239, 'Push Button', Y, { text: INK, outline: OUTLINE }],
-    [-10238, 'Pressed Push Button', { hi: Y.base, base: Y.lo, lo: Y.deep }, { text: INK, outline: OUTLINE }],
-  ];
-  for (const [id, name, b, look] of faces) {
-    add('cicn', id, encodeCicn(pushFace(b, look)), name);
-    add('cinf', id, pushCinf(), name);
-  }
-  add('cicn', -10232, encodeCicn(ringFace('#cccccc', '#eeeeee', '#999999')), 'Inactive Default Ring');
-  add('cinf', -10232, ringCinf(), 'Inactive Default Ring');
-  add('cicn', -10231, encodeCicn(ringFace(BRICK.red.base, BRICK.red.hi, OUTLINE)), 'Default Ring');
-  add('cinf', -10231, ringCinf(), 'Default Ring');
+const Y = BRICK.yellow;
+const PUSH = {
+  inactive: [{ hi: '#ffffff', base: '#eeeeee', lo: '#cccccc' }, { text: '#999999', outline: '#999999' }],
+  normal: [Y, { text: INK, outline: OUTLINE }],
+  pressed: [{ hi: Y.base, base: Y.lo, lo: Y.deep }, { text: INK, outline: OUTLINE }],
+};
 
-  const kinds = ['Checkbox', 'Radio Button'], values = ['Off', 'On', 'Mixed'], tiers = ['Disabled', 'Normal', 'Pressed'];
-  for (let kind = 0; kind < 2; kind++) for (let value = 0; value < 3; value++) for (let tier = 0; tier < 3; tier++) {
-    add('cicn', -9504 + 12 * kind + 3 * value + tier, encodeCicn(checkable(kind, value, tier)), `${tiers[tier]} ${values[value]} ${kinds[kind]}`);
-  }
+export function build(add) {
+  addPushButtons(add, {
+    face: (tier) => pushFace(...PUSH[tier]),
+    faceCinf: () => ({ cornerSize: BTN.corner, sideThickness: BTN.side, tileSides: 1, bgPixel: { x: 12, y: 14 }, textPixel: { x: BTN.size - 1, y: 0 } }),
+    ring: (tier) => (tier === 'normal' ? ringFace(BRICK.red.base, BRICK.red.hi, OUTLINE) : ringFace('#cccccc', '#eeeeee', '#999999')),
+    ringCinf: { cornerSize: 9, sideThickness: 4, bgPixel: { x: 15, y: 15 }, textPixel: { x: 15, y: 15 } },
+  });
+  addCheckables(add, checkable);
 }

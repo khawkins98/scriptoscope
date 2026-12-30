@@ -1,6 +1,5 @@
-// Castle sliders and tabs (+ tab panes). The engine geometry is the one
-// Kingfisher's parts/controls.mjs documents (and Bonn's families.mjs re-themed);
-// the art here is Castle's, hard-edged pixel work:
+// Castle sliders, tabs (+ tab panes), bevel buttons and popup pieces. Slicing rules and resource ids are in
+// tools/theme-author/control-families.js; the art is hard-edged pixel work:
 //
 //   slider track  a 5px iron rail, lit on its top row
 //   slider thumb  a heater shield (blue field, gold chevron) whose point
@@ -8,47 +7,15 @@
 //   tabs          stone merlons: square-shouldered plates, lit top row and
 //                 left column, shaded right column; the front tab is the
 //                 lighter stone and opens into the pane
-import { Raster, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
-
-// ── helpers ────────────────────────────────────────────────────────────────
-
-/** Swap x and y (horizontal art → vertical art). Hidden swatches survive. */
-function transpose(src) {
-  const out = new Raster(src.height, src.width);
-  for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) {
-    const s = (y * src.width + x) * 4, d = (x * out.width + y) * 4;
-    out.rgba.set(src.rgba.subarray(s, s + 4), d);
-  }
-  return out;
-}
-
-/** Mirror top↔bottom. */
-function flipY(src) {
-  const out = new Raster(src.width, src.height);
-  for (let y = 0; y < src.height; y++) {
-    out.rgba.set(src.rgba.subarray(y * src.width * 4, (y + 1) * src.width * 4), (src.height - 1 - y) * src.width * 4);
-  }
-  return out;
-}
-
-/** First transparent pixel in column 0 from row 1 down: a safe home for a hidden swatch. */
-function hiddenPixel(r, x = 0) {
-  for (let y = 1; y < r.height; y++) if (!r.get(x, y)) return { x, y };
-  throw new Error(`families: no transparent pixel in column ${x} for a hidden swatch`);
-}
+//   bevel buttons a dressed stone plate, pushed in when on
+//   popups        an oak plank with a gold arrow (classic only)
+import {
+  Raster, addSliders, SLIDER_THUMB, addTabs, addBevelButtons, addPopupButtons, bevelButtonFace, popupPlate, popupArrows,
+} from '../../../tools/theme-author/index.js';
+import { C } from './palette.mjs';
 
 // ── 1. Sliders ─────────────────────────────────────────────────────────────
-// docs/spec/engine/slider.md (CDEF 3), src/engine/tables/slider.ts.
-//   base −10144 horizontal / −10128 vertical; group g = 0 points down/right,
-//   1 up/left, 2 non-directional; gb = base + 6g.
-//   gb+0/1/2 track cicn + same-id cinf (inactive / normal / pressed),
-//   gb+3 thumb strip, gb+4/5 tick (inactive / normal; groups 0–1 only).
-// Track: caps of k = cinf byte 0 copied 1:1, the middle is ONE source column
-// stretched, so the rail may vary down (its rows) but never along it.
-// Thumb: 4 cells of 16 rows stacked (0 inactive, 1 normal, 2 pressed,
-// 3 ghost), copied 1:1, masked, over the track. Hard edges need no underlay:
-// the mask is the shape. The web erases the control area to white first (R23).
-const SLIDER = { k: 2, trackH: 5, thumbW: 15, cell: 16, band: 16 };
+const SLIDER = { k: 2, trackH: 5, thumbW: SLIDER_THUMB.width, cell: SLIDER_THUMB.cell };
 
 const RAIL = {
   normal: ['#333333', '#666666', '#444444', '#444444', '#333333'],
@@ -130,56 +97,10 @@ function bossCell(cell) {
   return r;
 }
 
-function thumbStrip(kind, flip) {
-  const strip = new Raster(SLIDER.thumbW, SLIDER.cell * 4);
-  for (let cell = 0; cell < 4; cell++) {
-    const one = kind === 'boss' ? bossCell(cell) : shieldCell(cell);
-    strip.blit(flip ? flipY(one) : one, 0, cell * SLIDER.cell);
-  }
-  return strip;
-}
-
-// cinf: byte 0 = cap k (and the thumb inset), byte 2 = 0 one middle column, byte 3 = 0 start-anchored.
-const trackCinf = () => encodeCinf({ cornerSize: SLIDER.k, sideThickness: SLIDER.trackH, tileSides: 0, patternAnchor: 0 });
-
-function buildSliders(add) {
-  const tiers = [['inactive', 'Inactive '], ['normal', ''], ['pressed', 'Pressed ']];
-  const groups = [
-    { g: 0, h: 'Down Pointing', v: 'Right Pointing', kind: 'shield', flip: false },
-    { g: 1, h: 'Up Pointing', v: 'Left Pointing', kind: 'shield', flip: true },
-    { g: 2, h: 'Non-Directional Horizontal', v: 'Non-Directional Vertical', kind: 'boss', flip: false },
-  ];
-  for (const [base, axis] of [[-10144, 'h'], [-10128, 'v']]) {
-    const orient = (r) => (axis === 'v' ? transpose(r) : r);
-    for (const grp of groups) {
-      const gb = base + 6 * grp.g, label = grp[axis];
-      tiers.forEach(([tier, prefix], t) => {
-        add('cicn', gb + t, encodeCicn(orient(trackArt(tier))), `${prefix}${label} Slider Track`);
-        add('cinf', gb + t, trackCinf(), `${prefix}${label} Slider Track`);
-      });
-      add('cicn', gb + 3, encodeCicn(orient(thumbStrip(grp.kind, grp.flip))), `${label} Slider Thumbs`);
-      if (grp.g === 2) continue;
-      for (const [color, prefix, off] of [['#999999', 'Inactive ', 4], ['#333333', '', 5]]) {
-        add('cicn', gb + off, encodeCicn(orient(new Raster(1, 4).fillRect(0, 0, 1, 4, color))), `${prefix}${label} Slider Tick`);
-      }
-    }
-  }
-}
-
 // ── 2. Tabs and tab panes ──────────────────────────────────────────────────
-// docs/spec/engine/tab.md (CDEF 8): small −9976 + state, large −9984 + state;
-// state 0 disabled, 1 normal, 2 pressed, +3 when selected. Each needs a
-// same-id cinf. Body: the left and right c columns are copied 1:1 at full
-// height; the top and bottom s rows are ONE middle column repeated; the
-// centre is one colour sampled at bgPixel. So the merlon's lit top row and
-// shaded sides are fine, and the face between them is flat. The web picks a
-// black or white label by the face's luminance; every face here is light
-// enough for black.
-const TAB = {
-  small: { base: -9976, c: 6, s: 6, rear: 21, front: 22, name: 'SSF' },
-  large: { base: -9984, c: 7, s: 7, rear: 23, front: 24, name: 'LSF' },
-};
-
+// Only the side columns are copied whole; the face between them is flat, so the
+// merlon's lit top row and shaded sides work and nothing finer would. Every
+// face is light enough for the web to pick a black label.
 function merlonTab(size, look) {
   const { c } = size, w = 2 * c + 1, h = look.front ? size.front : size.rear;
   const r = new Raster(w, h);
@@ -200,41 +121,50 @@ function merlonTab(size, look) {
   return { art: r, text: t };
 }
 
-function buildTabs(add) {
-  const looks = (front) => [
-    { tag: 'Disabled', face: '#cccccc', hi: '#dddddd', lo: '#bbbbbb', edge: '#999999', text: '#999999' },
-    { tag: '', face: front ? '#aaaaaa' : '#999999', hi: '#cccccc', lo: '#777777', edge: '#333333', joint: '#888888', text: '#333333' },
-    { tag: 'Pressed', face: front ? '#999999' : '#888888', hi: '#777777', lo: '#aaaaaa', edge: '#333333', text: '#333333' },
-  ];
-  for (const size of Object.values(TAB)) {
-    for (const front of [false, true]) {
-      looks(front).forEach((look, state) => {
-        const id = size.base + state + (front ? 3 : 0);
-        const { art, text } = merlonTab(size, { ...look, front });
-        const name = `${size.name} ${look.tag ? `${look.tag} ` : ''}${front ? 'Front' : 'Rear'} Tab`;
-        add('cicn', id, encodeCicn(art), name);
-        add('cinf', id, encodeCinf({
-          cornerSize: size.c, sideThickness: size.s, tileSides: 0, patternAnchor: 0, bgPatternId: 0,
-          bgPixel: { x: size.c, y: size.s }, textPixel: text, embossPixel: { x: 0, y: 0 },
-        }), name);
-      });
-    }
-    // Tab pane (classic only; the web draws panels with CSS): a stone-rimmed
-    // parchment panel. Labels sample (6,6), the fill (4,4) (corpus layout).
-    const paneBase = size.base + 6;
-    for (const [off, tag, edge, text] of [[0, 'Inactive ', '#999999', '#999999'], [1, 'Active ', '#333333', '#333333']]) {
-      const pane = new Raster(13, 13).fillRect(1, 0, 11, 13, edge).fillRect(0, 1, 13, 11, edge)
-        .fillRect(1, 1, 11, 11, '#ffffcc').hline(1, 1, 11, '#ffffff').set(6, 6, text);
-      add('cicn', paneBase + off, encodeCicn(pane), `${size.name} ${tag}Tab Pane`);
-      add('cinf', paneBase + off, encodeCinf({
-        cornerSize: 4, sideThickness: 4, bgPixel: { x: 4, y: 4 }, textPixel: { x: 6, y: 6 }, embossPixel: { x: 0, y: 0 },
-      }), `${size.name} ${tag}Tab Pane`);
-    }
-  }
-  void hiddenPixel;
+/** Tab looks by tier; the front tab is the selected one. */
+const tabLooks = (front) => ({
+  inactive: { face: '#cccccc', hi: '#dddddd', lo: '#bbbbbb', edge: '#999999', text: '#999999' },
+  normal: { face: front ? '#aaaaaa' : '#999999', hi: '#cccccc', lo: '#777777', edge: '#333333', joint: '#888888', text: '#333333' },
+  pressed: { face: front ? '#999999' : '#888888', hi: '#777777', lo: '#aaaaaa', edge: '#333333', text: '#333333' },
+});
+
+/** Tab pane edge, label colours by state. */
+const PANE = { inactive: ['#999999', '#999999'], active: ['#333333', '#333333'] };
+function tabPane(state) {
+  const [edge, text] = PANE[state];
+  return new Raster(13, 13).fillRect(1, 0, 11, 13, edge).fillRect(0, 1, 13, 11, edge)
+    .fillRect(1, 1, 11, 11, '#ffffcc').hline(1, 1, 11, '#ffffff').set(6, 6, text);
 }
 
+// ── 3. Bevel buttons: a dressed stone plate; "on" is the plate pushed in ────
+const STONE = C.active, QUIET = C.inactive, OAK = C.wood;
+const BEVEL = {
+  on: {
+    pressed: { face: '#777777', hi: STONE.outline, lo: STONE.plate, outline: STONE.outline, text: '#ffffff' },
+    normal: { face: STONE.stone[1], hi: STONE.mortar, lo: STONE.plateHi, outline: STONE.outline, text: '#000000' },
+    inactive: { face: QUIET.plate, hi: QUIET.plateLo, lo: QUIET.plateHi, outline: QUIET.outline, text: QUIET.outline },
+  },
+  off: {
+    pressed: { face: STONE.stone[0], hi: STONE.mortar, lo: STONE.plateHi, outline: STONE.outline, text: '#000000' },
+    normal: { face: STONE.plate, hi: STONE.plateHi, lo: STONE.plateLo, outline: STONE.outline, text: '#000000' },
+    inactive: { face: '#cccccc', hi: QUIET.plateHi, lo: QUIET.plate, outline: QUIET.plateLo, text: QUIET.plateLo },
+  },
+};
+
+// ── 4. Popup menu buttons: an oak plank with a gold arrow (classic only) ────
+const POPUP = {
+  inactive: { face: OAK.disabledFace, hi: OAK.disabledGrain, lo: OAK.disabledLo, outline: OAK.disabledEdge, text: OAK.disabledText, glyph: OAK.disabledText },
+  normal: { face: OAK.face, hi: OAK.grain, lo: OAK.lo, outline: OAK.edge, text: OAK.text, glyph: STONE.gold },
+  pressed: { face: OAK.pressedFace, hi: OAK.pressedGrain, lo: '#330000', outline: OAK.edge, text: OAK.pressedText, glyph: STONE.gold },
+};
+
 export function build(add) {
-  buildSliders(add);
-  buildTabs(add);
+  addSliders(add, {
+    cap: SLIDER.k, trackHeight: SLIDER.trackH, track: trackArt,
+    thumb: (kind, cell) => (kind === 'round' ? bossCell(cell) : shieldCell(cell)),
+    tick: (tier) => (tier === 'inactive' ? '#999999' : '#333333'),
+  });
+  addTabs(add, { face: (size, tier, front) => merlonTab(size, { ...tabLooks(front)[tier], front }), pane: tabPane });
+  addBevelButtons(add, { side: 2, face: (size, on, tier) => bevelButtonFace(size, BEVEL[on ? 'on' : 'off'][tier], 2) });
+  addPopupButtons(add, { piece: (part, width, tier) => popupPlate(part, width, POPUP[tier], 2), glyph: (w, h, tier) => popupArrows(w, h, POPUP[tier].glyph) });
 }

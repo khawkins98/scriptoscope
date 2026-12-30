@@ -27,60 +27,26 @@
 //   widgets.mjs     close / zoom / collapse art and the pressed strip
 //   controls.mjs    push buttons, default ring, checkboxes, radios
 //   scrollbars.mjs  scroll bars, barrel thumbs, ghosts, little arrows
-//   families.mjs    sliders (shield thumbs) and merlon tabs + panes
+//   families.mjs    sliders (shield thumbs), merlon tabs + panes, bevel buttons, popups
 //   progress.mjs    progress bar + fringe barber pole, list headers, disclosure, portcullis grow box
 //   menus.mjs       menu bar and menus (classic only), the scheme icon
 //   patterns.mjs    parchment body (every window type), the sky desktop, Finder colours
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds
-import { encodeCicn, encodeWnd, encodeColr, encodeVers } from '../../../tools/theme-author/index.js';
+import { assembleScheme } from '../../../tools/theme-author/index.js';
 import { windowTypes, paintFrame } from './frames.mjs';
-import { stripLayout } from '../../../tools/theme-author/index.js';
 import { pressedStrip } from './widgets.mjs';
-
-const PARTS = ['controls', 'scrollbars', 'families', 'progress', 'menus', 'patterns', 'classic'];
+import * as controls from './controls.mjs';
+import * as scrollbars from './scrollbars.mjs';
+import * as families from './families.mjs';
+import * as progress from './progress.mjs';
+import * as menus from './menus.mjs';
+import * as patterns from './patterns.mjs';
+import * as classic from './classic.mjs';
 
 export async function buildScheme() {
-  const resources = [];
-  const owner = new Map();
-  const addFrom = (file) => (type, id, data, name) => {
-    const key = `${type}:${id}`;
-    if (owner.has(key)) throw new Error(`${type} ${id} is added by both ${owner.get(key)} and ${file}`);
-    owner.set(key, file);
-    resources.push({ type, id, data, ...(name ? { name } : {}) });
-  };
-  const add = addFrom('scheme.mjs');
-
-  add('vers', 1, encodeVers({ major: 0, minor: 2, short: '0.2', long: '0.2 Castle (Scriptoscope authoring)' }));
-  add('Colr', 129, encodeColr());
-
-  const types = windowTypes();
-  let activeDoc = null, activeUtil = null;
-  for (const t of types) {
-    const active = paintFrame(t, 'active');
-    if (t.id === -14336) activeDoc = { frame: active, layout: t.layout };
-    if (t.id === -14304) activeUtil = { frame: active, layout: t.layout };
-    add('wnd#', t.id, encodeWnd(t.layout.wnd), t.name);
-    add('cicn', t.id, encodeCicn(paintFrame(t, 'inactive')), `Inactive ${t.name}`);
-    add('cicn', t.id + 1, encodeCicn(active), `Active ${t.name}`);
-  }
-
-  // Pressed widgets (R24): one strip laid out close | zoom | collapse from the
-  // document window's rects. The web reads it for every window; the utility
-  // window has a close box only, at the same 14px, so its close piece is the
-  // same x = 0 column.
-  const strip = stripLayout(activeDoc.layout);
-  add('cicn', -14330, encodeCicn(pressedStrip(strip, activeDoc.frame)), 'Pressed Widgets');
-  // Classic reads -14298 for utility windows (altWidgets), at offsets summed
-  // from the utility's own rects, so lay it out from the utility window and
-  // build it from that frame's pixels (its close box sits on a narrower tower).
-  add('cicn', -14298, encodeCicn(pressedStrip(stripLayout(activeUtil.layout), activeUtil.frame)), 'Pressed Utility Window Widgets');
-
-  // CASTLE_PARTS=controls,scrollbars builds only some families while you work on one.
-  const only = process.env.CASTLE_PARTS?.split(',');
-  for (const part of PARTS) {
-    if (only && !only.includes(part)) continue;
-    const mod = await import(`./${part}.mjs`);
-    mod.build(addFrom(`${part}.mjs`));
-  }
-  return { resources };
+  return assembleScheme({
+    name: 'Castle', version: { major: 0, minor: 2 },
+    windows: windowTypes(), paintFrame, pressedStrip,
+    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'patterns.mjs': patterns, 'classic.mjs': classic },
+  });
 }

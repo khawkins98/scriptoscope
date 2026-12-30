@@ -1,5 +1,5 @@
 // Scriptoscope Reference: enamel bezel, paper controls, one six-tile maker mark.
-import { Raster, encodeCicn, encodeCinf, encodeColr, encodeVers } from '../../../tools/theme-author/index.js';
+import { Raster, encodeColr, encodeVers, resourceCollector, addPushButtons, addCheckables } from '../../../tools/theme-author/index.js';
 import { C } from './palette.mjs';
 
 // ── Push buttons ──────────────────────────────────────────────────────────
@@ -20,18 +20,6 @@ function pushFace({ face, edge, text, top, bottom }) {
   return r;
 }
 
-const pushCinf = () =>
-  encodeCinf({
-    cornerSize: BUTTON.corner,
-    sideThickness: BUTTON.side,
-    tileSides: 0,
-    patternAnchor: 0,
-    bgPatternId: 0,
-    bgPixel: { x: 10, y: 10 },
-    textPixel: { x: 9, y: 10 },
-    embossPixel: { x: 0, y: 0 },
-  });
-
 // A square brass dash ring surrounds the face without painting over it.
 // Its 6px middle bands contain two 3px periods; tileSides repeats both axes.
 function ringFace(color) {
@@ -44,18 +32,6 @@ function ringFace(color) {
   }
   return r;
 }
-
-const ringCinf = () =>
-  encodeCinf({
-    cornerSize: 9,
-    sideThickness: 4,
-    tileSides: 1,
-    patternAnchor: 0,
-    bgPatternId: 0,
-    bgPixel: { x: 12, y: 12 },
-    textPixel: { x: 12, y: 12 },
-    embossPixel: { x: 0, y: 0 },
-  });
 
 // ── Checkboxes and radio buttons ──────────────────────────────────────────
 // id = -9504 + 12·kind + 3·value + tier
@@ -124,67 +100,35 @@ function checkable(kind, value, tier) {
 }
 
 // ── Assemble ──────────────────────────────────────────────────────────────
+const PUSH = {
+  inactive: { face: C.paper, edge: C.shade, text: C.textOff, top: C.paper, bottom: C.paper },
+  normal: { face: C.paper, edge: C.ink, text: C.text, top: C.white, bottom: C.shade },
+  pressed: { face: C.enamel, edge: C.ink, text: C.paper, top: C.enamelHi, bottom: C.black },
+};
+
 export async function buildScheme() {
-  const resources = [];
-  const add = (type, id, data, name) => resources.push({ type, id, data, ...(name ? { name } : {}) });
+  // Each resource remembers which file added it, so a clash names both files.
+  const { resources, addFrom } = resourceCollector();
+  const add = addFrom('scheme.mjs');
 
   add('vers', 1, encodeVers({ major: 1, minor: 0, short: '1.0', long: '1.0 Scriptoscope Reference' }));
   add('Colr', 129, encodeColr());
+  addPushButtons(add, {
+    face: (tier) => pushFace(PUSH[tier]),
+    faceCinf: () => ({
+      cornerSize: BUTTON.corner,
+      sideThickness: BUTTON.side,
+      bgPixel: { x: 10, y: 10 },
+      textPixel: { x: 9, y: 10 },
+    }),
+    ring: (tier) => ringFace(tier === 'normal' ? C.accent : C.shade),
+    ringCinf: { cornerSize: 9, sideThickness: 4, tileSides: 1, bgPixel: { x: 12, y: 12 }, textPixel: { x: 12, y: 12 } },
+  });
+  addCheckables(add, checkable);
 
-  const faces = [
-    [
-      -10240,
-      'Inactive Push Button',
-      { face: C.paper, edge: C.shade, text: C.textOff, top: C.paper, bottom: C.paper },
-    ],
-    [-10239, 'Push Button', { face: C.paper, edge: C.ink, text: C.text, top: C.white, bottom: C.shade }],
-    [
-      -10238,
-      'Pressed Push Button',
-      { face: C.enamel, edge: C.ink, text: C.paper, top: C.enamelHi, bottom: C.black },
-    ],
-  ];
-  for (const [id, name, look] of faces) {
-    add('cicn', id, encodeCicn(pushFace(look)), name);
-    add('cinf', id, pushCinf(), name);
-  }
-  add('cicn', -10232, encodeCicn(ringFace(C.shade)), 'Inactive Default Ring');
-  add('cinf', -10232, ringCinf(), 'Inactive Default Ring');
-  add('cicn', -10231, encodeCicn(ringFace(C.accent)), 'Default Ring');
-  add('cinf', -10231, ringCinf(), 'Default Ring');
-
-  const kinds = ['Checkbox', 'Radio Button'],
-    values = ['Off', 'On', 'Mixed'],
-    tiers = ['Disabled', 'Normal', 'Pressed'];
-  for (let kind = 0; kind < 2; kind++)
-    for (let value = 0; value < 3; value++)
-      for (let tier = 0; tier < 3; tier++) {
-        add(
-          'cicn',
-          -9504 + 12 * kind + 3 * value + tier,
-          encodeCicn(checkable(kind, value, tier)),
-          `${tiers[tier]} ${values[value]} ${kinds[kind]}`,
-        );
-      }
-
-  // Window frames and control families (parts/*.mjs). Each exports `build(add, { C })`; they
-  // load in name order.
-  // Each resource remembers which file added it, so a clash names both files.
-  const owner = new Map(resources.map((r) => [`${r.type}:${r.id}`, 'scheme.mjs']));
-  for (const { file, module } of await loadParts()) {
-    module.build(
-      (type, id, data, name) => {
-        const key = `${type}:${id}`;
-        if (owner.has(key))
-          throw new Error(
-            `${type} ${id} is added by both ${owner.get(key)} and parts/${file}; each id belongs to one family`,
-          );
-        owner.set(key, `parts/${file}`);
-        add(type, id, data, name);
-      },
-      { C },
-    );
-  }
+  // Window frames and control families (parts/*.mjs). Each exports
+  // `build(add, { C })`; they load in name order.
+  for (const { file, module } of await loadParts()) module.build(addFrom(`parts/${file}`), { C });
   return { resources };
 }
 

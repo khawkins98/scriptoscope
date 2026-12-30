@@ -33,7 +33,7 @@
 import { Raster, frameLayout } from '../../../tools/theme-author/index.js';
 import { pal, SCHEME_COLOURS, BODY } from './palette.mjs';
 import { drawWidget, WIDGET } from './widgets.mjs';
-import { TOP_STUD, PLATE_STUD, PLATE_STUD_W, WHEEL } from './sprites.mjs';
+import { TOP_STUD, PLATE_STUD, WHEEL } from './sprites.mjs';
 import { CORNER_L, CORNER_L_Y } from './concept-pieces.mjs';
 
 const RUN = 18;        // one bar tile: a back-row and a front-row stud

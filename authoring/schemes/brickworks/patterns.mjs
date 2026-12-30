@@ -15,7 +15,7 @@
 // with one stud per 16×16 tile, drawn only as a lit upper-left rim and a
 // shaded lower-right rim, each one cube step off the plate, so it reads as
 // texture behind icons and windows rather than as a grid.
-import { Raster, encodePpat, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
+import { Raster, encodePpat, addFinderColours } from '../../../tools/theme-author/index.js';
 import { BODY, UTIL_BODY } from './palette.mjs';
 
 export const BASEPLATE_PPAT = 128;
@@ -23,7 +23,7 @@ export const BASEPLATE_PPAT = 128;
 const plain = (fill, N = 8) => new Raster(N, N).fillRect(0, 0, N, N, fill);
 
 // Desktop colours: exact 8-bit system palette entries, stored raw
-// (gamma: false), as Kingfisher's, Bonn's and Midnight 2027's desktops are.
+// (gamma: false), like every first-party desktop.
 const PLATE = { face: '#669966', rim: '#99cc99', shade: '#336633' };
 const STUD = [
   '.lll.',
@@ -39,28 +39,16 @@ function desktop() {
   return plain(PLATE.face, N).sprite(5, 5, STUD, { l: PLATE.rim, s: PLATE.shade });
 }
 
-function finderSwatch(fill, text) {
-  return new Raster(8, 8).fillRect(0, 0, 8, 8, fill).set(1, 1, text);
-}
-const finderCinf = (bgPatternId = 0) => encodeCinf({
-  cornerSize: 0, sideThickness: 0, tileSides: 0, patternAnchor: 0, bgPatternId,
-  bgPixel: { x: 3, y: 3 }, textPixel: { x: 1, y: 1 }, embossPixel: { x: 0, y: 0 },
-});
-
 export function build(add) {
   add('ppat', BASEPLATE_PPAT, encodePpat(plain(BODY)), 'Baseplate Body');
   add('ppat', 42, encodePpat(plain(UTIL_BODY)), 'Utility Pattern');
   add('ppat', 17, encodePpat(desktop(), { gamma: false }), 'Desktop Pattern');
   const ink = '#330000';
-  const finder = [
-    [-9552, 'Desktop Text Color And Background', '#ffffff', ink, 0],
-    [-9551, 'Icon View Background', BODY, ink, BASEPLATE_PPAT],
-    [-9550, 'List View Background', BODY, ink, BASEPLATE_PPAT],
-    [-9549, 'List View Sort Color', '#cccccc', ink, 0],
-    [-9548, 'List View Divider Line', '#999999', ink, 0],
-  ];
-  for (const [id, name, fill, text, ppat] of finder) {
-    add('cicn', id, encodeCicn(finderSwatch(fill, text)), name);
-    add('cinf', id, finderCinf(ppat), name);
-  }
+  addFinderColours(add, {
+    desktop: ['#ffffff', ink],
+    iconView: [BODY, ink, BASEPLATE_PPAT],
+    listView: [BODY, ink, BASEPLATE_PPAT],
+    sortColumn: ['#cccccc', ink],
+    divider: ['#999999', ink],
+  });
 }

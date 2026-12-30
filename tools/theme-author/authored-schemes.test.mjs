@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { checkScheme } from './check-scheme.js';
 import { writeResourceFork } from './resource-fork-writer.js';
 import { writeMacBinary, schemeFileName } from './macbinary.js';
+import { pickerIconFork } from './picker-icon.js';
 import { SYSTEM_PALETTE_256 } from './encode-icons.js';
 import { convertChrome, convertIcons } from '../theme-loader/convert.js';
 import { parseResourceFork } from '../theme-loader/resource-fork.js';
@@ -16,13 +17,29 @@ import { decodeWnd } from '../theme-loader/decoders/wnd.js';
 
 const root = new URL('../../authoring/schemes/', import.meta.url);
 const systemColours = new Set(SYSTEM_PALETTE_256.map((c) => c.join()));
+const REFERENCE = 'scriptoscope';
 const slugs = readdirSync(root, { withFileTypes: true })
   .filter((e) => e.isDirectory() && existsSync(new URL(`${e.name}/scheme.mjs`, root)))
   .map((e) => e.name).sort();
 
 test('shared contracts include the Scriptoscope reference implementation', () => {
-  assert.ok(slugs.includes('scriptoscope'), 'missing Scriptoscope reference implementation');
+  assert.ok(slugs.includes(REFERENCE), 'missing Scriptoscope reference implementation');
 });
+
+const { resources: reference } = await (await import(new URL(`${REFERENCE}/scheme.mjs`, root).href)).buildScheme();
+
+/** The cells of one wnd# edge as { code, w }. */
+const cellsOf = (side) => side.slice(1).map((e, i) => ({ code: e.part, w: e.border - side[i].border }));
+// Codes that grow, are skipped or are the plate itself; every other cell keeps its width (frameLayout's fixedTop).
+const GIVES_WAY = new Set([0, 5, 8, 11, 12, 13, 14, 15, 16, 17, 18]);
+const fixedWidth = (side) => cellsOf(side).filter((c) => !GIVES_WAY.has(c.code)).reduce((n, c) => n + c.w, 0);
+
+// How much title room each window type must leave (docs/authoring-exotic-frames.md R6):
+// the widest a window may need to be before it shows a 90px title.
+const TITLE_PX = 90;
+const TITLE_ROOM = [[-14336, 'document', 360], [-14324, 'movable modal', 260], [-14322, 'movable alert', 260], [-14304, 'utility', 210]];
+// A window this narrow must still draw a whole bottom edge.
+const NARROW = 170;
 
 for (const slug of slugs) {
   test(`${slug}: shared authoring contracts`, async (t) => {
@@ -49,6 +66,42 @@ for (const slug of slugs) {
         return right - left;
       });
       assert.equal(decodeCicn(find('cicn', -14330).data).width, widths.reduce((a, b) => a + b, 0));
+    });
+
+    await t.test('the utility pressed strip matches the utility window\'s own widgets', () => {
+      const rects = decodeWnd(find('wnd#', -14304).data).rectangles;
+      const widths = [1, 2, 3].map((part) => { const { left, right } = rects.find((r) => r.part === part).rect; return right - left; });
+      assert.ok(widths[0] > 0, 'close widget');
+      // The reference shows all three; the picture schemes save the room for the title.
+      if (slug !== REFERENCE) assert.deepEqual(widths.slice(1), [0, 0], 'no zoom or collapse');
+      assert.equal(decodeCicn(find('cicn', -14298).data).width, widths.reduce((a, b) => a + b, 0));
+    });
+
+    await t.test('a short title still shows in a modest window', () => {
+      for (const [id, name, limit] of TITLE_ROOM) {
+        const needs = fixedWidth(decodeWnd(find('wnd#', id).data).topSide) + TITLE_PX;
+        assert.ok(needs <= limit, `${name}: a ${TITLE_PX}px title needs a ${needs}px window; the limit is ${limit}px`);
+      }
+    });
+
+    await t.test('the bottom edge fits a narrow window', () => {
+      for (const { type, id, data } of resources) {
+        if (type !== 'wnd#') continue;
+        const fixed = fixedWidth(decodeWnd(data).bottomSide);
+        assert.ok(fixed <= NARROW, `wnd# ${id}: ${fixed}px of fixed bottom cells; skip spare template width with a code-0 cell instead`);
+      }
+    });
+
+    await t.test('themes every control face the reference scheme themes', () => {
+      const missing = reference.filter((r) => (r.type === 'cicn' || r.type === 'cinf') && !find(r.type, r.id));
+      assert.deepEqual(missing.map((r) => `${r.type} ${r.id} ${r.name ?? ''}`), []);
+    });
+
+    await t.test('the picker icon stands alone in a small fork', () => {
+      const icon = pickerIconFork(fork);
+      assert.ok(icon.length < 4096, `${icon.length} bytes`);
+      const planes = (bytes) => convertIcons(bytes, { ids: [-16455] }).assets.map((a) => [a.path, Buffer.from(a.rgba).toString('hex')]);
+      assert.deepEqual(planes(icon), planes(fork));
     });
 
     await t.test('picker icon planes are masked and desktop pixels use the system palette', () => {

@@ -2,18 +2,12 @@
 // groove, the arrows are sandstone plates with whole-pixel red
 // arrowheads (red stays small: it is the title's colour), and the thumb is a
 // sandstone block with three carved grip dots. Pressed arrows sink to the
-// shade colour. Structure from Castle's scrollbars.mjs (same engine rules,
-// new art).
+// shade colour.
 //
-// The engine rules are the ones Kingfisher's parts/scrollbars.mjs documents
-// (docs/spec/engine/scrollbar.md): one TRACK cicn per tier holds both arrows
-// and a 3px track source whose middle is stretched, so the track may only vary
-// ACROSS the bar (no joints along it); every image is
-// opaque; the pressed track's middle equals the normal one; thumbs are copied
-// 1:1 and must be opaque with the track painted into their sides.
-import { Raster, encodeCicn } from '../../../tools/theme-author/index.js';
+// Slicing rules and resource ids: addScrollbars (tools/theme-author/control-families.js).
+// The track may only vary ACROSS the bar.
+import { Raster, barRaster, scrollTracks, addScrollbars, roundRectMask, paintBevel } from '../../../tools/theme-author/index.js';
 import { C } from './palette.mjs';
-import { roundRect, bevel } from './pixels.mjs';
 
 const A = C.active;
 const SB = {
@@ -29,17 +23,6 @@ const SB = {
   thumbEdge: A.outline, grip: A.mortar, gripPressed: A.outline,
   inactive: { line: '#999999', channel: (u) => (u === 1 ? '#cccccc' : '#eeeeee') },
 };
-
-/** A raster addressed as (u across the bar, v along it). */
-function barRaster(horizontal, cross, along) {
-  const r = horizontal ? new Raster(along, cross) : new Raster(cross, along);
-  const box = (u, v, w, h) => (horizontal ? [v, u, h, w] : [u, v, w, h]);
-  return {
-    r,
-    fill: (u, v, w, h, c) => r.fillRect(...box(u, v, w, h), c),
-    round: (u, v, w, h, rad, c, opts) => r.fillRoundRectSmooth(...box(u, v, w, h), rad, c, opts),
-  };
-}
 
 function paintTrack(b, cross, along, look = SB) {
   for (let u = 0; u < cross; u++) b.fill(u, 0, 1, along, u === 0 ? look.line : look.channel(u, cross));
@@ -77,26 +60,6 @@ function paintArrow(b, t, v0, d, end, cap, dir, look) {
   arrowhead(b, (t >> 1), faceV0 + 1, faceV1 - 1, dir, t >= 14 ? 3 : 2, ink);
 }
 
-function trackImage(horizontal, t, look, double) {
-  const d = t - 1, cells = double ? 2 : 1, mid = 3;
-  const along = 2 * cells * d + mid;
-  const b = barRaster(horizontal, t, along);
-  paintTrack(b, t, along);
-  const dirs = double ? [-1, 1] : [-1];
-  dirs.forEach((dir, i) => paintArrow(b, t, i * d, d, 'low', false, dir, look));
-  const highDirs = double ? [-1, 1] : [1];
-  highDirs.forEach((dir, i) => paintArrow(b, t, along - (cells - i) * d, d, 'high', i === cells - 1, dir, look));
-  return b.r;
-}
-
-function inactiveImage(horizontal, t) {
-  const along = 2 * (t - 1) + 3;
-  const b = barRaster(horizontal, t, along);
-  paintTrack(b, t, along, SB.inactive);
-  b.fill(0, along - 1, t, 1, SB.inactive.line);
-  return b.r;
-}
-
 /** Sandstone thumb with three carved grip dots; opaque, with the track painted into its sides. */
 function thumbImage(horizontal, t, pressed, ghost = false) {
   const small = t <= 11;
@@ -107,8 +70,8 @@ function thumbImage(horizontal, t, pressed, ghost = false) {
   const w = t - 3, h = along - 2;
   const block = new Raster(w, h);
   const [face, hi, lo] = pressed ? [SB.thumbPressed, SB.thumbPressedHi, SB.thumbPressedLo] : [SB.thumb, SB.thumbHi, SB.thumbLo];
-  if (ghost) bevel(block, 0, 0, w, h, roundRect(w, h, 3), { outline: SB.thumbEdge, hi: null, lo: null, face: null });
-  else bevel(block, 0, 0, w, h, roundRect(w, h, 3), { outline: SB.thumbEdge, hi, lo, face });
+  if (ghost) paintBevel(block, 0, 0, w, h, roundRectMask(w, h, 3), { outline: SB.thumbEdge, hi: null, lo: null, face: null });
+  else paintBevel(block, 0, 0, w, h, roundRectMask(w, h, 3), { outline: SB.thumbEdge, hi, lo, face });
   for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { const c = block.get(u, v); if (c) b.fill(2 + u, 1 + v, 1, 1, c); }
   if (!ghost) {
     const cu = 2 + (w >> 1), cv = 1 + (h >> 1);
@@ -131,7 +94,7 @@ function littleArrows(look, part = 'both') {
     const h = y1 - y0;
     const [face, hi, lo] = isPressed ? [SB.pressedFace, SB.pressedHi, SB.pressedLo]
       : inactive ? ['#eeeeee', '#ffffff', '#dddddd'] : [SB.face, SB.faceHi, SB.faceLo];
-    bevel(r, 0, y0, W, h, roundRect(W, h, 3, corners), { outline: edge, hi, lo, face });
+    paintBevel(r, 0, y0, W, h, roundRectMask(W, h, 3, corners), { outline: edge, hi, lo, face });
     const ink = isPressed ? SB.pressedArrow : inactive ? '#bbbbbb' : SB.arrow;
     const rows = 3, top = y0 + ((h - rows) >> 1);
     for (let i = 0; i < rows; i++) {
@@ -145,29 +108,7 @@ function littleArrows(look, part = 'both') {
 }
 
 export function build(add) {
-  const orient = [['Horizontal', true, -8288], ['Vertical', false, -8280]];
-  for (const [label, horizontal, base] of orient) {
-    for (const [size, t, off, dbl] of [['', 16, 0, 4], ['Small ', 11, 18, 22]]) {
-      add('cicn', base + off, encodeCicn(inactiveImage(horizontal, t)), `Inactive ${size}${label} Scroll Bar`);
-      for (const [tier, look, what] of [[1, 'off', 'Nothing To Scroll'], [2, 'normal', ''], [3, 'pressed', 'Pressed']]) {
-        const name = (pre) => `${what ? `${what} ` : ''}${size}${pre}${label} Scroll Bar`;
-        add('cicn', base + off + tier, encodeCicn(trackImage(horizontal, t, look, false)), name(''));
-        add('cicn', base + dbl + tier, encodeCicn(trackImage(horizontal, t, look, true)), name('Double-Headed '));
-      }
-    }
-  }
-  for (const [id, horizontal, pressed] of [[-10208, false, false], [-10207, false, true], [-10206, true, false], [-10205, true, true]]) {
-    const label = `${pressed ? 'Pressed ' : ''}${horizontal ? 'Horizontal' : 'Vertical'} Thumb`;
-    add('cicn', id, encodeCicn(thumbImage(horizontal, 16, pressed)), label);
-    add('cicn', id + 1956, encodeCicn(thumbImage(horizontal, 11, pressed)), `Small ${label}`);
-  }
-  for (const [id, horizontal] of [[-8272, false], [-8271, true]]) {
-    const label = `${horizontal ? 'Horizontal' : 'Vertical'} Ghost Thumb`;
-    add('cicn', id, encodeCicn(thumbImage(horizontal, 16, false, true)), label);
-    add('cicn', id + 18, encodeCicn(thumbImage(horizontal, 11, false, true)), `Small ${label}`);
-  }
-  add('cicn', -10048, encodeCicn(littleArrows('inactive')), 'Inactive Little Arrows');
-  add('cicn', -10047, encodeCicn(littleArrows('normal')), 'Little Arrows');
-  add('cicn', -10046, encodeCicn(littleArrows('pressed', 'up')), 'Pressed Up Little Arrow');
-  add('cicn', -10045, encodeCicn(littleArrows('pressed', 'down')), 'Pressed Down Little Arrow');
+  addScrollbars(add, {
+    tracks: scrollTracks({ paintTrack, paintArrow, inactive: SB.inactive }), thumb: thumbImage, littleArrows,
+  });
 }

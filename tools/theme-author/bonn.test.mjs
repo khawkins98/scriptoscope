@@ -18,13 +18,3 @@ test('the skyline stands over the title caps (code 6) and one bridge is centred 
   assert.ok(w[2] > 30 && w[4] > 30, 'the caps are wide enough to carry the Minster and the Town Hall');
   assert.deepEqual(codes(wnd.bottomSide), [1, 0, 11, 1, 8, 1]);
 });
-
-test('utility windows keep only the close widget', () => {
-  const rects = decodeWnd(find('wnd#', -14304).data).rectangles;
-  const closeWidth = (rs) => { const { left, right } = rs.find((r) => r.part === 1).rect; return right - left; };
-  assert.equal(closeWidth(rects), closeWidth(decodeWnd(find('wnd#', -14336).data).rectangles));
-  for (const part of [2, 3]) {
-    const { left, right } = rects.find((r) => r.part === part).rect;
-    assert.equal(right - left, 0);
-  }
-});

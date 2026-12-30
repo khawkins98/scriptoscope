@@ -7,9 +7,8 @@
 // cornerSize corners 1:1, stretches the sideThickness bands, and fills the
 // middle with ONE colour read at bgPixel. So shading may only live in the side
 // bands (uniform along them) and the corners.
-import { Raster, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
+import { Raster, addPushButtons, addCheckables, roundRectMask, discMask, paintBevel } from '../../../tools/theme-author/index.js';
 import { C } from './palette.mjs';
-import { roundRect, disc, bevel } from './pixels.mjs';
 
 const A = C.active;
 const BTN = { size: 20, corner: 6, side: 2, radius: 4 };
@@ -22,16 +21,11 @@ const LOOKS = {
 
 function pushFace(look) {
   const { size, radius } = BTN;
-  const r = bevel(new Raster(size, size), 0, 0, size, size, roundRect(size, size, radius), look);
+  const r = paintBevel(new Raster(size, size), 0, 0, size, size, roundRectMask(size, size, radius), look);
   // Hidden swatch for the label colour, on a corner pixel that stays transparent.
   r.swatch(size - 1, 0, look.text);
   return r;
 }
-
-const pushCinf = () => encodeCinf({
-  cornerSize: BTN.corner, sideThickness: BTN.side, tileSides: 0, patternAnchor: 0, bgPatternId: 0,
-  bgPixel: { x: 10, y: 10 }, textPixel: { x: BTN.size - 1, y: 0 }, embossPixel: { x: 0, y: 0 },
-});
 
 // Default ring: drawn 4px outside the face, after it; corners copied 1:1, so
 // everything inside the band must be transparent. From the outside in: dark
@@ -39,8 +33,8 @@ const pushCinf = () => encodeCinf({
 // with the face's (radius 4 + 4).
 function ringFace(outer, band, inner) {
   const size = 28, R = 8;
-  const out = roundRect(size, size, R), hole = roundRect(size - 6, size - 6, R - 3);
-  const gap = roundRect(size - 4, size - 4, R - 2), lineIn = roundRect(size - 2, size - 2, R - 1);
+  const out = roundRectMask(size, size, R), hole = roundRectMask(size - 6, size - 6, R - 3);
+  const gap = roundRectMask(size - 4, size - 4, R - 2), lineIn = roundRectMask(size - 2, size - 2, R - 1);
   const r = new Raster(size, size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     if (!out(x, y)) continue;
@@ -52,10 +46,6 @@ function ringFace(outer, band, inner) {
   }
   return r;
 }
-const ringCinf = () => encodeCinf({
-  cornerSize: 10, sideThickness: 4, tileSides: 0, patternAnchor: 0, bgPatternId: 0,
-  bgPixel: { x: 14, y: 14 }, textPixel: { x: 14, y: 14 }, embossPixel: { x: 0, y: 0 },
-});
 
 // Checkboxes and radios: id = -9504 + 12·kind + 3·value + tier.
 const CHECK = 12;
@@ -82,8 +72,8 @@ function checkable(kind, value, tier) {
   const face = disabled ? '#eeeeee' : pressed ? A.stone : A.stoneHi;
   const inset = disabled ? '#dddddd' : pressed ? A.stoneLo : A.stone;      // the box is set into the page: shade top-left
   const ink = disabled ? '#999999' : pressed ? A.redLo : A.red;
-  const mask = kind === 0 ? roundRect(CHECK, CHECK, 2) : disc(CHECK);
-  const r = bevel(new Raster(CHECK, CHECK), 0, 0, CHECK, CHECK, mask, { outline, hi: inset, lo: null, face });
+  const mask = kind === 0 ? roundRectMask(CHECK, CHECK, 2) : discMask(CHECK);
+  const r = paintBevel(new Raster(CHECK, CHECK), 0, 0, CHECK, CHECK, mask, { outline, hi: inset, lo: null, face });
   if (!on) return r;
   if (value === 2) return r.fillRect(3, 5, 6, 2, ink);
   if (kind === 1) return r.sprite(2, 2, DOT, { '#': ink, y: disabled ? face : A.yellow });
@@ -91,22 +81,11 @@ function checkable(kind, value, tier) {
 }
 
 export function build(add) {
-  const faces = [
-    [-10240, 'Inactive Push Button', LOOKS.inactive],
-    [-10239, 'Push Button', LOOKS.normal],
-    [-10238, 'Pressed Push Button', LOOKS.pressed],
-  ];
-  for (const [id, name, look] of faces) {
-    add('cicn', id, encodeCicn(pushFace(look)), name);
-    add('cinf', id, pushCinf(), name);
-  }
-  add('cicn', -10232, encodeCicn(ringFace('#888888', '#aaaaaa', '#dddddd')), 'Inactive Default Ring');
-  add('cinf', -10232, ringCinf(), 'Inactive Default Ring');
-  add('cicn', -10231, encodeCicn(ringFace(A.redLo, A.red, A.yellow)), 'Default Ring');
-  add('cinf', -10231, ringCinf(), 'Default Ring');
-
-  const kinds = ['Checkbox', 'Radio Button'], values = ['Off', 'On', 'Mixed'], tiers = ['Disabled', 'Normal', 'Pressed'];
-  for (let kind = 0; kind < 2; kind++) for (let value = 0; value < 3; value++) for (let tier = 0; tier < 3; tier++) {
-    add('cicn', -9504 + 12 * kind + 3 * value + tier, encodeCicn(checkable(kind, value, tier)), `${tiers[tier]} ${values[value]} ${kinds[kind]}`);
-  }
+  addPushButtons(add, {
+    face: (tier) => pushFace(LOOKS[tier]),
+    faceCinf: () => ({ cornerSize: BTN.corner, sideThickness: BTN.side, bgPixel: { x: 10, y: 10 }, textPixel: { x: BTN.size - 1, y: 0 } }),
+    ring: (tier) => (tier === 'normal' ? ringFace(A.redLo, A.red, A.yellow) : ringFace('#888888', '#aaaaaa', '#dddddd')),
+    ringCinf: { cornerSize: 10, sideThickness: 4, bgPixel: { x: 14, y: 14 }, textPixel: { x: 14, y: 14 } },
+  });
+  addCheckables(add, checkable);
 }

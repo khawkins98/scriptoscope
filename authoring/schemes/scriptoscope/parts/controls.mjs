@@ -10,7 +10,9 @@
 // the runtime draws fields with CSS (src/declarative/field.ts header comment);
 // classic Kaleidoscope leaves them to the Appearance Manager.
 
-import { Raster, encodeCicn, encodeCinf } from '../../../../tools/theme-author/index.js';
+import {
+  Raster, hiddenPixel, addSliders, SLIDER_THUMB, addTabs, addBevelButtons, addPopupButtons,
+} from '../../../../tools/theme-author/index.js';
 
 // Family colours, all from the shared palette (palette.mjs). Everything here
 // is drawn on whole pixels with hard edges, like the frames: the slider groove
@@ -30,36 +32,6 @@ const K = (C) => ({
 });
 
 // ── helpers ────────────────────────────────────────────────────────────────
-
-/** Swap x and y (horizontal art → vertical art). Hidden swatches survive. */
-function transpose(src) {
-  const out = new Raster(src.height, src.width);
-  for (let y = 0; y < src.height; y++)
-    for (let x = 0; x < src.width; x++) {
-      const s = (y * src.width + x) * 4,
-        d = (x * out.width + y) * 4;
-      out.rgba.set(src.rgba.subarray(s, s + 4), d);
-    }
-  return out;
-}
-
-/** Mirror top↔bottom (a down-pointing thumb → an up-pointing one). */
-function flipY(src) {
-  const out = new Raster(src.width, src.height);
-  for (let y = 0; y < src.height; y++) {
-    out.rgba.set(
-      src.rgba.subarray(y * src.width * 4, (y + 1) * src.width * 4),
-      (src.height - 1 - y) * src.width * 4,
-    );
-  }
-  return out;
-}
-
-/** First transparent pixel in column 0 from row 1 down: a safe home for a hidden swatch. */
-function hiddenPixel(r, x = 0) {
-  for (let y = 1; y < r.height; y++) if (!r.get(x, y)) return { x, y };
-  throw new Error(`controls: no transparent pixel in column ${x} for a hidden swatch`);
-}
 
 // Signed distance to a rounded rectangle (negative inside), for the popup pieces.
 const sdRoundRect = (x0, y0, x1, y1, rad) => (px, py) => {
@@ -87,7 +59,7 @@ const sdRoundRect = (x0, y0, x1, y1, rad) => (px, py) => {
 // 1 normal, 2 pressed, 3 ghost. Copied 1:1, masked, over the track, so its
 // edge pixels are blended with what lies under them in that row.
 // c = byte 0 of cinf gb also insets the thumb's travel (ID6, §5.2).
-const SLIDER = { k: 2, trackH: 8, thumbW: 15, cell: 16, band: 16 };
+const SLIDER = { k: 2, trackH: 8, thumbW: SLIDER_THUMB.width, cell: SLIDER_THUMB.cell };
 
 /** Fine neutral rail with dark end stops; its one middle column stays uniform. */
 function trackArt(t) {
@@ -152,68 +124,8 @@ function thumbCell(kind, cell, k) {
   return out;
 }
 
-/** The 15×64 thumb strip: cells 0–3 stacked (TH3). */
-function thumbStrip(kind, k) {
-  const strip = new Raster(SLIDER.thumbW, SLIDER.cell * 4);
-  for (let cell = 0; cell < 4; cell++) strip.blit(thumbCell(kind, cell, k), 0, cell * SLIDER.cell);
-  return strip;
-}
-
 // cinf: byte 0 = cap k (and the thumb inset c), byte 1 is never read by CDEF 3
 // (CF2; corpus stores the cross size), byte 2 = 0 one middle column, byte 3 = 0 start-anchored.
-const trackCinf = () =>
-  encodeCinf({ cornerSize: SLIDER.k, sideThickness: SLIDER.trackH, tileSides: 0, patternAnchor: 0 });
-
-function buildSliders(add, k) {
-  const tiers = [
-    ['inactive', 'Inactive '],
-    ['normal', ''],
-    ['pressed', 'Pressed '],
-  ];
-  const groups = [
-    { g: 0, h: 'Down Pointing', v: 'Right Pointing', kind: 'pointer', flip: false },
-    { g: 1, h: 'Up Pointing', v: 'Left Pointing', kind: 'pointer', flip: true },
-    { g: 2, h: 'Non-Directional Horizontal', v: 'Non-Directional Vertical', kind: 'round', flip: false },
-  ];
-  for (const [base, axis] of [
-    [-10144, 'h'],
-    [-10128, 'v'],
-  ]) {
-    const orient = (r) => (axis === 'v' ? transpose(r) : r);
-    for (const grp of groups) {
-      const gb = base + 6 * grp.g,
-        label = grp[axis];
-      tiers.forEach(([tier, prefix], t) => {
-        add('cicn', gb + t, encodeCicn(orient(trackArt(k.groove[tier]))), `${prefix}${label} Slider Track`);
-        add('cinf', gb + t, trackCinf(), `${prefix}${label} Slider Track`);
-      });
-      const strip = thumbStrip(grp.kind, k);
-      add('cicn', gb + 3, encodeCicn(orient(grp.flip ? flipCells(strip) : strip)), `${label} Slider Thumbs`);
-      if (grp.g === 2) continue;
-      // Ticks: drawn 1:1 below (group 0) / above (group 1) the band, centred on the thumb (§5.4).
-      for (const [tier, prefix, off] of [
-        ['inactive', 'Inactive ', 4],
-        ['normal', '', 5],
-      ]) {
-        const tick = new Raster(1, 4).fillRect(0, 0, 1, 4, k.tick[tier]);
-        add('cicn', gb + off, encodeCicn(orient(tick)), `${prefix}${label} Slider Tick`);
-      }
-    }
-  }
-}
-
-/** Flip each 16-row cell on its own, so cell order (inactive, normal, pressed, ghost) is kept. */
-function flipCells(strip) {
-  const out = new Raster(strip.width, strip.height);
-  for (let cell = 0; cell < 4; cell++) {
-    const one = new Raster(strip.width, SLIDER.cell);
-    one.rgba.set(
-      strip.rgba.subarray(cell * SLIDER.cell * strip.width * 4, (cell + 1) * SLIDER.cell * strip.width * 4),
-    );
-    out.blit(flipY(one), 0, cell * SLIDER.cell);
-  }
-  return out;
-}
 
 // ── 2. Tabs and tab panes ──────────────────────────────────────────────────
 // docs/spec/engine/tab.md (CDEF 8), src/engine/families/tab.ts.
@@ -228,10 +140,6 @@ function flipCells(strip) {
 // white label by the face's luminance; label size is round(0.42 × height),
 // so both small tabs (21 / 22 px) land on 9 px and both large on 10 px.
 // Bottoms stay open: the tab rests on the pane edge (CSS in the browser).
-const TAB = {
-  small: { base: -9976, c: 6, s: 6, rear: 21, front: 22, radius: 5, name: 'SSF' },
-  large: { base: -9984, c: 7, s: 7, rear: 23, front: 24, radius: 6, name: 'LSF' },
-};
 
 function tabFace(size, look) {
   const { c } = size,
@@ -267,201 +175,56 @@ function tabFace(size, look) {
   return { art: r, text: t };
 }
 
-function buildTabs(add, C) {
-  const looks = (front) => [
-    {
-      tag: 'Disabled',
-      face: front ? C.white : C.paper,
-      edge: C.shade,
-      accent: front ? C.shade : null,
-      top: C.shade,
-      text: C.textOff,
-    },
-    {
-      tag: '',
-      face: front ? C.white : C.paper,
-      edge: C.outline,
-      accent: front ? C.accent : null,
-      top: C.shade,
-      text: C.text,
-    },
-    {
-      tag: 'Pressed',
-      face: C.shade,
-      edge: C.outline,
-      accent: front ? C.accentDeep : null,
-      top: C.deep,
-      text: C.text,
-    },
-  ];
-  for (const size of Object.values(TAB)) {
-    for (const front of [false, true]) {
-      looks(front).forEach((look, state) => {
-        const id = size.base + state + (front ? 3 : 0);
-        const { art, text } = tabFace(size, { ...look, front });
-        const name = `${size.name} ${look.tag ? `${look.tag} ` : ''}${front ? 'Front' : 'Rear'} Tab`;
-        add('cicn', id, encodeCicn(art), name);
-        add(
-          'cinf',
-          id,
-          encodeCinf({
-            cornerSize: size.c,
-            sideThickness: size.s,
-            tileSides: 0,
-            patternAnchor: 0,
-            bgPatternId: 0,
-            bgPixel: { x: size.c, y: size.s },
-            textPixel: text,
-            embossPixel: { x: 0, y: 0 },
-          }),
-          name,
-        );
-      });
-    }
-    // Tab pane (the body the tabs sit on): classic Kaleidoscope only; the web
-    // runtime draws panels with CSS. Geometry as the corpus (13×13, c 4, s 4).
-    // Ids: SSF −9970 inactive / −9969 active, LSF −9978 / −9977.
-    const paneBase = size.base + 6;
-    // The pane's middle is filled with the bgPixel colour and never copied, so
-    // the label colour can live on a middle pixel too, as in the corpus
-    // (1138: bg (4,4), text (6,6)). Sampling both from one pixel draws the
-    // pane's labels in the background colour, which made them vanish in real
-    // Kaleidoscope (its control panel puts group titles on a tab pane).
-    for (const [off, tag, edge, text] of [
-      [0, 'Inactive ', C.shade, C.textOff],
-      [1, 'Active ', C.outline, C.text],
-    ]) {
-      const pane = new Raster(13, 13).fillRect(0, 0, 13, 13, C.body);
-      for (const [x, y] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [12, 0],
-        [11, 0],
-        [12, 1],
-        [0, 12],
-        [1, 12],
-        [0, 11],
-        [12, 12],
-        [11, 12],
-        [12, 11],
-      ])
-        pane.set(x, y, null);
-      pane.outlineEdges(0, 0, 13, 13, edge).set(6, 6, text);
-      add('cicn', paneBase + off, encodeCicn(pane), `${size.name} ${tag}Tab Pane`);
-      add(
-        'cinf',
-        paneBase + off,
-        encodeCinf({
-          cornerSize: 4,
-          sideThickness: 4,
-          bgPixel: { x: 4, y: 4 },
-          textPixel: { x: 6, y: 6 },
-          embossPixel: { x: 0, y: 0 },
-        }),
-        `${size.name} ${tag}Tab Pane`,
-      );
-    }
-  }
-}
+/** Tab looks by tier; the front tab is the selected one. */
+const tabLooks = (C, front) => ({
+  inactive: { face: front ? C.white : C.paper, edge: C.shade, accent: front ? C.shade : null, top: C.shade, text: C.textOff },
+  normal: { face: front ? C.white : C.paper, edge: C.outline, accent: front ? C.accent : null, top: C.shade, text: C.text },
+  pressed: { face: C.shade, edge: C.outline, accent: front ? C.accentDeep : null, top: C.deep, text: C.text },
+});
 
-// ── 3. Bevel buttons (small = the "small button bar" segments) ─────────────
-// src/controls.ts composeBevelButton: id = −(base + value + state) with base
-// 10171 small / 10162 normal (10153 large, corpus), value 0 on / 3 off, state
-// 0 pressed / 1 normal / 2 disabled. Corpus 1990/evolution label the small set
-// "SBB" (small button bar). Faces are drawn like push buttons
-// (docs/spec/engine/push-button.md, engine/bevel.md BV01): c×c corners 1:1,
-// 1px edges stretched, the middle one colour sampled at bgPixel, label colour
-// at textPixel. So: a rounded outline round a flat fill.
-const BEVEL = [
-  { base: 10171, size: 16, radius: 3.5, name: 'Small' },
-  { base: 10162, size: 20, radius: 4, name: 'Normal' },
-  { base: 10153, size: 24, radius: 4.5, name: 'Large' },
-];
-
-function buildBevels(add, C) {
-  // [value offset, state offset, label, face, edge, text]
-  const states = [
-    [0, 0, 'On Pressed', C.accentDeep, C.outline, C.white],
-    [0, 1, 'On', C.accent, C.outline, C.white],
-    [0, 2, 'On Disabled', C.shade, C.deep, C.paper],
-    [3, 0, 'Off Pressed', C.shade, C.outline, C.text],
-    [3, 1, 'Off', C.white, C.outline, C.text],
-    [3, 2, 'Off Disabled', C.paper, C.shade, C.textOff],
-  ];
-  for (const b of BEVEL) {
-    const c = Math.ceil(b.radius) + 1,
-      mid = Math.floor(b.size / 2);
-    for (const [value, state, tag, face, edge, text] of states) {
-      const id = -(b.base + value + state);
-      const r = new Raster(b.size, b.size).fillRect(0, 0, b.size, b.size, face);
-      for (const [x, y] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-      ]) {
-        r.set(x, y, null)
-          .set(b.size - 1 - x, y, null)
-          .set(x, b.size - 1 - y, null)
-          .set(b.size - 1 - x, b.size - 1 - y, null);
-      }
-      r.outlineEdges(0, 0, b.size, b.size, edge);
-      const t = hiddenPixel(r);
-      r.swatch(t.x, t.y, text);
-      const name = `${b.name} Bevel Button ${tag}`;
-      add('cicn', id, encodeCicn(r), name);
-      add(
-        'cinf',
-        id,
-        encodeCinf({
-          cornerSize: c,
-          sideThickness: 1,
-          tileSides: 0,
-          patternAnchor: 0,
-          bgPatternId: 0,
-          bgPixel: { x: mid, y: mid },
-          textPixel: t,
-          embossPixel: { x: 0, y: 0 },
-        }),
-        name,
-      );
-    }
-  }
-}
-
-// ── 4. Popup menu buttons ──────────────────────────────────────────────────
-// Ids and geometry follow 1984, the corpus scheme whose popup resources are
-// cleanly named (docs/archive/popup-menu-controls.md, docs/spec/kdef231-reference.md
-// §2.4, cinf −8208 is a literal GetResource in kDEF 1.8.2,
-// docs/spec/kdef182-disassembly-findings.md):
-//   −8208/−8207/−8206 text section (disabled / normal / pressed), 14×16
-//   −8205/−8204/−8203 arrow section, 14×16; −8202/−8201/−8200 arrow only, 16×16
-//   −8199/−8198/−8197 large arrow glyph, −8196/−8195/−8194 small (inactive / active / pressed)
-// The text section is open on the right and the arrow section open on the left,
-// so the two butt together. NOT drawn by the web runtime (a <select> is drawn
-// with the push-button face); this is for classic Kaleidoscope, and how 2.3.1
-// composes these pieces is not decoded, so treat the layout as best-evidence.
-const POPUP = { w: 14, h: 16, top: 2, bottom: 14, radius: 5 };
-
-function popupPiece({ side, face, edge, text, width = POPUP.w }) {
-  const { h, top, bottom, radius } = POPUP;
-  // side: 'text' (left end rounded), 'arrow' (right end rounded), 'both'.
-  const x0 = side === 'arrow' ? -radius - 2 : 2,
-    x1 = side === 'text' ? width + radius + 2 : width - 2;
-  const r = new Raster(width, h).paintCoverage(
-    0,
-    0,
-    width,
-    h,
-    (px, py) => sdRoundRect(x0, top, x1, bottom, radius)(px, py) <= 0,
-    edge,
-    { samples: 1 },
-  );
-  r.paintCoverage(0, 0, width, h, (px, py) => sdRoundRect(x0, top, x1, bottom, radius)(px, py) <= -1, face, {
-    samples: 1,
-  });
-  r.swatch(side === 'arrow' ? width - 1 : 0, 8, text);
+/** Cut a 2-1 stair off all four corners. */
+function cutCorners(r, n) {
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1]])
+    r.set(x, y, null).set(n - 1 - x, y, null).set(x, n - 1 - y, null).set(n - 1 - x, n - 1 - y, null);
   return r;
+}
+
+function tabPane(C, state) {
+  const [edge, text] = state === 'active' ? [C.outline, C.text] : [C.shade, C.textOff];
+  const pane = cutCorners(new Raster(13, 13).fillRect(0, 0, 13, 13, C.body), 13);
+  return pane.outlineEdges(0, 0, 13, 13, edge).set(6, 6, text);
+}
+
+// ── 3. Bevel buttons: a rounded outline round a flat fill ──────────────────
+// [face, edge, text] by value and tier.
+const bevelLooks = (C) => ({
+  on: { pressed: [C.accentDeep, C.outline, C.white], normal: [C.accent, C.outline, C.white], inactive: [C.shade, C.deep, C.paper] },
+  off: { pressed: [C.shade, C.outline, C.text], normal: [C.white, C.outline, C.text], inactive: [C.paper, C.shade, C.textOff] },
+});
+
+function bevelFace([face, edge, label], size) {
+  const art = cutCorners(new Raster(size, size).fillRect(0, 0, size, size, face), size);
+  art.outlineEdges(0, 0, size, size, edge);
+  const text = hiddenPixel(art);
+  return { art: art.swatch(text.x, text.y, label), text };
+}
+
+// ── 4. Popup menu buttons (classic only) ───────────────────────────────────
+const popupLooks = (C) => ({
+  inactive: { face: C.paper, edge: C.shade, text: C.textOff, box: C.shade, boxEdge: C.deep, glyph: C.paper },
+  normal: { face: C.white, edge: C.outline, text: C.text, box: C.accent, boxEdge: C.outline, glyph: C.white },
+  pressed: { face: C.shade, edge: C.outline, text: C.text, box: C.accentDeep, boxEdge: C.outline, glyph: C.white },
+});
+
+/** `part`: 'text' (left end rounded, open right), 'arrow' (right end rounded, open left) or 'both'. */
+function popupPiece(look, part, width) {
+  const [face, edge, hidden] = part === 'text' ? [look.face, look.edge, look.text] : [look.box, look.boxEdge, look.glyph];
+  const h = 16, top = 2, bottom = 14, radius = 5;
+  const x0 = part === 'arrow' ? -radius - 2 : 2, x1 = part === 'text' ? width + radius + 2 : width - 2;
+  const r = new Raster(width, h);
+  for (const [inset, color] of [[0, edge], [-1, face]])
+    r.paintCoverage(0, 0, width, h, (px, py) => sdRoundRect(x0, top, x1, bottom, radius)(px, py) <= inset, color, { samples: 1 });
+  return r.swatch(part === 'arrow' ? width - 1 : 0, 8, hidden);
 }
 
 // Up and down pixel triangles (the corpus glyph shape), centred, on whole pixels.
@@ -497,93 +260,22 @@ function popupGlyph(w, h, ink) {
   return new Raster(w, h).sprite(0, 0, POPUP_GLYPHS[w === 11 ? 'large' : 'small'], { '#': ink });
 }
 
-function buildPopups(add, C) {
-  const tiers = [
-    {
-      tag: 'Disabled',
-      face: C.paper,
-      edge: C.shade,
-      text: C.textOff,
-      box: C.shade,
-      boxEdge: C.deep,
-      glyph: C.paper,
-    },
-    {
-      tag: 'Normal',
-      face: C.white,
-      edge: C.outline,
-      text: C.text,
-      box: C.accent,
-      boxEdge: C.outline,
-      glyph: C.white,
-    },
-    {
-      tag: 'Pressed',
-      face: C.shade,
-      edge: C.outline,
-      text: C.text,
-      box: C.accentDeep,
-      boxEdge: C.outline,
-      glyph: C.white,
-    },
-  ];
-  const cinf = (s, bg, t) =>
-    encodeCinf({
-      cornerSize: 6,
-      sideThickness: s,
-      tileSides: 0,
-      patternAnchor: 0,
-      bgPixel: bg,
-      textPixel: t,
-      embossPixel: { x: 0, y: 0 },
-    });
-  tiers.forEach((t, i) => {
-    const textName = `${t.tag} Popup Button Text`,
-      arrowName = `${t.tag} Popup Button Arrow`,
-      onlyName = `${t.tag} Arrow Only Popup`;
-    add(
-      'cicn',
-      -8208 + i,
-      encodeCicn(popupPiece({ side: 'text', face: t.face, edge: t.edge, text: t.text })),
-      textName,
-    );
-    add('cinf', -8208 + i, cinf(4, { x: 7, y: 8 }, { x: 0, y: 8 }), textName);
-    add(
-      'cicn',
-      -8205 + i,
-      encodeCicn(popupPiece({ side: 'arrow', face: t.box, edge: t.boxEdge, text: t.glyph })),
-      arrowName,
-    );
-    add('cinf', -8205 + i, cinf(6, { x: 5, y: 8 }, { x: 13, y: 8 }), arrowName);
-    add(
-      'cicn',
-      -8202 + i,
-      encodeCicn(popupPiece({ side: 'both', face: t.box, edge: t.boxEdge, text: t.glyph, width: 16 })),
-      onlyName,
-    );
-    add('cinf', -8202 + i, cinf(6, { x: 8, y: 8 }, { x: 0, y: 0 }), onlyName);
-  });
-  // Glyph ids run inactive, active, pressed (corpus labels), i.e. tiers 0, 1, 2.
-  tiers.forEach((t, i) => {
-    add(
-      'cicn',
-      -8199 + i,
-      encodeCicn(popupGlyph(11, 12, t.glyph)),
-      `${['Inactive', 'Active', 'Pressed'][i]} Large Popup Arrow Glyph`,
-    );
-    add(
-      'cicn',
-      -8196 + i,
-      encodeCicn(popupGlyph(9, 10, t.glyph)),
-      `${['Inactive', 'Active', 'Pressed'][i]} Small Popup Arrow Glyph`,
-    );
-  });
-}
-
 export function build(add, { C }) {
-  const k = K(C);
-  buildSliders(add, k);
-  buildTabs(add, C);
-  buildBevels(add, C);
-  buildPopups(add, C);
+  const k = K(C), bevels = bevelLooks(C), popups = popupLooks(C);
+  addSliders(add, {
+    cap: SLIDER.k,
+    trackHeight: SLIDER.trackH,
+    track: (tier) => trackArt(k.groove[tier]),
+    thumb: (kind, cell) => thumbCell(kind, cell, k),
+    tick: (tier) => k.tick[tier],
+  });
+  addTabs(add, {
+    face: (size, tier, front) => tabFace(size, { ...tabLooks(C, front)[tier], front }),
+    pane: (state) => tabPane(C, state),
+  });
+  addBevelButtons(add, { side: 1, face: (size, on, tier) => bevelFace(bevels[on ? 'on' : 'off'][tier], size) });
+  addPopupButtons(add, {
+    piece: (part, width, tier) => popupPiece(popups[tier], part, width),
+    glyph: (w, h, tier) => popupGlyph(w, h, popups[tier].glyph),
+  });
 }
