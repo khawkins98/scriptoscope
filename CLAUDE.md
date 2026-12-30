@@ -63,6 +63,13 @@ produces ignored local diagnostics, not committed replacement inputs. The
 layout, not a shipped `theme.json` schema. Never infer resource roles from filenames
 or numeric IDs; use explicit source identity and established behavioral contracts.
 
+### Authored schemes
+
+Before creating or changing anything in `authoring/schemes/`, read the
+[authoring guide](./docs/authoring-a-scheme.md). Build with `npm run author`, not a
+hand-written resource fork: a scheme can look right in the browser and still crash
+classic Kaleidoscope.
+
 ## Working norms
 
 - Correct shared behavioral models; avoid theme-specific exceptions that conceal

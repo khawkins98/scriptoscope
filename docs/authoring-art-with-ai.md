@@ -39,7 +39,8 @@ Supply the [brief](../authoring/concept-brief-template.md), geometry SVG, target
 outer size and title/widget reservations. Save the selected composition and
 exact prompt under `concept/`.
 
-Models can invent a grid, soft edges or painted transparency. Measure the scale
+Models can invent a grid, soft edges or painted transparency. The grid is often
+regular but not a whole number of pixels. Measure the scale
 and extract distinctive illustration before redrawing it. The
 [paint-over workflow](./authoring-a-scheme.md#43-paint-over-the-concept) gives the
 sampling command; the brief records crop, scale, masks, palette and repairs.

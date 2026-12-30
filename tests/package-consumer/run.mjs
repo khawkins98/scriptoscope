@@ -244,13 +244,14 @@ try {
   await mkdir(exampleTheme, { recursive: true });
   // Offline CI must exercise the same bytes as the documented pinned download,
   // not a newer authored theme that could conceal an example compatibility failure.
+  // sample/ keeps those bytes, so the authored reference can change on its own.
   const samplePins = {
     'scheme.rsrc': '7a56bf429f21f26dc63ce19c7bf1ac19787dcd317a2f1398e7b58b033fc89eb7',
     'meta.json': '6d9c83d0a7a55e5a3ef89a0c945fb49a60853636b9dc760614b6a92c79fd8c80',
   };
   for (const [file, digest] of Object.entries(samplePins)) {
-    const source = join(root, 'authoring/schemes/scriptoscope', file);
-    assert.equal(sha(await readFile(source)), digest, `Sample ${file} differs from the pinned download; update the example revision and fixture pins together`);
+    const source = join(root, 'tests/package-consumer/sample', file);
+    assert.equal(sha(await readFile(source)), digest, `Sample ${file} differs from the pinned download; update the example revision, sample/ and these pins together`);
     await copyFile(source, join(exampleTheme, file));
   }
   record.example.themeInputs = samplePins;

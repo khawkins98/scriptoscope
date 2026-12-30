@@ -38,3 +38,16 @@ were unchanged, and HFS was left unmounted.
 
 Private raw receipts, frozen packages and stopped exports remain at
 `~/Documents/Scriptoscope-maintainer-assets/scriptoscope-reference-chamfer-20261102-_diye3ea/`.
+
+## System-heap rebuild — 2026-12-30 (current build)
+
+- `scheme.rsrc` SHA-256: `650fde0ba990008d7f12251aa45b84a961f452c5748089eabde83596587cf776`
+- `scheme.bin` SHA-256: `8bc3d9b1ecbdd8a9b1f896c06e8fe5e8dcbe27ec5622a16908b881ceee254501`
+
+Only the resource attribute byte differs from the 2026-11-02 build above: every
+resource now loads into the system heap ([system-heap fix](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope)).
+Resource data is identical, so the observations above still describe the art. Three
+runs of this resource fork opened it from the Finder, dragged a window over two
+others, opened and quit Find File, then duplicated a file, without an error. The
+older bytes also passed the same steps three times. The npm example still
+downloads the older bytes from its pinned revision.

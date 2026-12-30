@@ -10,6 +10,7 @@ links for the destination folder.
 - Recognizable details that must survive at 1×:
 - Materials, light direction and active/inactive palette roles:
 - Quiet areas reserved for title, widgets and live text:
+- Folder and Trash idea for the [Finder icons](../docs/authoring-a-scheme.md#66-finder-icons):
 - Selected image and saved prompt:
 
 ## Geometry before illustration
@@ -28,6 +29,7 @@ and revise the initial skeleton; inherited compact dimensions are not binding.
 | Close / zoom / collapse | fixed | | |
 
 - Target content and outer dimensions:
+- Frame image size: width rounded up to a multiple of 4, times height (at most 32,767; [why](../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope)):
 - Representative title width and `minWidthForTitle` result:
 - Actual narrow/wide behavior (do not assume ornaments drop before titles):
 
@@ -48,7 +50,7 @@ geometric logo artwork does not authorize simplifying other concept details.
 | Material shading and highlights | | | |
 | Controls: sizes, depth and gaps | | | |
 
-- Full-window concept crop (`x,y,width,height`) and measured grid scale:
+- Full-window concept crop (`x,y,width,height`), measured grid scale (it may not be a whole number) and origin:
 - Editable PNGs, paired state dimensions and source-derived palettes:
 - Reproducible crop/sampling/mask recipe and final-grid repairs:
 - Procedural surfaces, glyphs and repeating periods:
