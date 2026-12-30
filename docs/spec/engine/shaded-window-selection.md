@@ -20,6 +20,9 @@ Apply the rows in order. "Expanded selection" means the existing owner and
 type selection for the requested type and state, including aliases, fallback
 and the base chain
 ([window type selection](../compositor-spec.md#window-type-selection-before-composition)).
+A type is usable only if it has artwork for the requested state or active artwork.
+So SV3 applies to an active request when the expanded type has only inactive
+artwork, even if a shaded type is usable.
 
 | # | Condition | Result |
 | --- | --- | --- |
@@ -147,7 +150,7 @@ removed.
    (SV5, SV6).
 2. Expanded windows, `collapsed-*` types without the flag and `collapsed-*`
    states without the flag keep their pixels and geometry (SV1).
-3. A scheme holds only `popup-window` and `wnd--14300`. A titled utility request
+3. A scheme holds only `popup-window` and `wnd--14300`, in that order. A titled utility request
    draws the expanded popup, even though discovery would find a variant (SV2).
 4. A scheme has no usable window types. A popup request keeps its height, and a
    document request has zero height (SV2, SV3).
