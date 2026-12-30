@@ -23,6 +23,16 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 - The showcase finds first-party schemes from their folders, and its picker loads
   a small icon-only file for each instead of the whole scheme (#626).
+- `renderWindow` with `collapsed: true` now draws the scheme's shaded frame for
+  the requested window type, as managed windows already do. Previously it drew
+  the expanded frame around an empty body, unless you also named the
+  `collapsed-*` type. Direct callers that pass only the flag can get a different
+  frame size, so measure each paint. In the five built-in schemes, the content of
+  document, titled utility and untitled utility windows is now also hidden and
+  inert while shaded. Passing the shaded type with the flag still works, popups
+  still ignore the flag, and schemes without shaded artwork keep their previous
+  frame. See the [host integration guide](./docs/runtime-api.md#host-owned-windows)
+  (#711).
 
 ### Fixed
 
@@ -30,6 +40,8 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
   as original schemes do. Before, schemes with large frames could crash classic
   Kaleidoscope while dragging a window, or stop the Finder with error 25. All five
   first-party schemes are rebuilt; their artwork is unchanged (#626).
+- A managed window that names a custom shaded type keeps that type when shaded,
+  even if the scheme has another shaded type with a similar name (#711).
 
 ## [0.12.0] — 2026-12-28
 

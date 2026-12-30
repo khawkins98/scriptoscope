@@ -3,7 +3,7 @@
 ## 2026-12-30 — Classic slows down sharply past 32,767 bytes of frame (#626)
 
 Bonn and Brickworks took about 3 seconds to redraw in classic Kaleidoscope. Every
-other scheme took under half a second. We suspected a busy host or too little guest memory.
+other scheme we timed took under half a second. We suspected a busy host or too little guest memory.
 
 - **One more empty row was enough.** Castle's frame at 138×234 redrew in 0.5 seconds
   and at 138×235 in 3.8. The limit is 32,767 bytes at 8 bits a pixel, with rows
