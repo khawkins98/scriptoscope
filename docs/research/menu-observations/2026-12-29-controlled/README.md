@@ -186,6 +186,10 @@ in Platinum 8 and one in System 7 Nostalgia Silver, which led to the separate
 arrow block in the contract. The inactive capture of Animals came from a second
 run, because its window was still active in the first.
 
+The built runtime gave the same result. Buttons drawn by `composePopupButton` in
+Chromium matched in 17 schemes. Monkey Paradise differed as above. Crayon OS
+differed only in where its pattern starts, because the runtime starts it at the button.
+
 We did not see the arrow-only faces, the small glyphs or any other height.
 
 ## Rechecking this study
