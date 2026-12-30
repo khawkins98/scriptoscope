@@ -97,3 +97,17 @@ export function resolveCollapsedWindowTypeSlug<Theme extends { manifest: LoadedT
   for (const key of Object.keys(wts)) if (key.startsWith('collapsed') && key.includes(noun) && ok(key)) return key;
   return undefined;
 }
+
+/** Shaded window selection (shaded-window-selection SV1–SV6), shared by renderWindow and
+ * WindowManager: the type to draw for a request, and whether the collapse flag applies. */
+export function resolveShadedWindow<Theme extends { manifest: LoadedTheme['manifest']; readonly base?: Theme | undefined }>(theme: Theme, windowType: string, state: WindowState, requested: boolean):
+  { windowType: string; collapsed: boolean } {
+  if (!requested) return { windowType, collapsed: false }; // SV1
+  const canonical = canonicalWindowTypeSlug(windowType);
+  // SV2 (PM2): a request that renders a popup ignores the flag, whatever type was asked for.
+  if ((resolveWindowSelection(theme, windowType, state)?.renderedType ?? canonical) === 'popup-window') return { windowType, collapsed: false };
+  // SV4: searching again from a shaded name could match a longer custom one.
+  if (canonical.startsWith('collapsed')) return { windowType, collapsed: true };
+  // SV5, or the requested type when its owner has no variant (SV6) or nothing is usable (SV3).
+  return { windowType: resolveCollapsedWindowTypeSlug(theme, windowType, state) ?? windowType, collapsed: true };
+}
