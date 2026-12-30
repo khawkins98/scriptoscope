@@ -1,5 +1,19 @@
 # Learnings
 
+## 2026-12-30 — The Finder keeps its old icons until a restart (#626)
+
+Our first Finder icons appeared to do nothing in Kaleidoscope 2.3.1 on System 7.5.5.
+The resources were fine: the control panel's **Finder Icons** box had gone from
+greyed out to ticked. The bundled scheme 1990 also left on-screen folders unchanged.
+After a restart, the new folders and Trash appeared in all four schemes.
+
+The real window also caught a drawing mistake the art sheet hid. Startup Items and
+Shutdown Items share icon -3981, so an "up" arrow was wrong for one of them.
+
+**Lesson:** compare a feature that seems dead with a scheme known to use it before
+changing the resources. The rules are in the
+[authoring guide](docs/authoring-a-scheme.md#66-finder-icons).
+
 ## 2026-12-30 — Classic slows down sharply past 32,767 bytes of frame (#626)
 
 Bonn and Brickworks took about 3 seconds to redraw in classic Kaleidoscope. Every

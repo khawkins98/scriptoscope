@@ -448,6 +448,7 @@ round-trip tests check them against the community corpus. The main groups are:
 - `raster-ops.js`, `pixel-shapes.js`: transforms, hidden samples, and
   whole-pixel button, popup and disc shapes.
 - `picker-icon.js`: cuts the small icon-only fork the showcase picker loads.
+- `finder-icons.js`: folder and Trash icons; see [§6.6](#66-finder-icons).
 
 Do not duplicate an encoder or PNG reader in a scheme. Keep scheme-specific
 illustration and palette decisions in its folder.
@@ -548,6 +549,31 @@ include the document and the titled utility, which the strips are cut from.
 With either one, a duplicate type/id pair is an error that names both owners.
 Keep frame geometry, brand artwork and control art in separate files.
 
+### 6.6 Finder icons
+
+Without them, a scheme's windows open onto the system's plain folders. A scheme
+draws one folder, one Trash (empty and full) and an emblem for its System Folder,
+each at 32×32 and 16×16. [`addFinderIcons`](../tools/theme-author/finder-icons.js)
+builds the 17 families from those: it owns the ids and names, and adds the small
+emblems for Extensions, Fonts, Preferences and the rest.
+
+- Draw the 16×16 icon separately; a scaled-down 32×32 one turns to mush.
+- Keep the folder's front plain where the emblem goes, and pick an `ink` that
+  still stands out from it in black and white. The tests compare every plane,
+  including the 1-bit one, and fail if two icons come out the same.
+- Give the shape a dark outline or a bright rim, so it shows on both a white
+  window and your own desktop pattern.
+- The Finder can use one icon for two folders: Startup Items and Shutdown Items
+  share -3981, so its emblem must suit both.
+- Folders without a family here, such as Launcher Items, keep the system's icon.
+
+**To test them, restart the Mac after choosing the scheme.** In System 7.5.5 the
+Finder keeps drawing its old icons until then, for bundled schemes too. The
+control panel's **Finder Icons** box should be available and ticked as soon as the
+scheme is open; if it is greyed out, Kaleidoscope found no icons.
+
+[Castle's](../authoring/schemes/castle/finder-icons.mjs) are a compact example.
+
 ## 7. Id cheat-sheet
 
 ### 7.1 What the first-party schemes ship
@@ -581,7 +607,7 @@ Active/inactive frame pairs must have equal dimensions.
 | Arrow Cursor | `crsr 0`; helper also supplies Finder variants |
 | WindowShade Sounds | `snd -14336/-14335`; user must enable sounds too |
 | Finder Colors | `cicn` + `cinf -9552 … -9548`; panel disables this under System 7 |
-| Finder Icons | complete families at system ids; not just the picker icon |
+| Finder Icons | complete families at system ids; not just the picker icon. Use `addFinderIcons` ([§6.6](#66-finder-icons)) |
 | Accent Color | flag alone is insufficient; modern-family menus do not acquire per-accent art from it |
 | Alternate Checkboxes | value-3 checkbox set; not shipped by the examples |
 
@@ -609,7 +635,8 @@ than corpus-calibrated warning floors; visual acceptance remains separate.
   side-floating windows have [additional runtime limits](./authoring-exotic-frames.md#6-popup-and-side-floating-windows-r25r26).
 - Ordinary classic content is owned by the application, not a scheme body
   pattern. Dialog/alert colours use `dctb`/`actb -14336` or Kaleidoscope grey.
-- The toolkit has no `PICT` encoder or complete Finder-icon set.
+- The toolkit has no `PICT` encoder. `addFinderIcons` covers folders and the Trash,
+  not disks, documents, applications or alert icons.
 
 ## 10. Where the rules come from
 

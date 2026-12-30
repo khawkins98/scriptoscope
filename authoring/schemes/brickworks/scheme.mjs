@@ -21,6 +21,7 @@
 //   patterns.mjs    baseplate document body, utility body, the baseplate desktop, Finder colours
 //   icon.mjs        the scheme's picker icon (a red 2×2 brick)
 //   menus.mjs       menu bar and menus (classic only): a yellow plate, red selections
+//   finder-icons.mjs  folders and Trash for the control panel's Finder Icons option (classic, and the desktop example)
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds
 import { assembleScheme } from '../../../tools/theme-author/index.js';
 import { windowTypes, paintFrame } from './frames.mjs';
@@ -31,12 +32,13 @@ import * as extras from './extras.mjs';
 import * as patterns from './patterns.mjs';
 import * as icon from './icon.mjs';
 import * as menus from './menus.mjs';
+import * as finderIcons from './finder-icons.mjs';
 import * as classic from './classic.mjs';
 
 export async function buildScheme() {
   return assembleScheme({
     name: 'Brickworks', version: { major: 0, minor: 1 },
     windows: windowTypes(), paintFrame, pressedStrip,
-    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'extras.mjs': extras, 'patterns.mjs': patterns, 'icon.mjs': icon, 'menus.mjs': menus, 'classic.mjs': classic },
+    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'extras.mjs': extras, 'patterns.mjs': patterns, 'icon.mjs': icon, 'menus.mjs': menus, 'finder-icons.mjs': finderIcons, 'classic.mjs': classic },
   });
 }

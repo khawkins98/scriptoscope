@@ -10,6 +10,7 @@ links for the destination folder.
 - Recognizable details that must survive at 1×:
 - Materials, light direction and active/inactive palette roles:
 - Quiet areas reserved for title, widgets and live text:
+- Folder and Trash idea for the [Finder icons](../docs/authoring-a-scheme.md#66-finder-icons):
 - Selected image and saved prompt:
 
 ## Geometry before illustration

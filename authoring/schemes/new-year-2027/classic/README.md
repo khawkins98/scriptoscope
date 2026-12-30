@@ -7,7 +7,27 @@ evidence. Earlier upscaled captures
 and their complete notes remain in the
 [archive](https://github.com/khawkins98/scriptoscope/tree/6c4067db5c760d617435188b5fb3e5c20a7e86d4/authoring/schemes/new-year-2027/classic).
 
-## Current build — 2026-12-30
+## Current build: Finder icons — 2026-12-30
+
+- `scheme.rsrc` SHA-256: `e860f090b691776b639a3e5d9d6f0d0dba88997e2f84ca7b361d51225b82a5d6`
+- `scheme.bin` SHA-256: `9fa1fa6bc4355d066924a99fe36c116fc5dfc6f95f0c29fd751c0eb14dae26a8`
+
+This build adds 102 resources, 17 folder and Trash icon families, to the build
+below. Nothing else changed, so its observations still describe the rest.
+
+One run of these exact bytes opened the scheme file from the Finder, dragged a
+window over two others, opened and quit Find File, duplicated a file and restarted
+the Mac, with no error. The scheme and its icons were in use after the restart.
+
+| Capture | Observation |
+|---|---|
+| `icons-after-restart.png` | System Folder and desktop: navy folders with gold emblems, and a full ice bucket for the Trash |
+
+The Finder kept its old icons until the restart, as it did with the bundled scheme
+1990. Launcher Items has no icon here and keeps the system's. Not seen natively:
+the empty Trash, small icons, and the private, shared, owned, drop and mounted folders.
+
+## Build before — 2026-12-30
 
 - `scheme.rsrc` SHA-256: `946d69ca4ab28f80cadee83db4ca7aae67f380aad3e4aab7d295bd8f5787e5ef`
 - `scheme.bin` SHA-256: `b387d6b8b2eab989876665b9c81b373cfc21165acd2d1b2cc366d9673f97bbef`

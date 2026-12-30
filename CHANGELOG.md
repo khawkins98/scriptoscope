@@ -16,6 +16,8 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 - **Shared control-family builders** in the authoring toolkit. A scheme supplies
   the art, and the toolkit owns resource ids, names, states and slicing. All five
   first-party schemes use them (#626).
+- **Finder icons** for Castle, Brickworks, Bonn and Midnight 2027: 15 folders and
+  the empty and full Trash, built by the toolkit's new `addFinderIcons` (#626).
 - `npm run author` reports a scheme's largest frame image and warns above 32,767
   bytes, where classic Kaleidoscope redraws windows several times slower (#626).
 

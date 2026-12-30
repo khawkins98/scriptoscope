@@ -26,6 +26,7 @@
 //   progress.mjs    progress bar + confetti barber pole, list headers, disclosure, clock grow box
 //   menus.mjs       menu bar and menus (classic only), the scheme icon
 //   patterns.mjs    white bodies, the night-sky desktop, Finder colours, header cluts
+//   finder-icons.mjs  folders and Trash for the control panel's Finder Icons option (classic, and the desktop example)
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds
 import { assembleScheme, pressedStripFrom } from '../../../tools/theme-author/index.js';
 import { windowTypes, paintFrame } from './frames.mjs';
@@ -36,6 +37,7 @@ import * as families from './families.mjs';
 import * as progress from './progress.mjs';
 import * as menus from './menus.mjs';
 import * as patterns from './patterns.mjs';
+import * as finderIcons from './finder-icons.mjs';
 import * as classic from './classic.mjs';
 
 /** The pressed strip: each piece is the widget's frame pixels with the pressed (inverted) disc on top. */
@@ -45,6 +47,6 @@ export async function buildScheme() {
   return assembleScheme({
     name: 'Midnight 2027', version: { major: 0, minor: 1 },
     windows: windowTypes(), paintFrame, pressedStrip,
-    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'patterns.mjs': patterns, 'classic.mjs': classic },
+    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'patterns.mjs': patterns, 'finder-icons.mjs': finderIcons, 'classic.mjs': classic },
   });
 }

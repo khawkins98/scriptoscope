@@ -29,3 +29,4 @@ export {
   addBevelButtons, BEVEL_SIZES, addPopupButtons, addMenus, MENU_BAR_HEIGHT, addProgress, addListHeaders,
   addDisclosures, addGrowBoxes, addFinderColours,
 } from './control-families.js';
+export { addFinderIcons, FINDER_FOLDERS, TRASH_EMPTY, TRASH_FULL, EMBLEMS } from './finder-icons.js';

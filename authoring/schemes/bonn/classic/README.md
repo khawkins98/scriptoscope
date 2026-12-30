@@ -18,7 +18,34 @@ Repeat the [maintainer procedure](../../../../docs/authoring-a-scheme.md#48-test
 [tall-frame findings](../../../../docs/authoring-exotic-frames.md#2-art-outside-the-body--irregular-silhouettes-r13r19)
 explain menu-bar clipping and web/classic differences.
 
-## Current build — 2026-12-30
+## Current build: Finder icons — 2026-12-30
+
+- `scheme.rsrc` SHA-256: `8aa6112fad1ba8afbd6f1c053b752527c0f27f3574e1185c57638a44c1cb6444`
+- `scheme.bin` SHA-256: `f68d06d186d457e1de38de5a508981ab3bcbbbd3f45d7a55e740709d75235a7e`
+
+This build adds 102 resources, 17 folder and Trash icon families, to the build
+below. Nothing else changed, so its observations and its slow redraw still apply.
+
+Runs of these exact bytes, on a busy host:
+
+- One patient run dragged a window over two others, opened and quit Find File, then
+  duplicated a file. The drag and Find File
+finished with no error. The duplicate was still starting at the last capture, so
+this run doesn't show it completing.
+- One run opened the scheme and restarted the Mac. The scheme and its icons were in
+  use afterwards.
+- One earlier run is not counted: input arrived while the guest was still painting,
+  so the restart never happened. It showed no error.
+
+| Capture | Observation |
+|---|---|
+| `icons-after-restart.png` | System Folder (mostly covered) and desktop: a sandstone folder, and a green bin spilling blossom for the full Trash |
+
+The Finder kept its old icons until the restart, as it did with the bundled scheme
+1990. Launcher Items has no icon here and keeps the system's. Not seen natively:
+the empty Trash, small icons, and the private, shared, owned, drop and mounted folders.
+
+## Build before — 2026-12-30
 
 - `scheme.rsrc` SHA-256: `fd0e67af17f033a27ab98b93bb548d358393b379dd2f4fa64746d69bccb0484b`
 - `scheme.bin` SHA-256: `3634c46cdd5db943ad312431ea7c7be5275c93247d1af7b249126d4858ece0df`

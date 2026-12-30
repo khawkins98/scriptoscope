@@ -5,7 +5,33 @@ illustrations, **not** admitted fidelity evidence. Historical upscales and
 full earlier notes remain in the
 [archive](https://github.com/khawkins98/scriptoscope/tree/6c4067db5c760d617435188b5fb3e5c20a7e86d4/authoring/schemes/brickworks/classic).
 
-## Current build — 2026-12-30
+## Current build: Finder icons — 2026-12-30
+
+- `scheme.rsrc` SHA-256: `cafca48395d26a492b3f5847103541ebaf3064b76e60b529131bb673ccea9949`
+- `scheme.bin` SHA-256: `b0d8c535ea130793cea944f2670c4dd16897949623580c89e9395e0ba633cc88`
+
+This build adds 102 resources, 17 folder and Trash icon families, to the build
+below. Nothing else changed, so its observations and its slow redraw still apply.
+
+Runs of these exact bytes, on a busy host:
+
+- One patient run dragged a window over two others, opened and quit Find File, then
+  duplicated a file. Finished with the file
+duplicated and no error.
+- One run opened the scheme and restarted the Mac. The scheme and its icons were in
+  use afterwards.
+- One earlier run is not counted: input arrived while the guest was still painting,
+  so the restart never happened. It showed no error.
+
+| Capture | Observation |
+|---|---|
+| `icons-after-restart.png` | System Folder (partly covered) and desktop: yellow brick folders, and a brick bin with loose bricks for the full Trash |
+
+The Finder kept its old icons until the restart, as it did with the bundled scheme
+1990. Launcher Items has no icon here and keeps the system's. Not seen natively:
+the empty Trash, small icons, and the private, shared, owned, drop and mounted folders.
+
+## Build before — 2026-12-30
 
 - `scheme.rsrc` SHA-256: `63b39c3e10942646012f1aa740976cf3a49c74a5dbadb12cc92b3c513628c7a1`
 - `scheme.bin` SHA-256: `99a3961efdab321d4c74d6e60863aba298864d4a869ed341e986274d1692424b`

@@ -8,6 +8,7 @@ import { writeResourceFork } from './resource-fork-writer.js';
 import { writeMacBinary, schemeFileName } from './macbinary.js';
 import { pickerIconFork } from './picker-icon.js';
 import { SYSTEM_PALETTE_256 } from './encode-icons.js';
+import { FINDER_FOLDERS, TRASH_EMPTY, TRASH_FULL } from './finder-icons.js';
 import { convertChrome, convertIcons } from '../theme-loader/convert.js';
 import { parseResourceFork } from '../theme-loader/resource-fork.js';
 import { unwrapToResourceFork } from '../theme-loader/containers.js';
@@ -106,6 +107,13 @@ for (const slug of slugs) {
     await t.test('themes every control face the reference scheme themes', () => {
       const missing = reference.filter((r) => (r.type === 'cicn' || r.type === 'cinf') && !find(r.type, r.id));
       assert.deepEqual(missing.map((r) => `${r.type} ${r.id} ${r.name ?? ''}`), []);
+    });
+
+    // The reference scheme leaves Finder icons to the system.
+    if (slug !== REFERENCE) await t.test('ships its own folders and Trash', () => {
+      const missing = [...FINDER_FOLDERS.map(([id]) => id), TRASH_EMPTY, TRASH_FULL]
+        .flatMap((id) => ['ICN#', 'icl8', 'icl4', 'ics#', 'ics8', 'ics4'].filter((type) => !find(type, id)).map((type) => `${type} ${id}`));
+      assert.deepEqual(missing, [], 'see addFinderIcons (docs/authoring-a-scheme.md §6.6)');
     });
 
     await t.test('the picker icon stands alone in a small fork', () => {

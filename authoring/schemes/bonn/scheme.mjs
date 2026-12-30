@@ -31,6 +31,7 @@
 //   progress.mjs    progress bar + barge, list headers, disclosure, grow boxes
 //   menus.mjs       menu bar, pull-down and pop-up menus, the grabber
 //   icon.mjs        the scheme's picker and about-box icon (the shield inspired by Bonn's arms)
+//   finder-icons.mjs  folders and Trash for the control panel's Finder Icons option (classic, and the desktop example)
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds
 //
 // Not themed (falls back): popup / side-floating / no-title utility windows,
@@ -45,12 +46,13 @@ import * as families from './families.mjs';
 import * as progress from './progress.mjs';
 import * as menus from './menus.mjs';
 import * as icon from './icon.mjs';
+import * as finderIcons from './finder-icons.mjs';
 import * as classic from './classic.mjs';
 
 export async function buildScheme() {
   return assembleScheme({
     name: 'Bonn', version: { major: 0, minor: 1 },
     windows: windowTypes(), paintFrame, pressedStrip,
-    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'patterns.mjs': patterns, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'icon.mjs': icon, 'classic.mjs': classic },
+    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'patterns.mjs': patterns, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'icon.mjs': icon, 'finder-icons.mjs': finderIcons, 'classic.mjs': classic },
   });
 }

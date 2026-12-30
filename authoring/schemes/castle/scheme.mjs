@@ -31,6 +31,7 @@
 //   progress.mjs    progress bar + fringe barber pole, list headers, disclosure, portcullis grow box
 //   menus.mjs       menu bar and menus (classic only), the scheme icon
 //   patterns.mjs    parchment body (every window type), the sky desktop, Finder colours
+//   finder-icons.mjs  folders and Trash for the control panel's Finder Icons option (classic, and the desktop example)
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds
 import { assembleScheme } from '../../../tools/theme-author/index.js';
 import { windowTypes, paintFrame } from './frames.mjs';
@@ -41,12 +42,13 @@ import * as families from './families.mjs';
 import * as progress from './progress.mjs';
 import * as menus from './menus.mjs';
 import * as patterns from './patterns.mjs';
+import * as finderIcons from './finder-icons.mjs';
 import * as classic from './classic.mjs';
 
 export async function buildScheme() {
   return assembleScheme({
     name: 'Castle', version: { major: 0, minor: 2 },
     windows: windowTypes(), paintFrame, pressedStrip,
-    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'patterns.mjs': patterns, 'classic.mjs': classic },
+    parts: { 'controls.mjs': controls, 'scrollbars.mjs': scrollbars, 'families.mjs': families, 'progress.mjs': progress, 'menus.mjs': menus, 'patterns.mjs': patterns, 'finder-icons.mjs': finderIcons, 'classic.mjs': classic },
   });
 }
