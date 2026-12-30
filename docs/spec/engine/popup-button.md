@@ -31,7 +31,8 @@ requested state. Coordinates below start at 0 in the top left corner of the cont
 ## Resources
 
 Match color icons by their signed source ID in the theme's own manifest, never by name.
-Use the first element with an ID. Never consult a base theme.
+Use the first element with an ID. Never consult a base theme. A load creates no element
+for an icon it can't decode, so that icon counts as absent, as it does for menus.
 
 | Color icon | Disabled | Normal | Pressed |
 | --- | --- | --- | --- |
@@ -120,7 +121,7 @@ Without ink there is no label. Without a shadow color there is no shadow.
 
 | # | Requirement |
 | --- | --- |
-| F1 | Artwork that fails to load or decode rejects the call. It is never reported as `null`. |
+| F1 | When an element exists but its image or pattern fails to load or decode, the call rejects. It is never reported as `null`. |
 | F2 | Unsupported or malformed face metadata rejects, as it does for push buttons. So does a face whose color samples cannot be prepared because two icons share one asset. A face that paints without a text sample has no label. |
 | F3 | A disposed theme, or one disposed before the result settles, rejects with an `AbortError`. |
 | F4 | Read the options and capture every asset before the first asynchronous step. |
