@@ -28,20 +28,20 @@ Open [1984](http://127.0.0.1:8000/examples/menu-bar/?theme=1984) or
 ## Which parts come from the scheme?
 
 These counts describe the [18 bundled archives](../demo/themes-manifest.json)
-plus [Reference](../authoring/schemes/scriptoscope/meta.json). The Appearance
+plus the five [first-party schemes](../authoring/schemes/). The Appearance
 panel reports each choice. A missing part falls back independently.
 
 | Surface | Schemes | Source and limits |
 | --- | ---: | --- |
-| Finder window | 19 | Public `WindowManager` draws the frame and handles movement, resizing and title controls. |
-| Window interior | 9 | The renderer already applies `bodyBackground.pattern`. The transparent icon grid lets it show through. |
-| Desktop | 14 | Decoded [desktop pattern 17](./authoring-a-scheme.md) tiled at the selected scale. |
-| Screen bar | 19 | 13 use artwork. Six use colors alone. |
-| Dropdown | 19 | 13 use artwork, including a mixed set in Floppies. Six use colors alone. |
-| Separator | 19 | 14 use divider images. Five use two rows of bar colors. |
-| Pop-up buttons | 19 | `composePopupButton` draws both selects in the Appearance panel, at 1×. The native controls keep the list and keyboard. |
-| Finder icons | 16 | Fourteen complete sets of six, five icons in Platinum 8 and three in Slimes. |
-| Control Strip | 16 | `composeBevelButton` faces. There is no public API for dedicated strip artwork. The layout, symbols and actions belong to the host. |
+| Finder window | 23 | Public `WindowManager` draws the frame and handles movement, resizing and title controls. |
+| Window interior | 13 | The renderer already applies `bodyBackground.pattern`. The transparent icon grid lets it show through. |
+| Desktop | 18 | Decoded [desktop pattern 17](./authoring-a-scheme.md) tiled at the selected scale. |
+| Screen bar | 23 | 17 use artwork. Six use colors alone. |
+| Dropdown | 23 | 17 use artwork, including a mixed set in Floppies. Six use colors alone. |
+| Separator | 23 | 18 use divider images. Five use two rows of bar colors. |
+| Pop-up buttons | 23 | `composePopupButton` draws both selects in the Appearance panel, at 1×. The native controls keep the list and keyboard. |
+| Finder icons | 20 | Eighteen complete sets of six, five icons in Platinum 8 and three in Slimes. |
+| Control Strip | 20 | `composeBevelButton` faces. There is no public API for dedicated strip artwork. The layout, symbols and actions belong to the host. |
 
 ## How the pieces fit together
 
@@ -97,7 +97,7 @@ menu outline covers them in the Finder.
 
 We drew the Finder's own File commands in this page at 1× and compared a
 162 × 120 pixel crop with the [System 7.5.5 survey](./research/menu-observations/2026-12-29/README.md)
-for all 19 schemes. The captures are private and use an indexed display, so
+for the bundled archives and Reference. The captures are private and use an indexed display, so
 their colors differ from the browser's by design.
 
 Command rows, text columns and the left outline fall in the same place wherever
