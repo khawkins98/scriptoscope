@@ -20,6 +20,17 @@ const MAP_HEADER_SIZE = 28;
 const TYPE_ENTRY_SIZE = 8;
 const REF_ENTRY_SIZE = 12;
 
+/** Resource attribute bit: load into the system heap, which every application shares. */
+export const SYSTEM_HEAP = 0x40;
+/** Resource attribute bit: the Memory Manager may discard the resource and reload it later. */
+export const PURGEABLE = 0x20;
+/**
+ * What original schemes set on nearly every resource. Without SYSTEM_HEAP,
+ * schemes with large frames crash classic Kaleidoscope or stop the Finder with
+ * error 25 (docs/authoring-a-scheme.md §4.8). The web ignores the byte.
+ */
+export const SCHEME_ATTRIBUTES = SYSTEM_HEAP | PURGEABLE;
+
 /**
  * @typedef {object} ResourceInput
  * @property {string} type        4-byte type code (characters 0–255), e.g. 'cicn' or 'wnd#'
@@ -30,7 +41,7 @@ const REF_ENTRY_SIZE = 12;
  *                                tools read them as MacRoman, so keep names ASCII
  *                                unless you encode MacRoman yourself ('é' here is
  *                                0xE9, which ResEdit shows as 'È').
- * @property {number} [attributes] resource attribute byte (default 0)
+ * @property {number} [attributes] resource attribute byte (default SCHEME_ATTRIBUTES)
  * @property {Uint8Array} data    resource body
  */
 
@@ -119,7 +130,7 @@ export function writeResourceFork(resources) {
       view.setInt16(ref, r.id);
       view.setUint16(ref + 2, nameOffsets.has(r) ? nameOffsets.get(r) : 0xffff);
       const off = dataOffsets.get(r);
-      out[ref + 4] = r.attributes ?? 0;
+      out[ref + 4] = r.attributes ?? SCHEME_ATTRIBUTES;
       out[ref + 5] = (off >> 16) & 0xff;
       out[ref + 6] = (off >> 8) & 0xff;
       out[ref + 7] = off & 0xff;

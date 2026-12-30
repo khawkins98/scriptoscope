@@ -55,7 +55,10 @@ for (const slug of slugs) {
       const { errors, warnings } = checkScheme(resources, theme);
       assert.deepEqual(errors, []);
       assert.deepEqual(warnings, []);
-      assert.equal(parseResourceFork(fork).length, resources.length);
+      const parsed = parseResourceFork(fork);
+      assert.equal(parsed.length, resources.length);
+      // System heap and purgeable, as original schemes are; without it classic crashes (guide §4.8).
+      assert.deepEqual(parsed.filter((r) => r.attributes !== 0x60).map((r) => `${r.type} ${r.id}`), []);
       assert.ok(theme.bodyBackground?.pattern, 'document body pattern is wired');
     });
 

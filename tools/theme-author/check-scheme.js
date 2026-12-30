@@ -17,6 +17,7 @@ import { decodeCinf } from '../theme-loader/decoders/cinf.js';
 import { WINDOW_TYPE_IDENTITIES } from '../theme-loader/window-type-identities.js';
 import { macChannelToSrgb } from '../theme-loader/mac-gamma.js';
 import { contrastRatio } from './palette-report.js';
+import { SYSTEM_HEAP } from './resource-fork-writer.js';
 
 // Part codes that absorb extra width/height when the window grows.
 const GROW_CODES = new Set([8, 11, 12, 18]);
@@ -60,6 +61,14 @@ export function checkScheme(resources, theme) {
   for (const r of resources.filter((r) => r.type === 'cicn')) {
     const c = cicn(r.id);
     if (c && !c.maskAlpha.some((a) => a > 0)) warnings.push(`cicn ${r.id}: every pixel is transparent`);
+  }
+
+  // ── Images must load into the system heap (docs/authoring-a-scheme.md §4.8) ──
+  // The writer sets this by default, so only an explicit attribute can lose it.
+  // Four corpus schemes leave it off a few images, so it is only a warning.
+  const appHeap = resources.filter((r) => r.type === 'cicn' && r.attributes !== undefined && !(r.attributes & SYSTEM_HEAP));
+  if (appHeap.length) {
+    warnings.push(`${appHeap.length} cicn(s) lack the system-heap attribute (${appHeap.slice(0, 4).map((r) => r.id).join(', ')}${appHeap.length > 4 ? ', …' : ''}); classic Kaleidoscope can crash or report error 25. Drop \`attributes\` to use the default`);
   }
 
   // ── Window types ──
@@ -248,8 +257,8 @@ export function checkScheme(resources, theme) {
     `WindowShade sounds (snd -14336/-14335) ${sounds.every(Boolean) ? 'yes' : sounds.some(Boolean) ? 'only one of the pair' : 'no (system default)'}; ` +
     `Finder colours (cicn -9552…-9548) ${finderColours ? 'yes (Mac OS 8 only)' : 'no (system default)'}; Finder icons ${yes(finderIcons)}; accent colours (Colr 129 flag) ${accent ? 'yes' : 'no'}`);
 
-  // Schemes with large frame images have run out of memory in classic, so the
-  // largest one is worth seeing on every build (authoring guide §4.8).
+  // Large frames redraw slowly in classic, so the largest one is worth seeing
+  // on every build (authoring guide §4.8).
   const largest = resources.filter((r) => r.type === 'wnd#')
     .flatMap((w) => [w.id, w.id + 1].map((id) => ({ w, image: find('cicn', id), pmap: cicn(id)?.pmap })))
     .filter((f) => f.image && f.pmap)

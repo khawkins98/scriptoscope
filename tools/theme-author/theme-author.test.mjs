@@ -32,6 +32,21 @@ test('resource fork round-trips types, ids, names and bytes', () => {
   }
 });
 
+test('resources load purgeable into the system heap unless a scheme says otherwise', () => {
+  const data = new Uint8Array(4);
+  const parsed = parseResourceFork(writeResourceFork([
+    { type: 'cicn', id: 1, data }, { type: 'wnd#', id: 1, data }, { type: 'cicn', id: 2, data, attributes: 0 },
+  ]));
+  assert.deepEqual(parsed.map((r) => [r.type, r.id, r.attributes]), [['cicn', 1, 0x60], ['cicn', 2, 0], ['wnd#', 1, 0x60]]);
+});
+
+test('checkScheme warns when an image is kept out of the system heap', () => {
+  const at = (id, attributes) => ({ type: 'cicn', id, data: encodeCicn(new Raster(4, 4).fillRect(0, 0, 4, 4, '#336699')), attributes });
+  const heap = (resources) => checkScheme(resources).warnings.filter((w) => /system-heap/.test(w));
+  assert.deepEqual(heap([at(1, undefined), at(2, 0x60), at(3, 0x40)]), []);
+  assert.match(heap([at(1, 0), at(2, 0x20), at(3, 0x60)]).join(), /2 cicn\(s\) .*\(1, 2\)/);
+});
+
 test('resource fork rejects duplicates and bad type codes', () => {
   const d = new Uint8Array(0);
   assert.throws(() => writeResourceFork([{ type: 'cicn', id: 1, data: d }, { type: 'cicn', id: 1, data: d }]), /duplicate/);

@@ -1,6 +1,6 @@
 // Scheme authoring toolkit: the write-side counterpart of tools/theme-loader/.
 // Pure and portable (no fs, no DOM). Start with docs/authoring-a-scheme.md.
-export { writeResourceFork } from './resource-fork-writer.js';
+export { writeResourceFork, SCHEME_ATTRIBUTES } from './resource-fork-writer.js';
 export { encodeCicn } from './encode-cicn.js';
 export { encodeWnd, encodeCinf, encodeColr, encodeVers } from './encode-records.js';
 export { Raster, mix, verticalGradient, ditheredGradient, bayer } from './raster.js';
