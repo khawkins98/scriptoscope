@@ -144,7 +144,7 @@ async function prepareControl(el: Promotable, theme: ThemeInput, signal?: AbortS
         setStyleOwned(el, {
           position: 'absolute', inset: '0', opacity: '0', cursor: 'inherit',
           zIndex: '2', width: '100%', height: '100%', font: 'inherit', margin: '0', padding: '0',
-          border: '0', appearance: 'none',
+          border: '0', borderRadius: '0', appearance: 'none',
         }, restore);
       } else setStyleOwned(el, hiddenStyle, restore);
       if (label?.textContent?.trim()) {
