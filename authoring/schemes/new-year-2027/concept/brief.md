@@ -4,7 +4,7 @@
 
 The window is the night sky at midnight: a luminous gold-and-pink firework
 left of a foil title plate, large gold **2027** numerals under a cyan burst on
-the right, and a pocket watch with both hands on twelve.
+the right, a corner clock striking twelve and a pocket watch on the scroll bar.
 
 One light comes from the upper left. Midnight navy carries the celebration;
 gold highlights stay clear, pink and cyan belong to the bursts and confetti, and

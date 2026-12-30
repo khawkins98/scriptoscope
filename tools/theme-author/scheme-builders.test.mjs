@@ -136,6 +136,137 @@ test('Finder colours point at a pattern only when one is given', () => {
   assert.deepEqual([-9552, -9551, -9550].map((id) => decodeCinf(find('cinf', id).data).bgPatternId), [0, 128, 0]);
 });
 
+/**
+ * Each state's art gets its own colour, so a decoded resource says which state
+ * it was drawn for. The expected ids are written out from the family specs
+ * (docs/spec/engine/, corpus-corroborated-ids.md), not taken from the builder.
+ */
+const labelled = () => {
+  const keys = [], channel = [0, 0x55, 0xaa, 0xff];
+  const paint = (key) => {
+    let i = keys.indexOf(key);
+    if (i < 0) i = keys.push(key) - 1;
+    assert.ok(i < 64, 'four levels per channel');
+    return `#${[i & 3, (i >> 2) & 3, i >> 4].map((v) => channel[v].toString(16).padStart(2, '0')).join('')}`;
+  };
+  const read = ({ rgba }) => {
+    const at = rgba.findIndex((v, i) => i % 4 === 3 && v === 255) - 3;
+    const level = (v) => channel.reduce((best, c, i) => (Math.abs(c - v) < Math.abs(channel[best] - v) ? i : best), 0);
+    return keys[level(rgba[at]) + 4 * level(rgba[at + 1]) + 16 * level(rgba[at + 2])];
+  };
+  return { paint, read, art: (w, h, key) => flat(w, h, paint(key)) };
+};
+const assertStates = (build, expected, type = 'cicn') => {
+  const label = labelled(), { find } = collect((add) => build(add, label));
+  const decode = type === 'cicn' ? decodeCicn : decodePpat;
+  const got = Object.fromEntries(Object.keys(expected).map((id) => [id, label.read(decode(find(type, Number(id)).data))]));
+  assert.deepEqual(got, expected);
+};
+
+test('push buttons, rings and checkables: which id shows which state', () => {
+  assertStates((add, { art }) => kit.addPushButtons(add, { face: (t) => art(8, 8, t), faceCinf: () => ({}), ring: (t) => art(8, 8, `${t} ring`), ringCinf: {} }),
+    { '-10240': 'inactive', '-10239': 'normal', '-10238': 'pressed', '-10232': 'inactive ring', '-10231': 'normal ring' });
+  assertStates((add, { art }) => kit.addCheckables(add, (kind, value, tier) => art(12, 12, `${['box', 'radio'][kind]} ${['off', 'on', 'mixed'][value]} ${['disabled', 'normal', 'pressed'][tier]}`)), {
+    '-9504': 'box off disabled', '-9503': 'box off normal', '-9502': 'box off pressed', '-9501': 'box on disabled', '-9500': 'box on normal', '-9499': 'box on pressed',
+    '-9498': 'box mixed disabled', '-9497': 'box mixed normal', '-9496': 'box mixed pressed',
+    '-9492': 'radio off disabled', '-9491': 'radio off normal', '-9490': 'radio off pressed', '-9489': 'radio on disabled', '-9488': 'radio on normal', '-9487': 'radio on pressed',
+    '-9486': 'radio mixed disabled', '-9485': 'radio mixed normal', '-9484': 'radio mixed pressed',
+  });
+});
+
+test('scroll bars and sliders: which id shows which state', () => {
+  assertStates((add, { art }) => kit.addScrollbars(add, {
+    tracks: { track: (h, t, look, double) => art(4, 4, `${h ? 'h' : 'v'} ${look}${double ? ' double' : ''} ${t}`), inactive: (h, t) => art(4, 4, `${h ? 'h' : 'v'} inactive ${t}`) },
+    thumb: (h, t, pressed, ghost) => art(t, t, `${h ? 'h' : 'v'} thumb ${ghost ? 'ghost' : pressed ? 'pressed' : 'normal'} ${t}`),
+    littleArrows: (look, part) => art(4, 4, `little ${look} ${part ?? ''}`.trim()),
+  }), {
+    '-8288': 'h inactive 16', '-8287': 'h off 16', '-8286': 'h normal 16', '-8285': 'h pressed 16', '-8283': 'h off double 16', '-8282': 'h normal double 16', '-8281': 'h pressed double 16',
+    '-8280': 'v inactive 16', '-8279': 'v off 16', '-8278': 'v normal 16', '-8277': 'v pressed 16', '-8275': 'v off double 16', '-8274': 'v normal double 16', '-8273': 'v pressed double 16',
+    '-8270': 'h inactive 11', '-8268': 'h normal 11', '-8262': 'v inactive 11', '-8260': 'v normal 11',
+    '-10208': 'v thumb normal 16', '-10207': 'v thumb pressed 16', '-10206': 'h thumb normal 16', '-10205': 'h thumb pressed 16',
+    '-8252': 'v thumb normal 11', '-8251': 'v thumb pressed 11', '-8250': 'h thumb normal 11', '-8249': 'h thumb pressed 11',
+    '-8272': 'v thumb ghost 16', '-8271': 'h thumb ghost 16', '-8254': 'v thumb ghost 11', '-8253': 'h thumb ghost 11',
+    '-10048': 'little inactive', '-10047': 'little normal', '-10046': 'little pressed up', '-10045': 'little pressed down',
+  });
+  assertStates((add, { art, paint }) => kit.addSliders(add, { cap: 1, trackHeight: 4, track: (t) => art(3, 4, t), tick: (t) => paint(`${t} tick`), thumb: () => art(15, 16, 'thumb') }), {
+    '-10144': 'inactive', '-10143': 'normal', '-10142': 'pressed', '-10140': 'inactive tick', '-10139': 'normal tick',
+    '-10132': 'inactive', '-10131': 'normal', '-10130': 'pressed', '-10128': 'inactive', '-10127': 'normal', '-10126': 'pressed',
+  });
+});
+
+test('tabs, bevel buttons and popups: which id shows which state', () => {
+  const text = { x: 0, y: 0 };
+  assertStates((add, { art }) => kit.addTabs(add, {
+    face: (size, tier, front) => ({ art: art(16, front ? size.front : size.rear, `${size.name} ${front ? 'front' : 'rear'} ${tier}`), text }), pane: (state) => art(13, 13, `pane ${state}`),
+  }), {
+    '-9976': 'SSF rear inactive', '-9975': 'SSF rear normal', '-9974': 'SSF rear pressed', '-9973': 'SSF front inactive', '-9972': 'SSF front normal', '-9971': 'SSF front pressed', '-9970': 'pane inactive', '-9969': 'pane active',
+    '-9984': 'LSF rear inactive', '-9983': 'LSF rear normal', '-9982': 'LSF rear pressed', '-9981': 'LSF front inactive', '-9980': 'LSF front normal', '-9979': 'LSF front pressed', '-9978': 'pane inactive', '-9977': 'pane active',
+  });
+  const bevels = {};
+  for (const [base, size] of [[10171, 16], [10162, 20], [10153, 24]]) ['on pressed', 'on normal', 'on inactive', 'off pressed', 'off normal', 'off inactive'].forEach((s, i) => { bevels[-(base + i)] = `${size} ${s}`; });
+  assertStates((add, { art }) => kit.addBevelButtons(add, { side: 2, face: (size, on, tier) => ({ art: art(size, size, `${size} ${on ? 'on' : 'off'} ${tier}`), text }) }), bevels);
+  assertStates((add, { art }) => kit.addPopupButtons(add, { piece: (part, w, tier) => art(w, 16, `${part} ${tier}`), glyph: (w, h, tier) => art(w, h, `glyph ${w} ${tier}`) }), {
+    '-8208': 'text inactive', '-8207': 'text normal', '-8206': 'text pressed', '-8205': 'arrow inactive', '-8204': 'arrow normal', '-8203': 'arrow pressed', '-8202': 'both inactive', '-8201': 'both normal', '-8200': 'both pressed',
+    '-8199': 'glyph 11 inactive', '-8198': 'glyph 11 normal', '-8197': 'glyph 11 pressed', '-8196': 'glyph 9 inactive', '-8195': 'glyph 9 normal', '-8194': 'glyph 9 pressed',
+  });
+});
+
+test('menus, progress and Finder pieces: which id shows which state', () => {
+  assertStates((add, { art }) => kit.addMenus(add, {
+    bar: art(20, 20, 'bar'), barSelected: art(20, 20, 'bar selected'), background: (solo) => art(10, 10, solo ? 'solo' : 'pull-down'), selected: art(8, 8, 'item selected'),
+    divider: art(14, 2, 'divider'), grabber: (pressed) => art(8, 8, pressed ? 'grabber pressed' : 'grabber'), menuSide: 2, itemCorner: 2,
+  }), {
+    '-12240': 'bar', '-12239': 'bar', '-12238': 'bar selected', '-12237': 'pull-down', '-12236': 'item selected', '-12235': 'divider',
+    '-12234': 'solo', '-12233': 'item selected', '-12232': 'divider', '-12231': 'grabber', '-12230': 'grabber pressed',
+  });
+  const progress = (add, { art }) => kit.addProgress(add, { corner: 1, fillCap: 1, ...Object.fromEntries(['frame', 'fill', 'track'].map((part) => [part, (s) => art(8, 8, `${part} ${s}`)])), indeterminate: (s) => art(8, 8, `step ${s}`) });
+  assertStates(progress, { '-10080': 'frame active', '-10079': 'fill active', '-10078': 'track active', '-10077': 'frame inactive', '-10076': 'fill inactive', '-10075': 'track inactive' });
+  assertStates(progress, { '-10080': 'step active', '-10073': 'step active', '-10072': 'step inactive', '-10065': 'step inactive' }, 'ppat');
+  assertStates((add, { art }) => {
+    kit.addListHeaders(add, (s) => art(12, 12, `header ${s}`));
+    kit.addDisclosures(add, (angle, tier) => art(12, 12, `${angle} ${tier}`));
+    kit.addGrowBoxes(add, (s) => art(16, 16, `grow ${s}`));
+  }, {
+    '-9568': 'header inactive', '-9567': 'header active',
+    '-10112': '0 inactive', '-10111': '0 normal', '-10110': '0 pressed', '-10109': '22.5 normal', '-10108': '45 normal', '-10107': '67.5 normal',
+    '-10104': '90 inactive', '-10103': '90 normal', '-10102': '90 pressed', '-10101': '67.5 normal', '-10100': '45 normal', '-10099': '22.5 normal',
+    '-14334': 'grow inactive', '-14333': 'grow active', '-14310': 'grow inactive', '-14309': 'grow active',
+  });
+});
+
+test('art of the wrong size is refused, not sliced wrongly', () => {
+  const build = (fn) => () => collect(fn), text = { x: 0, y: 0 };
+  const slider = { cap: 2, trackHeight: 5, track: () => flat(5, 5), tick: () => RED, thumb: () => flat(15, 16) };
+  assert.throws(build((add) => kit.addSliders(add, { ...slider, thumb: () => flat(15, 20) })), /thumb cell 0: art is 15×20, expected 15×16/);
+  assert.throws(build((add) => kit.addSliders(add, { ...slider, track: () => flat(4, 5) })), /needs 5 rows and a middle column/);
+  assert.throws(build((add) => kit.addScrollbars(add, { tracks: { track: () => flat(4, 4), inactive: () => flat(4, 4) }, thumb: () => flat(9, 9), littleArrows: () => flat(4, 4) })), /thumb is 9px across a 16px bar/);
+  assert.throws(build((add) => kit.addBevelButtons(add, { side: 2, face: () => ({ art: flat(16, 16), text }) })), /Normal Bevel Button On Pressed: art is 16×16, expected 20×20/);
+  assert.throws(build((add) => kit.addTabs(add, { face: () => ({ art: flat(16, 21), text }), pane: () => flat(13, 13) })), /SSF Disabled Front Tab: art is 16×21, expected 16×22/);
+  assert.throws(build((add) => kit.addGrowBoxes(add, () => flat(15, 16))), /addGrowBoxes: Inactive Grow Box/);
+});
+
+test('the showcase lists finished schemes only, credited from their metadata', async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { firstPartySchemes } = await import('../../scripts/lib/first-party-schemes.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'schemes-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  const good = readFileSync(new URL('../../authoring/schemes/castle/scheme.rsrc', import.meta.url));
+  const put = (dir, files) => { mkdirSync(join(root, dir)); for (const [f, data] of Object.entries(files)) writeFileSync(join(root, dir, f), data); };
+  put('done', { 'meta.json': '{"name":"Done","author":{"name":"A. Uthor","year":2025}}', 'scheme.rsrc': good });
+  put('nameless', { 'meta.json': '{}', 'scheme.rsrc': good });
+  put('unbuilt', { 'meta.json': '{"name":"Unbuilt"}' });
+  put('iconless', { 'meta.json': '{"name":"Iconless"}', 'scheme.rsrc': kit.writeResourceFork([{ type: 'cicn', id: 1, data: new Uint8Array(4) }]) });
+  put('broken', { 'meta.json': '{', 'scheme.rsrc': good });
+  const warnings = [];
+  assert.deepEqual(firstPartySchemes({ root, warn: (m) => warnings.push(m) }), [
+    { dir: 'done', name: 'Done', author: 'A. Uthor', year: 2025 }, { dir: 'nameless', name: 'nameless', author: undefined, year: undefined },
+  ]);
+  assert.deepEqual(warnings.map((w) => w.match(/skipping (\w+)/)[1]), ['broken', 'iconless'], 'broken files are reported; unfinished folders are not');
+  assert.deepEqual(firstPartySchemes().length, 5);
+});
+
 test('pickerIconFork refuses a scheme with no icon', async () => {
   const { pickerIconFork } = await import('./picker-icon.js');
   assert.throws(() => pickerIconFork(kit.writeResourceFork([{ type: 'cicn', id: 1, data: new Uint8Array(4) }])), /no icon family -16455/);

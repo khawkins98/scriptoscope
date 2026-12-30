@@ -1,7 +1,8 @@
 {
   "name": "Castle",
   "author": {
-    "name": "Scriptoscope contributors"
+    "name": "Scriptoscope contributors",
+    "year": 2026
   },
   "origin": {
     "kind": "first-party-authored",

@@ -71,7 +71,9 @@ for (const slug of slugs) {
     await t.test('the utility pressed strip matches the utility window\'s own widgets', () => {
       const rects = decodeWnd(find('wnd#', -14304).data).rectangles;
       const widths = [1, 2, 3].map((part) => { const { left, right } = rects.find((r) => r.part === part).rect; return right - left; });
-      assert.ok(widths[0] > 0, 'close widget');
+      // The web cuts utility widgets from the document strip (R24), so the close boxes must be the same size.
+      const box = (id) => { const { rect } = decodeWnd(find('wnd#', id).data).rectangles.find((r) => r.part === 1); return [rect.right - rect.left, rect.bottom - rect.top]; };
+      assert.deepEqual(box(-14304), box(-14336), 'utility and document close boxes');
       // The reference shows all three; the picture schemes save the room for the title.
       if (slug !== REFERENCE) assert.deepEqual(widths.slice(1), [0, 0], 'no zoom or collapse');
       assert.equal(decodeCicn(find('cicn', -14298).data).width, widths.reduce((a, b) => a + b, 0));

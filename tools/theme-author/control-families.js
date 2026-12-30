@@ -19,6 +19,12 @@ import { barRaster, flipY, rolled, transpose } from './raster-ops.js';
 const NONE = { x: 0, y: 0 };
 const cinf = (fields) => encodeCinf({ tileSides: 0, patternAnchor: 0, bgPatternId: 0, embossPixel: NONE, ...fields });
 
+/** Encode art whose size the slicing or the engine fixes; a wrong size would load and then draw the wrong pixels. */
+const sized = (art, w, h, what) => {
+  if (art.width !== w || art.height !== h) throw new Error(`${what}: art is ${art.width}×${art.height}, expected ${w}×${h}`);
+  return encodeCicn(art);
+};
+
 // ── Push buttons and the default ring ──────────────────────────────────────
 // docs/spec/engine/push-button.md. Corners copied 1:1, edge bands stretched
 // (or tiled: tileSides), middle one colour at bgPixel. The ring is drawn 4px
@@ -106,17 +112,23 @@ export function addScrollbars(add, { width = 16, smallWidth = 11, tracks, thumb,
       }
     }
   }
+  // A thumb covers the track across the bar, so its cross size is the bar's.
+  const drawThumb = (horizontal, t, ...looks) => {
+    const art = thumb(horizontal, t, ...looks), cross = horizontal ? art.height : art.width;
+    if (cross !== t) throw new Error(`addScrollbars: a ${horizontal ? 'horizontal' : 'vertical'} thumb is ${cross}px across a ${t}px bar`);
+    return encodeCicn(art);
+  };
   // Thumbs (TH3/TH4) and their small forms (+1956, TH5).
   for (const [id, horizontal, pressed] of [[-10208, false, false], [-10207, false, true], [-10206, true, false], [-10205, true, true]]) {
     const label = `${pressed ? 'Pressed ' : ''}${horizontal ? 'Horizontal' : 'Vertical'} Thumb`;
-    add('cicn', id, encodeCicn(thumb(horizontal, width, pressed)), label);
-    add('cicn', id + 1956, encodeCicn(thumb(horizontal, smallWidth, pressed)), `Small ${label}`);
+    add('cicn', id, drawThumb(horizontal, width, pressed), label);
+    add('cicn', id + 1956, drawThumb(horizontal, smallWidth, pressed), `Small ${label}`);
   }
   // Ghost thumbs: the drag outline (−8272 vertical, −8271 horizontal, +18 small).
   for (const [id, horizontal] of [[-8272, false], [-8271, true]]) {
     const label = `${horizontal ? 'Horizontal' : 'Vertical'} Ghost Thumb`;
-    add('cicn', id, encodeCicn(thumb(horizontal, width, false, true)), label);
-    add('cicn', id + 18, encodeCicn(thumb(horizontal, smallWidth, false, true)), `Small ${label}`);
+    add('cicn', id, drawThumb(horizontal, width, false, true), label);
+    add('cicn', id + 18, drawThumb(horizontal, smallWidth, false, true), `Small ${label}`);
   }
   add('cicn', -10048, encodeCicn(littleArrows('inactive')), 'Inactive Little Arrows');
   add('cicn', -10047, encodeCicn(littleArrows('normal')), 'Little Arrows');
@@ -146,8 +158,13 @@ export function addSliders(add, { cap, trackHeight, track, thumb, tick }) {
   const strip = (kind, flip) => {
     const out = new Raster(width, H * 4);
     // Flip each cell on its own, so the cell order is kept.
-    for (let cell = 0; cell < 4; cell++) { const one = thumb(kind, cell); out.blit(flip ? flipY(one) : one, 0, cell * H); }
+    for (let cell = 0; cell < 4; cell++) { const one = thumb(kind, cell); sized(one, width, H, `addSliders: ${kind} thumb cell ${cell}`); out.blit(flip ? flipY(one) : one, 0, cell * H); }
     return out;
+  };
+  const drawTrack = (tier) => {
+    const art = track(tier);
+    if (art.width <= 2 * cap || art.height !== trackHeight) throw new Error(`addSliders: the track is ${art.width}×${art.height}; it needs ${trackHeight} rows and a middle column between two ${cap}px caps`);
+    return art;
   };
   const groups = [
     { g: 0, h: 'Down Pointing', v: 'Right Pointing', kind: 'pointer', flip: false },
@@ -159,7 +176,7 @@ export function addSliders(add, { cap, trackHeight, track, thumb, tick }) {
     for (const { g, kind, flip, [axis]: label } of groups) {
       const gb = base + 6 * g;
       [['inactive', 'Inactive '], ['normal', ''], ['pressed', 'Pressed ']].forEach(([tier, prefix], t) => {
-        add('cicn', gb + t, encodeCicn(orient(track(tier))), `${prefix}${label} Slider Track`);
+        add('cicn', gb + t, encodeCicn(orient(drawTrack(tier))), `${prefix}${label} Slider Track`);
         add('cinf', gb + t, cinf({ cornerSize: cap, sideThickness: trackHeight }), `${prefix}${label} Slider Track`);
       });
       add('cicn', gb + 3, encodeCicn(orient(strip(kind, flip))), `${label} Slider Thumbs`);
@@ -197,13 +214,13 @@ export function addTabs(add, { sizes = TAB_SIZES, face, pane }) {
         const id = size.base + state + (front ? 3 : 0);
         const { art, text } = face(size, tier, front);
         const name = `${size.name} ${tag}${front ? 'Front' : 'Rear'} Tab`;
-        add('cicn', id, encodeCicn(art), name);
+        add('cicn', id, sized(art, art.width, front ? size.front : size.rear, `addTabs: ${name}`), name);
         add('cinf', id, cinf({ cornerSize: size.c, sideThickness: size.s, bgPixel: { x: size.c, y: size.bgY ?? size.s }, textPixel: text }), name);
       });
     }
     for (const [off, state, tag] of [[6, 'inactive', 'Inactive'], [7, 'active', 'Active']]) {
       const name = `${size.name} ${tag} Tab Pane`;
-      add('cicn', size.base + off, encodeCicn(pane(state)), name);
+      add('cicn', size.base + off, sized(pane(state), 13, 13, `addTabs: ${name}`), name);
       add('cinf', size.base + off, cinf({ cornerSize: 4, sideThickness: 4, bgPixel: { x: 4, y: 4 }, textPixel: { x: 6, y: 6 } }), name);
     }
   }
@@ -231,7 +248,7 @@ export function addBevelButtons(add, { side, tileSides = 0, face }) {
       [['pressed', ' Pressed'], ['normal', ''], ['inactive', ' Disabled']].forEach(([tier, tag], state) => {
         const id = -(base + value + state), name = `${label} Bevel Button ${on ? 'On' : 'Off'}${tag}`;
         const { art, text } = face(size, on, tier);
-        add('cicn', id, encodeCicn(art), name);
+        add('cicn', id, sized(art, size, size, `addBevelButtons: ${name}`), name);
         add('cinf', id, cinf({ cornerSize: corner, sideThickness: side, tileSides, bgPixel: { x: mid, y: mid }, textPixel: text }), name);
       });
     }
@@ -255,17 +272,17 @@ export function addPopupButtons(add, { piece, glyph }) {
   const tiers = [['inactive', 'Disabled'], ['normal', 'Normal'], ['pressed', 'Pressed']];
   const slice = (sideThickness, bgPixel, textPixel) => cinf({ cornerSize: 6, sideThickness, bgPixel, textPixel });
   tiers.forEach(([tier, tag], i) => {
-    add('cicn', -8208 + i, encodeCicn(piece('text', 14, tier)), `${tag} Popup Button Text`);
+    add('cicn', -8208 + i, sized(piece('text', 14, tier), 14, 16, 'addPopupButtons: text piece'), `${tag} Popup Button Text`);
     add('cinf', -8208 + i, slice(4, { x: 7, y: 8 }, { x: 0, y: 8 }), `${tag} Popup Button Text`);
-    add('cicn', -8205 + i, encodeCicn(piece('arrow', 14, tier)), `${tag} Popup Button Arrow`);
+    add('cicn', -8205 + i, sized(piece('arrow', 14, tier), 14, 16, 'addPopupButtons: arrow piece'), `${tag} Popup Button Arrow`);
     add('cinf', -8205 + i, slice(6, { x: 5, y: 8 }, { x: 13, y: 8 }), `${tag} Popup Button Arrow`);
-    add('cicn', -8202 + i, encodeCicn(piece('both', 16, tier)), `${tag} Arrow Only Popup`);
+    add('cicn', -8202 + i, sized(piece('both', 16, tier), 16, 16, 'addPopupButtons: both piece'), `${tag} Arrow Only Popup`);
     add('cinf', -8202 + i, slice(6, { x: 8, y: 8 }, NONE), `${tag} Arrow Only Popup`);
   });
   tiers.forEach(([tier], i) => {
     const tag = ['Inactive', 'Active', 'Pressed'][i];
-    add('cicn', -8199 + i, encodeCicn(glyph(11, 12, tier)), `${tag} Large Popup Arrow Glyph`);
-    add('cicn', -8196 + i, encodeCicn(glyph(9, 10, tier)), `${tag} Small Popup Arrow Glyph`);
+    add('cicn', -8199 + i, sized(glyph(11, 12, tier), 11, 12, 'addPopupButtons: large glyph'), `${tag} Large Popup Arrow Glyph`);
+    add('cicn', -8196 + i, sized(glyph(9, 10, tier), 9, 10, 'addPopupButtons: small glyph'), `${tag} Small Popup Arrow Glyph`);
   });
 }
 
@@ -290,7 +307,7 @@ export function addMenus(add, { bar, barSelected, background, selected, divider,
   const barC = MENU_BAR_HEIGHT / 2;
   const face = (id, art, c, s, name) => { add('cicn', id, encodeCicn(art), name); add('cinf', id, faceCinf(c, s), name); };
   const line = (id, name) => {
-    add('cicn', id, encodeCicn(divider), name);
+    add('cicn', id, sized(divider, 2 * DIVIDER_CORNER + 2, 2, 'addMenus: divider'), name);
     add('cinf', id, cinf({ cornerSize: DIVIDER_CORNER, sideThickness: 1, bgPixel: NONE, textPixel: NONE }), name);
   };
   face(-12240, bar, barC, barC, 'Menu Bar Background');
@@ -344,32 +361,33 @@ export function addProgress(add, { corner, fillCap, tileFill = false, frame, fil
  */
 export function addListHeaders(add, draw) {
   for (const [id, state, name, cinfName] of [[-9568, 'inactive', 'Inactive Finder Header', 'Inactive Header'], [-9567, 'active', 'Finder Header', 'Active Header']]) {
-    add('cicn', id, encodeCicn(draw(state)), name);
+    add('cicn', id, sized(draw(state), 12, 12, 'addListHeaders'), name);
     add('cinf', id, encodeCinf({ cornerSize: 2, sideThickness: 2, tileSides: 0, patternAnchor: 0, bgPatternId: 0, bgPixel: { x: 3, y: 3 }, textPixel: { x: 5, y: 5 } }), cinfName);
   }
 }
 
 /**
  * Disclosure triangles, 12×12, with the three frames that turn between right and down.
- * The runtime finds them by these author names (src/controls.ts composeDisclosure).
+ * The runtime looks these ids up first and falls back to the names (src/controls.ts composeDisclosure).
  * @param {(angle: number, tier) => Raster} draw  0° points right, 90° down
  */
 export function addDisclosures(add, draw) {
+  const triangle = (angle, tier) => sized(draw(angle, tier), 12, 12, 'addDisclosures');
   for (const [base, angle, name, frames, verb] of [
     [-10112, 0, 'Right Pointing Disclosure Triangle', [22.5, 45, 67.5], 'Opening'],
     [-10104, 90, 'Down Pointing Disclosure Triangle', [67.5, 45, 22.5], 'Closing'],
   ]) {
-    add('cicn', base, encodeCicn(draw(angle, 'inactive')), `Inactive ${name}`);
-    add('cicn', base + 1, encodeCicn(draw(angle, 'normal')), name);
-    add('cicn', base + 2, encodeCicn(draw(angle, 'pressed')), `Pressed ${name}`);
-    frames.forEach((a, i) => add('cicn', base + 3 + i, encodeCicn(draw(a, 'normal')), `Disclosure Triangle ${verb} Frame ${['One', 'Two', 'Three'][i]}`));
+    add('cicn', base, triangle(angle, 'inactive'), `Inactive ${name}`);
+    add('cicn', base + 1, triangle(angle, 'normal'), name);
+    add('cicn', base + 2, triangle(angle, 'pressed'), `Pressed ${name}`);
+    frames.forEach((a, i) => add('cicn', base + 3 + i, triangle(a, 'normal'), `Disclosure Triangle ${verb} Frame ${['One', 'Two', 'Three'][i]}`));
   }
 }
 
 /** Grow boxes, 16×16: classic draws them in the content corner of document and movable modal windows. */
 export function addGrowBoxes(add, draw) {
   for (const [id, state, name] of [[-14334, 'inactive', 'Inactive Grow Box'], [-14333, 'active', 'Active Grow Box'],
-    [-14310, 'inactive', 'Inactive Movable Modal Grow Box'], [-14309, 'active', 'Active Movable Modal Grow Box']]) add('cicn', id, encodeCicn(draw(state)), name);
+    [-14310, 'inactive', 'Inactive Movable Modal Grow Box'], [-14309, 'active', 'Active Movable Modal Grow Box']]) add('cicn', id, sized(draw(state), 16, 16, `addGrowBoxes: ${name}`), name);
 }
 
 /**

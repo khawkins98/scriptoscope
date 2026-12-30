@@ -12,6 +12,7 @@
 import { cp, mkdir, readdir, access, readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { firstPartySchemes } from './lib/first-party-schemes.mjs';
 import { pickerIconFork, PICKER_ICON_FILE } from '../tools/theme-author/picker-icon.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -108,10 +109,8 @@ for (const slug of await readdir(themesDir)) {
 // and classic screenshots don't. They stay out of themes/ so the corpus
 // manifest and gates never list them.
 const authoredDir = resolve(root, 'authoring/schemes');
-for (const slug of await readdir(authoredDir)) {
-  const srcDir = resolve(authoredDir, slug);
-  if (!(await exists(resolve(srcDir, 'scheme.rsrc')))) continue;
-  const dstDir = resolve(root, 'dist/demo/authoring/schemes', slug);
+for (const { dir } of firstPartySchemes({ root: authoredDir })) {
+  const srcDir = resolve(authoredDir, dir), dstDir = resolve(root, 'dist/demo/authoring/schemes', dir);
   await mkdir(dstDir, { recursive: true });
   for (const f of ['scheme.rsrc', 'meta.json']) await copy(resolve(srcDir, f), resolve(dstDir, f));
   await writeFile(resolve(dstDir, PICKER_ICON_FILE), pickerIconFork(await readFile(resolve(srcDir, 'scheme.rsrc'))));

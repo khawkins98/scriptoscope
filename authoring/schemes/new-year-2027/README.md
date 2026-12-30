@@ -2,8 +2,8 @@
 
 A night sky at the stroke of midnight, for Happy New Year 2027. A gold and pink
 firework breaks out of a navy title bar beside a foil title plate, and a solid
-**2027** stands on the right under a cyan burst. The corner clock and the scroll
-thumb's pocket watch both read twelve.
+**2027** stands on the right under a cyan burst. The corner clock strikes twelve and
+the scroll thumb is a pocket watch.
 
 - [Art direction and geometry](concept/brief.md)
 - [Sprites and how they were extracted](sprites/README.md)

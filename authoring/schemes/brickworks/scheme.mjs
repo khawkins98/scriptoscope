@@ -1,8 +1,8 @@
 // Brickworks — an original first-party Kaleidoscope scheme, authored in code.
 //
 // Look: chunky toy construction bricks in bright primary plastic. Window
-// frames are not rectangles: a row of round studs stands up along the top
-// (only ever whole studs), document windows have raised corner bricks in a
+// frames are not rectangles: a row of round studs stands up along the top,
+// document windows have raised corner bricks in a
 // contrasting colour, the title sits on a smooth white tile, the walls are
 // offset brick courses and the bottom is a studded green baseplate. Widgets
 // are round 1×1 tiles. A generic building-toy motif: plain round studs, no

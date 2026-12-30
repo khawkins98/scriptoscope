@@ -1,17 +1,17 @@
-// The showcase's "First-party schemes" strip: every folder in
-// authoring/schemes/ that has a meta.json, so a new scheme appears here
-// without being listed by hand. The reference scheme comes first, the rest by
-// name.
-const REFERENCE = 'scriptoscope';
-const metas = import.meta.glob('../authoring/schemes/*/meta.json', { eager: true, import: 'default' });
+// The showcase's "First-party schemes" strip: every finished scheme in
+// authoring/schemes/ (scripts/lib/first-party-schemes.mjs), so a new one
+// appears without being listed by hand. The reference scheme comes first, the
+// rest by name.
+import schemes from 'virtual:first-party-schemes';
 
-export const FIRST_PARTY = Object.entries(metas)
-  .map(([path, meta]) => ({ dir: path.split('/').at(-2), name: meta.name }))
+const REFERENCE = 'scriptoscope';
+
+export const FIRST_PARTY = [...schemes]
   .sort((a, b) => (b.dir === REFERENCE) - (a.dir === REFERENCE) || a.name.localeCompare(b.name, 'en'))
-  .map(({ dir, name }) => ({
+  .map(({ dir, name, author, year }) => ({
     slug: `./authoring/schemes/${dir}`,
     name: dir === REFERENCE ? `${name} Native Theme` : name,
-    author: 'Scriptoscope', year: 2026, source: 'scheme.rsrc',
+    author, year, source: 'scheme.rsrc',
   }));
 
 /** The same schemes for the picker's icon loader: a small icon-only fork (tools/theme-author/picker-icon.js), not the whole scheme. */

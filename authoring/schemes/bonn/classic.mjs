@@ -93,7 +93,7 @@ export function build(add) {
   const resources = [
     ...aboutBox({
       name: 'Bonn',
-      description: 'Bonn on the Rhine in cherry-blossom time: the Minster, the Altes Rathaus, the Post Tower and the Langer Eugen, with Beethoven.',
+      description: 'Bonn on the Rhine in cherry-blossom time: the Minster, the Altes Rathaus and the Post Tower, with Beethoven.',
       year: 2026,
       icon: bust(), iconGamma: false,
     }),

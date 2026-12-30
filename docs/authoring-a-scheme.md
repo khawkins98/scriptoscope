@@ -85,8 +85,9 @@ Warnings require inspection even when the command exits successfully.
 4. Simplify the frame into a working skeleton before
    [making the concept image](#42-make-the-concept-image). Rebuild and reload
    after each change. Scheme checks and the showcase's first-party list both
-   find new directories automatically; the list needs only `meta.json` and
-   `scheme.rsrc`.
+   find new directories automatically. The list needs `meta.json`, a built
+   `scheme.rsrc` and the picker icon family, and credits `author.name` and
+   `author.year`.
 
 ## 3. Five ideas you need
 
@@ -426,12 +427,14 @@ sizes make centered dots easier. Verify state masks and glyph alignment.
 
 [`control-families.js`](../tools/theme-author/control-families.js) has one
 builder per family. It owns the resource ids, names, states and slicing. Your
-scheme supplies functions that return the art:
+scheme supplies functions that return the art. For example, to give a copy of the
+reference plain bevel buttons, replace the `addBevelButtons` call in its
+`parts/controls.mjs`:
 
 ```js
-import { addBevelButtons, bevelButtonFace } from '../../../tools/theme-author/index.js';
+import { addBevelButtons, bevelButtonFace } from '../../../../tools/theme-author/index.js';
 // BEVEL.on and BEVEL.off each hold inactive, normal and pressed: { outline, hi, lo, face, text }
-import { BEVEL } from './palette.mjs';
+import { BEVEL } from '../palette.mjs';
 
 export function build(add) {
   addBevelButtons(add, {

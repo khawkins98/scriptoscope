@@ -21,8 +21,6 @@ export const STUD = [
   'ohbbbbdo',
   'ohbbbbdo',
 ];
-export const STUD_W = 8;
-export const STUD_H = STUD.length;
 // The smaller stud of push buttons and tabs (it has to fit a 9px corner).
 export const STUD_SMALL = [
   '.oooo.',
@@ -49,7 +47,6 @@ export const DISC = [
   '..oobbllloo..',
   '....ooooo....',
 ];
-export const DISC_SIZE = 13;
 
 // The 17px title-bar knob (the concept's widget size at 1x): the same stair
 // rim, lit arc upper left and shade lower right.
@@ -81,31 +78,6 @@ export const GLYPH = {
   zoom: ['...X...', '...X...', '...X...', 'XXXXXXX', '...X...', '...X...', '...X...'],
   collapse: ['.......', '.......', '.......', 'XXXXXXX', '.......', '.......', '.......'],
 };
-
-// The loose bricks on the document's bottom-left corner: a tall blue 2×2
-// brick standing in front of the wall, and a low green 1×1 brick beside it on
-// the baseplate. 30 columns × 18 rows (the document's bottom band).
-// B/c/L = blue hi/base/lo, E/e/F = green hi/base/lo.
-export const STACK = [
-  '..oooooo....oooooo............',
-  '.oBBBBBBo..oBBBBBBo...........',
-  '.oBccccLo..oBccccLo...........',
-  '.oBccccLo..oBccccLo...........',
-  '.oBccccLo..oBccccLo...........',
-  'ooBccccLooooBccccLoo..oooooo..',
-  'oBBBBBBBBBBBBBBBBBLo.oEEEEEEo.',
-  'oBccccccccccccccccLo.oEeeeeFo.',
-  'oBccccccccccccccccLo.oEeeeeFo.',
-  'oBccccccccccccccccLo.oEeeeeFo.',
-  'oBccccccccccccccccLoooEeeeeFoo',
-  'oBccccccccccccccccLoEEEEEEEEFo',
-  'oBccccccccccccccccLoEeeeeeeeFo',
-  'oBccccccccccccccccLoEeeeeeeeFo',
-  'oBccccccccccccccccLoEeeeeeeeFo',
-  'oBccccccccccccccccLoEeeeeeeeFo',
-  'oLLLLLLLLLLLLLLLLLLoFFFFFFFFFo',
-  'oooooooooooooooooooooooooooooo',
-];
 
 // The wheel grow box: a 16px grey wheel. T/t = tyre hi/base, s = hub rim,
 // U/u = hub hi/base, a = axle.
@@ -141,7 +113,6 @@ export const TOP_STUD = [
   '.dllllllldd.',
   '..dddddddd..',
 ];
-export const TOP_STUD_W = 12;
 // The baseplate's studs, smaller and flatter.
 export const PLATE_STUD = [
   '..oooooo..',

@@ -41,7 +41,9 @@ const G = {
   plain: { barTop: 24, bar: 28, cornerL: 14, cornerR: 14, crest: 49, side: 9, bottomH: 14 },
 };
 const CLOCK_CORNER = 26, CORNER = 12; // bottom corners
-const SIDE_TILE = 32, SIDE_TWINKLE = 16;
+// Plain sky round one twinkle. Every row here also stores a full-width row of
+// empty content, so tall side cells cost memory in classic and buy nothing.
+const SIDE_TILE = 8, SIDE_TWINKLE = 8;
 
 const top = (g) => g.barTop + g.bar;
 /** The plate's first row, a little above the bar's middle as in the concept. */

@@ -1,11 +1,31 @@
 # Castle in real Kaleidoscope 2.3.1
 
-Current `refinement-*.png` captures are native 640×480, 1× visual compatibility
-illustrations, **not** admitted fidelity evidence. Historical upscales and
+The `builders-*.png` and `refinement-*.png` captures are native 640×480, 1× visual
+compatibility illustrations, **not** admitted fidelity evidence. Historical upscales and
 full earlier notes remain in the
 [archive](https://github.com/khawkins98/scriptoscope/tree/6c4067db5c760d617435188b5fb3e5c20a7e86d4/authoring/schemes/castle/classic).
 
-## Captured build and conditions
+## Current build
+
+- `scheme.rsrc` SHA-256: `b84c8c3460e2f04d07eb3b669642e4abb1b41900d1d610bb82261a483229de1e`
+- `scheme.bin` SHA-256: `deacdc5d45659b4a1ec15c46368cf2edfde75c6040ec0249c75944816210bfff`
+
+This build adds 60 bevel-button and popup resources to the earlier one below. No
+existing resource changed, so the earlier observations of frames, menus, picker
+and About still describe the same art. The focused run used the same conditions,
+but opened the scheme file from the Finder instead of through **Select Scheme…**.
+
+| Capture | Observation |
+|---|---|
+| `builders-window-moved.png` | Finder window dragged; frame and windows behind it redraw |
+| `builders-find-file.png` | Oak popup buttons with gold arrows; text and arrow pieces join without a seam |
+| `builders-popup-open.png` | Popup held open over its menu |
+| `builders-duplicated.png` | Finder after duplicating a file; no error |
+
+Bevel buttons load but no application in this run used them, so their native
+drawing is untested.
+
+## Earlier build and conditions
 
 - `scheme.rsrc` SHA-256: `5f3080458325200015549c2b53145baa33f1ee4f291644fc7eb16641b6e2ab6b`
 - `scheme.bin` SHA-256: `5420a108ea7cc1a166707147bbaf0372a90355f64596c1bccc0bca92e48097cf`
@@ -25,7 +45,7 @@ and [maintainer procedure](../../../../docs/authoring-a-scheme.md#48-test-in-rea
 - Tower/merlon frame and red banner draw at both captured widths. File menu,
   picker icons and held default Select button were inspected.
 
-| Current capture | Observation |
+| Capture | Observation |
 |---|---|
 | `refinement-desktop.png` | Wide Finder frame and desktop |
 | `refinement-control-panel.png` | Selected scheme; classic options enabled |
