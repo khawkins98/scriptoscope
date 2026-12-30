@@ -1,5 +1,18 @@
 # Learnings
 
+## 2026-12-30 — Playwright balances shards by test count, not by time
+
+One extended job took 42 minutes while the others took 15 to 25. It held all 18
+`chromium-dpr1` corpus matrix tests, 29 minutes in total. We had expected
+`mode: 'parallel'` to spread them, and a workflow comment said it did.
+
+Parallel mode only lets Playwright cut between a file's tests. A shard is still one
+unbroken run of the test list, so 18 neighbours among about 1,400 tests land together.
+
+**Lesson:** give a slow group its own job, and check a new layout with
+`--list --shard` and measured durations before trusting it.
+[Browser CI](tests/rendering-options/CI.md#ci-sharding-576) has the current layout.
+
 ## 2026-12-30 — The Finder keeps its old icons until a restart (#626)
 
 Our first Finder icons appeared to do nothing in Kaleidoscope 2.3.1 on System 7.5.5.
