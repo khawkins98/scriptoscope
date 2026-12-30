@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktop · Scriptoscope example</title>
+<meta name="description" content="A small desktop with menus, a Finder window and icons drawn from original Kaleidoscope schemes.">
+<link rel="stylesheet" href="../../dist/scriptoscope.css">
+<link rel="stylesheet" href="./desktop.css">
+<nav aria-label="Desktop commands">
+  <details name="bar"><summary><span>File</span></summary><div>
+    <button data-action="show"><span>Open Finder</span></button><button data-action="reset"><span>Reset position</span></button>
+    <hr><button data-action="hide"><span>Close Finder</span></button>
+  </div></details>
+  <details name="bar"><summary><span>View</span></summary><div>
+    <button data-action="previous"><span>Previous scheme</span></button><button data-action="next"><span>Next scheme</span></button>
+    <hr><button data-action="pattern" aria-pressed="true"><span>Desktop pattern</span></button>
+  </div></details>
+</nav>
+<main>
+  <section id="workspace" aria-label="Finder preview"></section>
+  <aside>
+    <h1><span>Appearance</span></h1>
+    <section>
+      <label>Scheme <select id="theme"><option value="">Host only</option></select></label>
+      <p id="credit"></p>
+      <label>Display scale <select id="scale"><option value="1">1×</option><option value="2">2×</option></select></label>
+      <label><input id="pattern" type="checkbox" checked> Use desktop pattern</label>
+      <h2>Artwork in use</h2>
+      <dl>
+        <dt>Menu bar</dt><dd id="titles"></dd>
+        <dt>Dropdown</dt><dd id="dropdown"></dd>
+        <dt>Separator</dt><dd id="separator"></dd>
+        <dt>Pop-up buttons</dt><dd id="popups"></dd>
+        <dt>Window interior</dt><dd id="interior"></dd>
+        <dt>Desktop</dt><dd id="wallpaper"></dd>
+        <dt>Finder icons</dt><dd id="icons"></dd>
+        <dt>Control Strip</dt><dd id="bevel"></dd>
+      </dl>
+      <p role="status">Loading schemes…</p>
+      <p>An experiment, and not an exact copy of the original system. The menus belong to this page.
+        Scriptoscope supplies their colors and artwork. “Host” marks parts this page styles itself.
+        <a href="../../demo/showcase.html#examples">More examples</a></p>
+      <p><small>Menu font <a href="../../demo/assets/fonts/charcoal-12-license.txt">Charcoal 12</a> by Jeremy Sachs, CC BY-SA</small></p>
+    </section>
+  </aside>
+</main>
+<footer>
+  <div role="group" aria-label="Control Strip">
+    <button data-action="previous" title="Previous scheme" aria-label="Previous scheme">◀</button>
+    <button data-action="next" title="Next scheme" aria-label="Next scheme">▶</button>
+    <button data-action="pattern" title="Desktop pattern" aria-label="Desktop pattern" aria-pressed="true">▦</button>
+    <button data-action="show" title="Open Finder" aria-label="Open Finder">▣</button>
+  </div>
+  <output>Scriptoscope · Desktop</output>
+</footer>
+<script type="importmap">{"imports":{"@khawkins98/scriptoscope":"../../dist/scriptoscope.js"}}</script>
+<script type="module" src="./host.js"></script>
+</html>

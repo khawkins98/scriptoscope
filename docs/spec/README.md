@@ -70,6 +70,8 @@ kdef-binary-inventory.md     (1.8.2 + 2.3.1 extraction recipe)
 | `apple-cdef-button-geometry.md` | Apple CDEF -1 (also track family — **NOT** the button CDEF). | `.scratch/iso-recon/code-out/CDEF-n1.asm` |
 | `apple-cdef-button-vs-our-compose.md` | Audit: our `composeButton` against the (absent) Apple button CDEF. 5 audit rows Open Apple-side. | Cross-reference |
 
+For menus, see [who draws what, and how to measure it](../research/menu-observations/2026-12-29/README.md#who-draws-a-menu).
+
 ## Kaleidoscope binary primary sources
 
 | Doc | What it is | Source binary |

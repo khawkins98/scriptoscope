@@ -255,13 +255,13 @@ export function addBevelButtons(add, { side, tileSides = 0, face }) {
   }
 }
 
-// ── Popup menu buttons (classic only) ──────────────────────────────────────
+// ── Popup menu buttons ─────────────────────────────────────────────────────
 // Ids and geometry follow 1984, the corpus scheme whose popup resources are
 // cleanly named (docs/archive/popup-menu-controls.md, docs/spec/kdef231-reference.md
 // §2.4). The text section is open on the right and the arrow section open on
-// the left, so the two butt together. The web draws a <select> with the
-// push-button face instead; how 2.3.1 composes these pieces is not decoded, so
-// the layout is best evidence.
+// the left, so the two butt together. docs/spec/engine/popup-button.md has the
+// layout measured in 2.3.1. composePopupButton, and so a promoted <select>,
+// draws all but the arrow-only pieces and small glyphs.
 
 /**
  * @param {{ piece(part: 'text'|'arrow'|'both', width: 14|16, tier): Raster, glyph(width, height, tier): Raster }} art
@@ -286,7 +286,7 @@ export function addPopupButtons(add, { piece, glyph }) {
   });
 }
 
-// ── Menus (classic only) ───────────────────────────────────────────────────
+// ── Menus ──────────────────────────────────────────────────────────────────
 // Ids from the corpus author labels (docs/spec/corpus-corroborated-ids.md).
 // Menu faces are cinf faces: corners copied 1:1, the edge bands repeat ONE
 // middle column/row, the middle is one colour. So nothing can tile along the

@@ -209,7 +209,7 @@ function bevelFace([face, edge, label], size) {
   return { art: art.swatch(text.x, text.y, label), text };
 }
 
-// ── 4. Popup menu buttons (classic only) ───────────────────────────────────
+// ── 4. Popup menu buttons ──────────────────────────────────────────────────
 const popupLooks = (C) => ({
   inactive: { face: C.paper, edge: C.shade, text: C.textOff, box: C.shade, boxEdge: C.deep, glyph: C.paper },
   normal: { face: C.white, edge: C.outline, text: C.text, box: C.accent, boxEdge: C.outline, glyph: C.white },

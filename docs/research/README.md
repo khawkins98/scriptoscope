@@ -21,4 +21,6 @@ and the role-gated [spec index](../spec/README.md). Consumer behavior belongs in
 | [Dialog transitions](./default-dialog-transitions/2026-10-19/README.md) | Transition observations |
 | [Control labels](./control-label-observations/2026-10-19/README.md) | Label observations and follow-ups |
 | [Additional control labels](./control-label-observations/2026-10-19-agjpqy/README.md) | Separate capture batch and trace follow-up |
+| [Classic menu observations](./menu-observations/2026-12-29/README.md) | Divider geometry, disabled commands, device colors and font measurements |
+| [Controlled menu comparisons](./menu-observations/2026-12-29-controlled/README.md) | Scheme switches, separator masks and indexed color checks |
 | [Emulator reproduction](./emulator-build-reproduction/2026-10-19/README.md) | Pinned build reproduction and its limits |

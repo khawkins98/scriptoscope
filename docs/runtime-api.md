@@ -463,6 +463,95 @@ uses solid bodies, binary masks and verified current-display sampling; patterns,
 device caches and recording remain outside it. See the [header-surface contract](https://github.com/khawkins98/scriptoscope/blob/main/docs/spec/header-surface.md)
 for state selection, list-view extension before clipping, diagnostics and limits.
 
+## Menu appearance
+
+**Experimental.** The shape may change in a minor release before 1.0.
+
+`readMenuAppearance(theme)` reads a scheme's menu bar, dropdown and divider
+as plain data. It draws nothing. Your page keeps its own menus, with their
+labels, keyboard handling and commands, and applies the colors and artwork.
+
+```js
+import { bufferToCanvas, loadOwnedTheme, readMenuAppearance } from '@khawkins98/scriptoscope';
+
+const theme = await loadOwnedTheme('/themes/1984', { source: 'scheme.sit' });
+const { bar, dropdown, divider, issues } = await readMenuAppearance(theme);
+theme.dispose(); // the result doesn't need the theme
+
+if (dropdown.source !== 'none') {
+  const { fill, ink, pattern, border } = dropdown.surface;
+  menu.style.background = pattern ? `url(${bufferToCanvas(pattern).toDataURL()})` : `rgb(${fill})`;
+  menu.style.color = `rgb(${ink})`;
+  if (border) {
+    const art = bufferToCanvas(border.pixels).toDataURL();
+    menu.style.borderImage = `url(${art}) ${border.corner} / ${border.corner}px ${border.tile ? 'repeat' : 'stretch'}`;
+  }
+}
+```
+
+| Result | Contents |
+| --- | --- |
+| `bar` | `surface`, `title` and `selectedTitle` |
+| `dropdown` | `surface` and `selectedItem` |
+| `divider` | Artwork with two fixed ends and a middle to repeat, or two rows of color |
+| `issues` | Resources that were present but unusable. The rest of the result still works. |
+
+- `source` is `artwork`, `colors` or `none`. Use your own appearance for
+  `none`. Each part is decided separately, and a base theme is never used.
+- Each surface has a `fill`. Labels add `ink` and sometimes a `shadow`.
+  A `pattern` and a `border` are there only when the scheme has them.
+- Paint the `pattern` over the whole surface, or the `fill` when there is none.
+  Then draw the `border` on top. It is transparent where the surface shows.
+- An untiled border extends the first strip of its middle. CSS stretches the
+  whole middle instead, as this sample does. The
+  [desktop example](../examples/menu-bar/css.js) shows the exact way.
+- Lengths are source pixels. Multiply them by your display scale.
+- **Check contrast yourself.** Colors are the scheme's own, and some are too
+  faint to read. The [desktop example](./menu-bar-experiment.md) shows one policy.
+- Use the normal loaders with no extra options. If you replace
+  `iconBlitCicnIds`, some older schemes lose their menu colors.
+
+The [contract](./spec/engine/menu-appearance.md) lists every rule. The
+`platinumMenuBar`, `platinumMenu` and `platinumPopupMenu` helpers are separate:
+they draw a generic Platinum look and ignore the scheme.
+
+### Pop-up buttons
+
+**Experimental.** `composePopupButton(theme, options)` draws the closed button that
+shows the current choice of a pop-up menu. Every bundled scheme has artwork for it.
+
+```js
+import { bufferToCanvas, composePopupButton, platinumPopupMenu } from '@khawkins98/scriptoscope';
+
+const label = select.selectedOptions[0].text;
+const face = await composePopupButton(theme, { label, minWidth: 144 })
+  ?? platinumPopupMenu({ label, minWidth: 144 });
+button.replaceChildren(bufferToCanvas(face));
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `label` | none | One line of text. The button grows to fit it. |
+| `pressed`, `disabled` | `false` | The state to draw. `disabled` wins. |
+| `minWidth` | 56 | Source pixels |
+| `height` | 20 | Source pixels, at least 15. The original size is 20. |
+| `fontSize` | 12 | At least 6 |
+
+- It returns `null` when the scheme has no usable artwork for that state. A base
+  theme is never used. It rejects when artwork fails to load, or when the theme is
+  disposed first.
+- Label colors come from the scheme. Windows 95 gives a disabled label the button's
+  own gray, so it can't be seen there, as in the original.
+- It draws a picture only. Keep a native `<select>` for the list, keyboard and
+  accessible name. The [desktop example](../examples/menu-bar/desktop.css) puts the
+  picture behind one.
+- A `<select>` that Scriptoscope promotes uses this face too. For a state without
+  usable pop-up art it keeps its push button face. That includes art that fails to
+  load, which does not reject. `setDebug({ categories: ['promote'] })` logs the reason.
+
+The [contract](./spec/engine/popup-button.md) says which rules were measured in
+Kaleidoscope and which are choices of this API.
+
 ## Button label sizing
 
 Themed push and bevel buttons accept an explicit `fontSize` (finite, at least

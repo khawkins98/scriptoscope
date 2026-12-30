@@ -19,12 +19,15 @@ import { firstPartySchemesPlugin } from './scripts/lib/first-party-schemes.mjs';
 // bundles by URL; this makes the repo-root `themes/` dir reachable from the
 // demo's dev server (where Vite's root is `demo/`). `/authoring/` is served the
 // same way so the dev-only authoring preview (demo/authoring-preview.html) can
-// fetch freshly built `authoring/schemes/<slug>/scheme.rsrc` files.
+// fetch freshly built `authoring/schemes/<slug>/scheme.rsrc` files. So is the
+// desktop example, which runs unbundled and needs `npm run build` for `/dist/`.
 const serveThemesPlugin = () => ({
   name: 'serve-themes-dir',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
-      if (!req.url || !(req.url.startsWith('/themes/') || req.url.startsWith('/authoring/'))) return next();
+      // The example's links assume the checkout root. Vite's root is already demo/.
+      if (req.url?.startsWith('/demo/')) req.url = req.url.slice('/demo'.length);
+      if (!req.url || !/^\/(?:themes|authoring|examples|dist)\//.test(req.url)) return next();
       let url;
       try {
         url = decodeURIComponent(req.url.split('?')[0]);
@@ -33,9 +36,9 @@ const serveThemesPlugin = () => ({
         res.end('Bad Request');
         return;
       }
-      const filepath = resolve(import.meta.dirname, '.' + url);
-      // Stay inside the two served directories (no `/themes/../package.json`).
-      const allowed = ['themes', 'authoring'].map((d) => resolve(import.meta.dirname, d) + sep);
+      const filepath = resolve(import.meta.dirname, '.' + url + (url.endsWith('/') ? 'index.html' : ''));
+      // Stay inside the served directories (no `/themes/../package.json`).
+      const allowed = ['themes', 'authoring', 'examples', 'dist'].map((d) => resolve(import.meta.dirname, d) + sep);
       if (!allowed.some((root) => filepath.startsWith(root))) { res.statusCode = 404; res.end(); return; }
       // A first-party scheme's icon on its own, cut from the current scheme.rsrc
       // (the demo build writes the same file: scripts/copy-demo-assets.mjs).
@@ -62,6 +65,9 @@ const serveThemesPlugin = () => ({
                  : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg'
                  : ext === 'html' ? 'text/html; charset=utf-8'
                  : ext === 'md'   ? 'text/markdown; charset=utf-8'
+                 : ext === 'js'   ? 'text/javascript'
+                 : ext === 'css'  ? 'text/css'
+                 : ext === 'wasm' ? 'application/wasm'
                  : 'application/octet-stream';
       res.setHeader('Content-Type', mime);
       if (req.method === 'HEAD') { res.end(); return; }

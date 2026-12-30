@@ -7,7 +7,7 @@
 //   tabs          navy plates with a gold top edge; the front tab is the
 //                 lighter navy and opens into a white pane
 //   bevel buttons navy in a gold rim, gold when on
-//   popups        a navy plate with a gold arrow (classic only)
+//   popups        a navy plate with a gold arrow
 import {
   Raster, addSliders, SLIDER_THUMB, addTabs, addBevelButtons, addPopupButtons, bevelButtonFace, popupPlate, popupArrows,
 } from '../../../tools/theme-author/index.js';
@@ -148,7 +148,7 @@ const BEVEL = {
   off: { pressed: { ...NAVY, face: B.lit }, normal: NAVY, inactive: SLATE },
 };
 
-// ── 4. Popup menu buttons: a navy plate with a gold arrow (classic only) ────
+// ── 4. Popup menu buttons: a navy plate with a gold arrow ───────────────────
 const POPUP = {
   inactive: { ...SLATE, glyph: B.disabledText },
   normal: { ...NAVY, glyph: B.rim },

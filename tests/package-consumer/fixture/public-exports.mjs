@@ -4,7 +4,7 @@ export const rendererExports = [
   'renderWindow', 'getWindowGeometry', 'PixelBuffer', 'loadCicnBuffer', 'rasterizeText',
   'platinumCheckable', 'platinumSlider', 'platinumButton', 'platinumScrollbar',
   'platinumDisclosure', 'platinumBevelButton', 'platinumMenuBar', 'platinumMenu',
-  'platinumPopupMenu', 'platinumListHeader', 'composeScrollbar', 'composeSlider',
+  'platinumPopupMenu', 'readMenuAppearance', 'composePopupButton', 'platinumListHeader', 'composeScrollbar', 'composeSlider',
   'composeDisclosure', 'composeProgress', 'composeProgressFrame', 'composeTab',
   'composeButton', 'composeBevelButton', 'composeListHeader', 'composeHeaderSurface',
   'composeCheckable', 'composeGrowBox', 'bufferToCanvas', 'composeWindowChrome',

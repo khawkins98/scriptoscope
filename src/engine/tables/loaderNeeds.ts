@@ -10,6 +10,8 @@ import { PF_ART, PF_UTILITY_ART, PF_UTILITY_GROW, PF_UTILITY_STRIPES } from './p
 import { SLIDER_IDS } from './slider.js';
 import { PROGRESS_FALLBACK, PROGRESS_IDS } from './progress.js';
 import { PUSH_IDS, PUSH_BUTTON } from './pushButton.js';
+import { POPUP_SECTION_IDS } from './popupButton.js';
+import { MENU_PALETTES } from './menuAppearance.js';
 
 export interface IdGrid {
   readonly bases: readonly number[];
@@ -35,6 +37,8 @@ export const ENGINE_LOADER_NEEDS: readonly FamilyLoaderNeeds[] = [
   { family: 'push-button', iconBlitCicns: [PUSH_IDS],
     cinfs: [PUSH_IDS, { bases: [PUSH_BUTTON.PB9.fallback, PUSH_BUTTON.DR5.fallback], terms: [] }],
     lineSampledCicns: [PUSH_IDS], source: 'push-button PB5–PB10, DR2–DR6; qd B2, E3/E4, S2/S4' },
+  { family: 'popup-button', iconBlitCicns: [POPUP_SECTION_IDS], cinfs: [POPUP_SECTION_IDS], lineSampledCicns: [POPUP_SECTION_IDS],
+    source: 'popup-button P1/P2 (section faces, as push-button); qd B2, E3/E4, S2/S4' },
   { family: 'scrollbar', iconBlitCicns: [SCROLLBAR_TRACK_IDS.horizontal, SCROLLBAR_TRACK_IDS.vertical], source: 'scrollbar AC5 (composite arrow cells, icon blit)' },
   {
     family: 'proceduralFrame',
@@ -53,4 +57,6 @@ export const ENGINE_LOADER_NEEDS: readonly FamilyLoaderNeeds[] = [
   { family: 'progress', iconBlitCicns: [], cinfs: [PROGRESS_IDS.art],
     lineSampledCicns: [PROGRESS_IDS.art, { bases: [PROGRESS_FALLBACK.cicn], terms: [] }],
     source: 'progress GATE1–GATE4, CINF2 (frame bytes 0–2, fill/track bytes 0, 2, 3); BLIT3/BLIT4 line colours and FB1–FB3 samples (COL1)' },
+  { family: 'menu-appearance', iconBlitCicns: [{ bases: Object.values(MENU_PALETTES).map(p => p.id), terms: [] }],
+    source: 'menu-appearance P2 (palette colors stored under a clear mask)' },
 ];

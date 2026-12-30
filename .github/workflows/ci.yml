@@ -143,6 +143,12 @@ jobs:
       - name: External host geometry and keyboard focus
         run: node examples/external-host/check.mjs --chromium-only
 
+      - name: Menu and desktop example across bundled schemes
+        run: node examples/menu-bar/check.mjs --chromium-only
+
+      - name: Published copy of the menu and desktop example
+        run: node examples/menu-bar/check.mjs --chromium-only --site
+
       - name: Browser button activation regression
         run: node --test tests/visual-baselines/button-activation.spec.mjs
 

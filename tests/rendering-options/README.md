@@ -602,6 +602,27 @@ no corpus row. Width, panes, disabled/pressed tabs, the original pattern offset
 `R`, resource files and `composeListHeader` are not covered. No image or golden
 is added.
 
+### Closed pop-up button rules
+
+`popup-button-model.mjs` composes the button from
+[popup-button.md](../../docs/spec/engine/popup-button.md) and the shared face rules. It
+imports the loader's decoders and nothing from `src/`. `popup-button-model.test.mjs` checks
+it against pictures drawn by hand, then shows that wrong geometry changes the pictures
+which the browser suite compares.
+
+`popup-button.spec.mjs` runs `composePopupButton` on authored schemes, the 18 archives and
+the Reference scheme. Pixels are compared exactly, with the color of clear pixels ignored.
+Its first test renumbers the same faces as push buttons and compares `composeButton`, so a
+decoding or page problem shows there. Labels use a font of whole pixels, built by
+`popup-button-font.mjs`, so their positions need no tolerance. Real fonts, fractional
+label widths and color samples outside an icon are not covered.
+
+`popup-select.spec.mjs` checks the same button as the face of a promoted `<select>`: pixels
+against the model, the 24-pixel wrapper, presses, repaints, theme changes and slow or failing
+artwork. The push button face behind it is compared with `interactiveButton`. Every shipped
+scheme has pop-up buttons, so those rows use authored schemes. Both specs share
+`popup-button-page.mjs`, and `withoutPopup()` removes the artwork from a shipped scheme.
+
 ## HPT40 Tab-order reference (#597)
 
 `frame-pass-through-layers.spec.mjs` HPT40 compares the Tab sequence through a recipe window

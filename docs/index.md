@@ -11,6 +11,7 @@ cover the reasons behind it. Detail belongs where a reader needs it, once.
 | Decorate plain HTML | [Hosted page guide](./decorate-a-page.md) | [Attributes and page-host reference](./hosted-reference.md) |
 | Integrate an application | [npm tutorial and working example](./npm-consumer.md) | [Runtime recipes](./runtime-api.md) |
 | Resolve layout, framework or lifecycle problems | [Integration troubleshooting](./integration-edge-cases.md) | [Gestures, keyboard and events](./interaction.md) |
+| Try themed menus in a host page | [Desktop example](./menu-bar-experiment.md) | [`readMenuAppearance`](./runtime-api.md#menu-appearance), [`composePopupButton`](./runtime-api.md#pop-up-buttons) |
 | Make a new scheme | [Authoring guide](./authoring-a-scheme.md) | [Frame geometry](./authoring-exotic-frames.md), [visual design](./authoring-visual-design.md) |
 | Add an existing scheme | [Porting guide](./porting-a-kaleidoscope-scheme.md) | [Bundle layout](./theme-bundle-layout.md), [asset catalog](./kaleidoscope-asset-catalog.md) |
 | Understand the project | [Background and preservation](./project-background.md) | [Project history](./history.md) |

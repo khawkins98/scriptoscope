@@ -40,6 +40,12 @@ export { PixelBuffer, type PixRect } from './pixelBuffer.js';
 export { loadCicnBuffer } from './cicnImage.js';
 export { rasterizeText } from './textRaster.js';
 export {
+  readMenuAppearance,
+  type MenuAppearance, type MenuAppearanceIssue, type MenuBarAppearance, type DropdownAppearance, type MenuDividerAppearance,
+  type MenuSurface, type MenuLabelSurface, type MenuBorder, type MenuColor,
+} from './menuAppearance.js';
+export { composePopupButton, type PopupButtonOptions } from './popupButtonFacade.js';
+export {
   platinumCheckable, platinumSlider, platinumButton, platinumScrollbar, platinumDisclosure,
   platinumBevelButton, platinumMenuBar, platinumMenu, platinumPopupMenu, platinumListHeader,
   type PlatinumCheckOptions, type PlatinumSliderOptions,

@@ -2,8 +2,11 @@ import { prepareButtonPainter } from '../buttonComposition.js';
 // A mount owns each replacement face and only the native properties it changes.
 // Prepare off-DOM; commit only while the source location and mount are still valid.
 import { listenUntilAborted } from '../listenUntilAborted.js';
+import { debug } from '../debug.js';
 import { composeCheckable, bufferToCanvas, baselineCheckable, baselineButton } from '../controls.js';
+import { composePopupFace } from '../popupButtonFacade.js';
 import type { ThemeInput } from '../ownedTheme.js';
+import type { PixelBuffer } from '../pixelBuffer.js';
 import { interactiveNativeSlider, disposeInteractiveControl } from '../interactive.js';
 
 type Promotable = HTMLInputElement | HTMLSelectElement;
@@ -142,7 +145,7 @@ async function prepareControl(el: Promotable, theme: ThemeInput, signal?: AbortS
         setStyleOwned(el, {
           position: 'absolute', inset: '0', opacity: '0', cursor: 'inherit',
           zIndex: '2', width: '100%', height: '100%', font: 'inherit', margin: '0', padding: '0',
-          border: '0', appearance: 'none',
+          border: '0', borderRadius: '0', appearance: 'none',
         }, restore);
       } else setStyleOwned(el, hiddenStyle, restore);
       if (label?.textContent?.trim()) {
@@ -253,13 +256,29 @@ async function prepareCheckable(input: HTMLInputElement, kind: 'checkbox' | 'rad
   return face;
 }
 
+/** PS5: least height of a pop-up button face's wrapper, in CSS pixels. */
+const POPUP_TARGET_HEIGHT = 24;
+/** PS5, PS5a: wrapper styles that depend on the kind of face. */
+const BUTTON_LAYOUT = { display: 'inline-block', alignItems: '', width: '' };
+const POPUP_LAYOUT: typeof BUTTON_LAYOUT = { display: 'inline-flex', alignItems: 'center', width: 'fit-content' };
+
+/** A drawn button that only shows state. */
+function passiveFace(canvas: HTMLCanvasElement): HTMLElement {
+  const face = document.createElement('span');
+  face.className = 'scriptoscope-button';
+  Object.assign(face.style, { display: 'inline-block', lineHeight: '0', userSelect: 'none', outlineOffset: '2px' });
+  face.append(canvas);
+  return face;
+}
+
 // The native select remains the sole keyboard/AT target. Prepare its decorative
-// button before moving the source; refreshes are scoped to this face's lifetime.
+// face before moving the source; refreshes are scoped to this face's lifetime.
+// Rule ids PS1 to PS8: "Promoted select" in docs/spec/engine/popup-button.md.
 async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: AbortController, canCommit?: () => boolean): Promise<HTMLElement> {
   const isDisabled = (): boolean => typeof el.matches === 'function' ? el.matches(':disabled') : el.disabled;
   const wrap = document.createElement('span');
   wrap.className = 'scriptoscope-select';
-  Object.assign(wrap.style, { position: 'relative', display: 'inline-block', verticalAlign: 'middle',
+  Object.assign(wrap.style, { position: 'relative', display: BUTTON_LAYOUT.display, verticalAlign: 'middle',
     cursor: isDisabled() ? 'default' : 'pointer' });
   const readText = (): string => {
     const opt = el.selectedOptions[0];
@@ -269,6 +288,7 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
   let displayed: HTMLElement | undefined;
   let lastText = '';
   let lastDisabled: boolean | undefined;
+  let layout = BUTTON_LAYOUT;
   const render = async (): Promise<void> => {
     const request = ++version;
     while (!events.signal.aborted) {
@@ -276,16 +296,26 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       const disabled = isDisabled();
       if (displayed && text === lastText && disabled === lastDisabled) return;
       let button: HTMLElement;
+      let popup: PixelBuffer | undefined;
       try {
-        const painter = await prepareButtonPainter(theme, { label: `${text}  ▾`, disabled }, 1, events.signal);
-        if (painter) {
-          button = document.createElement('span');
-          button.className = 'scriptoscope-button';
-          Object.assign(button.style, { display: 'inline-block', lineHeight: '0', userSelect: 'none', outlineOffset: '2px' });
-          button.append(painter.canvas);
-        } else button = baselineButton(`${text}  ▾`, { disabled });
-        painter?.dispose(); // The closed select owns a static face, not a second interactive button.
-        if (button instanceof HTMLButtonElement) button.type = 'button';
+        try {
+          const face = await composePopupFace(theme, { label: text, disabled }); // PS1
+          if (face && !face.labelMissing) popup = face.pixels; // PS3a
+        } catch (error) { // PS3: only an abort or a disposed theme ends the request
+          if ((error as { name?: unknown } | null | undefined)?.name === 'AbortError') throw error;
+          debug('promote', `select: pop-up button artwork failed, trying the push button: ${String(error)}`);
+        }
+        if (events.signal.aborted || request !== version) return;
+        if (popup) {
+          button = passiveFace(bufferToCanvas(popup)); // PS4
+          const spare = Math.max(0, POPUP_TARGET_HEIGHT - popup.height), above = Math.floor(spare / 2); // PS5
+          button.style.margin = `${above}px 0 ${spare - above}px`;
+        } else { // PS2, PS3, PS3a
+          const painter = await prepareButtonPainter(theme, { label: `${text}  ▾`, disabled }, 1, events.signal);
+          button = painter ? passiveFace(painter.canvas) : baselineButton(`${text}  ▾`, { disabled });
+          painter?.dispose(); // The closed select owns a static face, not a second interactive button.
+          if (button instanceof HTMLButtonElement) button.type = 'button';
+        }
       } catch (error) {
         if (events.signal.aborted || request !== version) return;
         throw error;
@@ -300,6 +330,12 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       lastText = text;
       lastDisabled = disabled;
       wrap.style.cursor = disabled ? 'default' : 'pointer';
+      const nextLayout = popup ? POPUP_LAYOUT : BUTTON_LAYOUT;
+      if (nextLayout !== layout) { // PS5b. A value that the page has set since wins.
+        for (const name of ['display', 'alignItems', 'width'] as const)
+          if (wrap.style[name] === layout[name]) wrap.style[name] = nextLayout[name];
+        layout = nextLayout;
+      }
       button.setAttribute('aria-label', `${text}  ▾`);
       button.tabIndex = -1;
       button.setAttribute('aria-hidden', 'true');

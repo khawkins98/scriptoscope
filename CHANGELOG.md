@@ -9,6 +9,12 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ### Added
 
+- Experimental: `readMenuAppearance(theme)` returns a scheme’s menu bar,
+  dropdown and divider as plain colors and artwork for menus your page owns.
+  See [menu appearance](./docs/runtime-api.md#menu-appearance) (#705).
+- Experimental: `composePopupButton(theme, { label })` draws a closed pop-up menu
+  button from the scheme’s own artwork, in normal, pressed and disabled states.
+  See [pop-up buttons](./docs/runtime-api.md#pop-up-buttons) (#705).
 - **Additional first-party schemes** in `authoring/schemes/`: Castle,
   Brickworks, Bonn and Midnight 2027. Each uses the authoring toolkit and ships
   source art, a concept brief, browser previews and native compatibility records.
@@ -23,6 +29,18 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ### Changed
 
+- A themed `<select>` now draws the scheme’s own pop-up button instead of a push
+  button with “▾”. The native select still handles all input. A state without
+  usable pop-up art looks the same as before (#705). Check pages with themed selects:
+  - The artwork is 20 px tall in a 24 px space, and as wide as its label needs.
+    It no longer stretches, so center it with `align-items` or `justify-items`,
+    and give neighbors a `gap`. A stylesheet `width` on `.scriptoscope-select`
+    has no effect. Use `min-width` for a wider click area.
+  - Platinum 8, Slimes, Black Platinum, Apple Platinum 2 and System 7 Nostalgia
+    Silver had a plain HTML button here. Their selects no longer wrap a long
+    option or follow forced colors, like those of the other schemes.
+  - Disabled text follows the scheme. In Windows 95 it can’t be seen, and in
+    Windows 3.1 it looks enabled, both as in the original.
 - The showcase finds first-party schemes from their folders, and its picker loads
   a small icon-only file for each instead of the whole scheme (#626).
 - `renderWindow` with `collapsed: true` now draws the scheme's shaded frame for

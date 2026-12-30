@@ -45,7 +45,7 @@ body.site-support {
 .site-showcase #powers .site-install-note { font-size: 14px; line-height: 1.5; margin: 0 0 15px; }
 .site-showcase #powers .site-examples { margin: 40px 0 30px; padding-top: 28px; border-top: 1px solid var(--site-rule); }
 .site-showcase #powers .site-examples h2 { font: 400 42px/1.05 'Instrument Serif', Georgia, serif; margin: 10px 0 20px; letter-spacing: -.025em; }
-.site-example-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.site-example-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
 .site-example-card { display: flex; flex-direction: column; padding: 16px 0 10px; border-top: 2px solid var(--card-accent, #aa956f); }
 .site-showcase #powers .site-example-card a { color: var(--site-ink); display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font: 400 24px/1.05 'Instrument Serif', Georgia, serif; text-decoration: none; }
 .site-showcase #powers .site-example-card a:hover { color: var(--site-accent); }

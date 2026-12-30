@@ -1,0 +1,128 @@
+/* Bitmap menu font. A stand-in for the system font, not a measured match. */
+@font-face { font-family: "Charcoal 12"; font-display: block;
+  src: url("../../demo/assets/fonts/charcoal-12.woff") format("woff"); }
+
+body { --scale: 1; --u: calc(1px * var(--scale)); margin: 0; min-height: 100vh; color: #141414; background: #617c98;
+  font: 13px/1.4 Verdana, "DejaVu Sans", sans-serif; image-rendering: pixelated; }
+body:has(#pattern:checked) { background: var(--desktop, #617c98); }
+button, select { font: inherit; color: inherit; cursor: pointer; }
+
+/* Menu bar. Lengths are source pixels: a 20px bar and 16px command rows. */
+nav { display: flex; padding-inline: calc(12 * var(--u)); background: var(--bar-tile, white); border-image: var(--bar);
+  position: relative; z-index: 3; font: calc(16 * var(--u))/1 "Charcoal 12", Charcoal, Chicago, sans-serif;
+  -webkit-user-select: none; user-select: none; }
+
+nav::after { content: ""; position: absolute; inset: auto 0 0; height: var(--bar-line, var(--u)); background: black; }
+details { position: relative; }
+summary { display: flex; align-items: center; padding-inline: calc(7 * var(--u)); cursor: pointer;
+  min-height: calc(20 * var(--u)); background: var(--idle-tile, transparent);
+  border-image: var(--idle); color: var(--idle-ink, black); text-shadow: var(--idle-shadow, none); }
+/* A separate layer avoids subpixel smoothing, which blurs a bitmap font. */
+summary { will-change: transform; }
+summary::-webkit-details-marker { display: none; }
+details[open] summary { background: var(--selected-tile, navy);
+  border-image: var(--selected); color: var(--selected-ink, white); text-shadow: var(--selected-shadow, none); }
+/* The menu's outline shares the bar's last row. Border artwork includes that
+   outline, so --menu-frame is zero there and the padding makes room instead. */
+details div { --frame: var(--menu-frame, var(--u)); position: absolute; z-index: 1;
+  left: calc(var(--frame) - 2 * var(--u)); margin-top: calc(var(--frame) - var(--u)); padding: calc(var(--u) - var(--frame));
+  background: var(--menu-tile, white); border-image: var(--menu);
+  box-shadow: 0 0 0 var(--frame) black, calc(2 * var(--u)) calc(2 * var(--u)) black; }
+nav button { position: relative; display: flex; align-items: center; width: 100%; min-height: calc(16 * var(--u));
+  padding: 0 calc(16 * var(--u)) 0 calc(15 * var(--u)); border: 0; text-align: left; white-space: nowrap;
+  color: var(--menu-ink, black); text-shadow: var(--menu-shadow, none); background: transparent; }
+nav button[aria-pressed=true]::before { content: ""; position: absolute; left: calc(5 * var(--u));
+  width: calc(3 * var(--u)); height: calc(6 * var(--u)); margin-top: calc(-2 * var(--u)); transform: rotate(45deg);
+  border: solid; border-width: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; }
+nav button:focus { outline: none; background: var(--highlight-tile, navy);
+  border-image: var(--highlight); color: var(--highlight-ink, white); text-shadow: var(--highlight-shadow, none); }
+nav button:disabled { color: var(--menu-dim, #808080); text-shadow: none; pointer-events: none; }
+/* Hover moves focus, so a menu has one highlight. Titles need a separate mark. */
+summary:focus { outline: none; }
+summary:focus-visible span { outline: var(--u) dotted currentColor; outline-offset: var(--u); }
+/* Divider art runs under the menu's outline: one pixel on the left, two with
+   the shadow on the right. Lay it out at that width, then hide what's covered. */
+hr { margin-inline: calc(-1 * var(--u)) calc(-2 * var(--u)); clip-path: inset(0 calc(2 * var(--u)) 0 var(--u)); margin-block: var(--divider-gap, calc(8 * var(--u)) calc(7 * var(--u))); border: 0;
+  padding-inline: var(--divider-ends, 0); height: var(--divider-height, var(--u)); background: var(--divider, #777); }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; padding: 28px 28px 80px; }
+#workspace { position: relative; isolation: isolate; overflow: auto; height: calc(100vh - 150px);
+  --room: calc(var(--window-bottom, 0px) + 16px); min-height: max(340px, var(--room)); }
+.icons { display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-evenly;
+  height: 100%; font-size: calc(11 * var(--u)); line-height: 1.2; }
+#workspace > .icons { margin: 36px 28px; background: white; height: calc(192 * var(--u)); width: calc(374 * var(--u));
+  max-width: calc(100% - 58px); border: 1px solid; }
+figure { margin: 0; display: grid; justify-items: center; align-content: start; gap: calc(3 * var(--u)); }
+figure img, figure > span { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+figure > span { background: 0 0 / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cpath d='M3 6h11v3h15v18H3z'/%3E%3Cpath fill='%239cf' d='M4 7h9v3h15v16H4z'/%3E%3Cpath fill='%23def' d='M4 11h24v1H5v14H4z'/%3E%3C/svg%3E"); }
+figure:last-child > span { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cpath d='M13 3h6v2h5v3h-1v21H9V8H8V5h5z'/%3E%3Cpath fill='%23ccc' d='M14 4h4v1h-4zM9 6h14v1H9zM10 8h12v20H10z'/%3E%3Cpath fill='%23777' d='M13 10h1v16h-1zM16 10h1v16h-1zM19 10h1v16h-1z'/%3E%3C/svg%3E"); }
+figcaption { max-width: calc(96 * var(--u)); text-align: center; }
+/* Each line gets its own paper, so a wrapped name doesn't sit in a wide box. */
+figcaption span { background: white; color: black; padding: 0 calc(3 * var(--u));
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+aside, footer div { background: #ddd; border: 1px solid black;
+  box-shadow: inset 1px 1px white, inset -1px -1px #999, 1px 1px black; }
+aside { align-self: start; margin-top: 36px; }
+aside section { padding: 6px 14px 12px; }
+h1 { display: flex; justify-content: center; margin: 4px; font: 16px/18px "Charcoal 12", Charcoal, sans-serif;
+  background: repeating-linear-gradient(#777 0 1px, white 1px 2px, #ddd 2px 3px); }
+h1 span { padding-inline: 8px; background: #ddd; }
+label { display: block; margin-bottom: 8px; }
+select { background: white; max-width: 100%; }
+#theme { display: block; width: 100%; margin-top: 4px; padding: 3px; }
+/* The scheme's closed face, at 1× beside the panel's own text. */
+@media screen and (not (forced-colors: active)) {
+  select[data-face] { -webkit-appearance: none; appearance: none; height: 20px; padding: 0; border: 0; border-radius: 0;
+    color: transparent; background: var(--face) left top no-repeat; }
+  select[data-face]:active { background-image: var(--held); }
+  select[data-face]:focus-visible { outline: 2px solid black; outline-offset: 1px; }
+  select[data-face] option { color: black; background: white; }
+  #theme[data-face] { --face: var(--popup-theme); --held: var(--popup-theme-held); width: var(--popup-theme-width); }
+  #scale[data-face] { --face: var(--popup-scale); --held: var(--popup-scale-held); width: var(--popup-scale-width); vertical-align: middle; }
+}
+aside p { margin: 0 0 10px; }
+aside p:last-child { margin: 0; }
+#credit, small { font-size: 11px; }
+h2 { font-size: 13px; border-top: 1px solid #999; box-shadow: inset 0 1px white; padding-top: 10px; margin: 12px 0 6px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 3px; font-size: 12px; margin: 0 0 12px; }
+dd { margin: 0; text-align: right; }
+[role=status] { padding: 5px 7px; background: white; border: 1px solid #777; font-size: 12px; }
+
+footer { position: fixed; bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 100%; }
+footer div { display: flex; padding: 2px 8px 2px 3px; border-left: 0; border-radius: 0 6px 6px 0; }
+footer button { border: 0; width: calc(40 * var(--u)); height: calc(26 * var(--u)); font-size: calc(13 * var(--u));
+  background: var(--module, #eee) center/100% 100%; color: black; text-shadow: 0 0 2px white, 1px 1px white, -1px -1px white; }
+footer button:active, footer button[aria-pressed=true] { background-color: #bbb; background-image: var(--pressed, none); }
+footer button:focus-visible { outline: 2px solid black; box-shadow: 0 0 0 4px white; z-index: 1; }
+output { background: white; border: 1px solid black; padding: 3px 7px; font-size: 12px; }
+
+/* Command rows grow for fingers. */
+@media (pointer: coarse) {
+  nav button { min-height: max(40px, calc(16 * var(--u))); }
+  summary { min-width: 44px; justify-content: center; }
+  details:not([open]) summary::after { content: ""; position: absolute; inset: 0 0 min(0px, 20 * var(--u) - 40px); }
+}
+@media (max-width: 850px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 24px; }
+  aside { margin: 0; max-width: 410px; }
+  #workspace { height: auto; min-height: max(250 * var(--u) + 40px, var(--room)); }
+  footer { position: static; padding-bottom: 16px; }
+  footer button { max-width: 22vw; }
+}
+@media (max-width: 500px) {
+  /* Anchor menus to the bar so a long command still fits at 2×. */
+  details { position: static; }
+  details div { left: 4px; max-width: calc(100vw - 14px); box-sizing: border-box; }
+  nav button { white-space: normal; }
+}
+/* Forced colors drop shadows and painted backgrounds. Restore edges and state. */
+@media (forced-colors: active) {
+  nav::after { height: 0; border-bottom: 1px solid CanvasText; }
+  details div { outline: 1px solid CanvasText; }
+  hr { height: 0; padding: 0; background: none; border-top: 1px solid CanvasText; margin-block: calc(8 * var(--u)) calc(8 * var(--u) - 1px); }
+  nav button:disabled { color: GrayText; }
+  nav button:focus, details[open] summary { outline: 2px solid Highlight; outline-offset: -2px; }
+  footer button[aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; text-shadow: none; }
+  footer button:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px; }
+}

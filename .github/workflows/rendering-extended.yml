@@ -96,8 +96,9 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
+      # A stalled shard is often cancelled by hand or by the time limit. Keep its traces too.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: extended-rendering-${{ matrix.project }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
@@ -106,6 +107,29 @@ jobs:
             test-results/rendering-failure-archive/
           if-no-files-found: ignore
           retention-days: 14
+
+  # The site publishes this example, so check that copy in the engines PRs don't run.
+  desktop-example:
+    name: Published desktop example (${{ matrix.browser }})
+    if: ${{ inputs.browsers != 'chromium' }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+      options: --ipc=host --user 1001
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.browsers == 'all' && '["firefox","webkit"]' || format('["{0}"]', inputs.browsers)) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:demo
+      - run: node examples/menu-bar/check.mjs --${{ matrix.browser }} --site
 
   parity:
     name: Extended coverage parity

@@ -29,7 +29,7 @@
 //   scrollbars.mjs  scroll bars, barrel thumbs, ghosts, little arrows
 //   families.mjs    sliders (shield thumbs), merlon tabs + panes, bevel buttons, popups
 //   progress.mjs    progress bar + fringe barber pole, list headers, disclosure, portcullis grow box
-//   menus.mjs       menu bar and menus (classic only), the scheme icon
+//   menus.mjs       menu bar and menus, the scheme icon
 //   patterns.mjs    parchment body (every window type), the sky desktop, Finder colours
 //   finder-icons.mjs  folders and Trash for the control panel's Finder Icons option (classic, and the desktop example)
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds

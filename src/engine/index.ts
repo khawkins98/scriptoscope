@@ -22,6 +22,7 @@ export * from './families/progress.js';
 export * from './families/window.js';
 export * from './families/pushButton.js';
 export * from './tables/pushButton.js';
+export * from './families/popupButton.js';
 export * from './families/checkables.js';
 export * from './families/tab.js';
 export * from './tables/tab.js';

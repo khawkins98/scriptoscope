@@ -134,7 +134,7 @@ const BEVEL = {
   },
 };
 
-// ── 4. Popup menu buttons: sandstone with a red arrow glyph (classic only) ──
+// ── 4. Popup menu buttons: sandstone with a red arrow glyph ─────────────────
 const POPUP = {
   inactive: { face: '#eeeeee', hi: '#ffffff', lo: '#dddddd', outline: '#999999', text: '#999999', glyph: '#bbbbbb' },
   normal: { face: A.stone, hi: A.stoneHi, lo: A.stoneLo, outline: A.outline, text: A.outline, glyph: A.red },

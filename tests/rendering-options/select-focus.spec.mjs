@@ -1,7 +1,13 @@
 import { test, expect, openHarness, attachCase } from './fixtures.mjs';
+import { withoutPopup } from './popup-button-cases.mjs';
 
-for (const mode of ['source', 'built']) for (const slug of ['windows-95', 'system7-nostalgia-silver']) {
-  test(`${mode}: ${slug} native select owns the tab stop, visible focus and keyboard selection`, async ({ page, servers }, testInfo) => {
+// Both schemes have a pop-up button. The last row has neither that nor a push button, so its face is the plain button.
+for (const mode of ['source', 'built']) for (const [slug, plain] of [['windows-95', false], ['system7-nostalgia-silver', false], ['system7-nostalgia-silver', true]]) {
+  test(`${mode}: ${slug}${plain ? ' without pop-up artwork' : ''} native select owns the tab stop, visible focus and keyboard selection`, async ({ page, servers }, testInfo) => {
+    if (plain) {
+      const body = Buffer.from(await withoutPopup(slug));
+      await page.route(`**/themes/${slug}/scheme.rsrc`, route => route.fulfill({ contentType: 'application/octet-stream', body }));
+    }
     await openHarness(page, servers, mode);
     let result;
     try {
@@ -28,8 +34,8 @@ for (const mode of ['source', 'built']) for (const slug of ['windows-95', 'syste
       expect(focus.outline, 'the visible wrapper mirrors native keyboard focus').not.toBe('none');
       expect(focus.width).toBeGreaterThan(0); expect(focus.opacity).not.toBe('0');
       expect(focus.decoration).toHaveLength(1);
-      expect(focus.decoration[0].tag).toBe(slug==='system7-nostalgia-silver'?'BUTTON':'SPAN');
-      expect(focus.decoration[0].canvas).toBe(slug==='windows-95');
+      expect(focus.decoration[0].tag).toBe(plain?'BUTTON':'SPAN');
+      expect(focus.decoration[0].canvas).toBe(!plain);
       expect(focus.decoration[0].tabIndex, 'paint-only button must not create a dead tab stop').toBe(-1);
       expect(focus.decoration[0].hidden, 'native combobox is the accessible control').toBe('true');
       // Native popup arrow behavior varies by OS even for a plain select.
@@ -37,7 +43,7 @@ for (const mode of ['source', 'built']) for (const slug of ['windows-95', 'syste
       await page.keyboard.press('a');
       await expect(native).toHaveValue('second');
       const wrapper = native.locator('..');
-      if(slug==='system7-nostalgia-silver')await expect(wrapper.locator(':scope > [aria-hidden="true"]')).toHaveText('Alternative Agjp  ▾');
+      if(plain)await expect(wrapper.locator(':scope > [aria-hidden="true"]')).toHaveText('Alternative Agjp  ▾');
       else await expect(wrapper.locator(':scope > [aria-hidden="true"]')).toHaveAttribute('aria-label', 'Alternative Agjp  ▾');
       await expect(wrapper.locator(':scope > [aria-hidden="true"]')).toHaveAttribute('aria-hidden', 'true');
       expect(await wrapper.locator(':scope > [aria-hidden="true"]').evaluate(el => el.tabIndex)).toBe(-1);

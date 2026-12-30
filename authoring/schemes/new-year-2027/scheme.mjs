@@ -24,7 +24,7 @@
 //   scrollbars.mjs  scroll bars, pocket-watch thumbs, ghosts, little arrows
 //   families.mjs    sliders (gold star markers), tabs + panes, bevel buttons, popups
 //   progress.mjs    progress bar + confetti barber pole, list headers, disclosure, clock grow box
-//   menus.mjs       menu bar and menus (classic only), the scheme icon
+//   menus.mjs       menu bar and menus, the scheme icon
 //   patterns.mjs    white bodies, the night-sky desktop, Finder colours, header cluts
 //   finder-icons.mjs  folders and Trash for the control panel's Finder Icons option (classic, and the desktop example)
 //   classic.mjs     control-panel extras (classic only): about box, arrow cursor, WindowShade sounds

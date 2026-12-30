@@ -263,8 +263,8 @@ for (const mode of ['source', 'built']) {
         const check = () => { if (handle.stats.controls === 1) resolve(); else requestAnimationFrame(check); };
         check();
       });
-      const reference = await runtime.interactiveButton(theme, { label: 'Long current selection  ▾', disabled: false });
-      const expected = reference.querySelector('canvas').toDataURL();
+      const reference = await runtime.composePopupButton(theme, { label: 'Long current selection', disabled: false });
+      const expected = runtime.bufferToCanvas(reference).toDataURL();
       const correctLabel = holder.querySelector('.scriptoscope-button canvas').toDataURL() === expected;
       handle.disconnect(); const preservedSelection = native.value === 'b'; root.remove(); theme.dispose?.();
       return { afterFailure, correctLabel, preservedSelection };

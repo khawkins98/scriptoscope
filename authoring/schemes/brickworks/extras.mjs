@@ -16,7 +16,7 @@
 //   disclosure triangles in the outline brown, red when pressed.
 //   grow box  the grey wheel (classic only: the web draws the frame's own wheel).
 //   bevel buttons smooth white tiles, yellow when on.
-//   popups    a yellow tile with a red arrow (classic only).
+//   popups    a yellow tile with a red arrow.
 import {
   Raster, addProgress, addSliders, SLIDER_THUMB, addTabs, TAB_SIZES, addListHeaders, addDisclosures,
   addGrowBoxes, addBevelButtons, addPopupButtons, bevelButtonFace, popupPlate, popupArrows,
@@ -193,7 +193,7 @@ const BEVEL = {
   off: { pressed: sunk(BRICK.white), normal: tile(BRICK.white), inactive: OFF_TILE },
 };
 
-// ── 8. Popup menu buttons: a yellow tile with a red arrow (classic only) ────
+// ── 8. Popup menu buttons: a yellow tile with a red arrow ───────────────────
 const POPUP = {
   inactive: { ...OFF_TILE, glyph: '#999999' },
   normal: { ...tile(Y), glyph: R.base },

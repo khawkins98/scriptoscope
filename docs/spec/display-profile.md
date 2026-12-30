@@ -138,9 +138,11 @@ low-bit literals. The measured JSON beside it is an explicit test input with
 194 exact source tuples, a captured 256-entry indexed palette and producer table.
 Its 388 repeated queries were joined to the actual palette under the recorded
 System 7.5.5 environment. It contains no ROM, executable, font or private-path
-payload. Its SHA-256 is
-`d8c495d980029f857633652c5e1abd3bc4f289fb8705e03fd750bc9bdff96d00`;
-its prepared identity is
+payload. The current compact JSON has SHA-256
+`eba09731caeef107bd2796f006c434922783e134afe4a128c0bee4eef4557140`.
+The original serialization had SHA-256
+`d8c495d980029f857633652c5e1abd3bc4f289fb8705e03fd750bc9bdff96d00`.
+Both prepare to the same identity,
 `display-profile:506eb4e615f81385b6143c63a9612f4c899b14e2c93c60b67358b436777f772d`.
 
 The fixture retains `QUARANTINED_PARTIAL`, exact conditions and evidence hashes.

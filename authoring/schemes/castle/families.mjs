@@ -8,7 +8,7 @@
 //                 left column, shaded right column; the front tab is the
 //                 lighter stone and opens into the pane
 //   bevel buttons a dressed stone plate, pushed in when on
-//   popups        an oak plank with a gold arrow (classic only)
+//   popups        an oak plank with a gold arrow
 import {
   Raster, addSliders, SLIDER_THUMB, addTabs, addBevelButtons, addPopupButtons, bevelButtonFace, popupPlate, popupArrows,
 } from '../../../tools/theme-author/index.js';
@@ -151,7 +151,7 @@ const BEVEL = {
   },
 };
 
-// ── 4. Popup menu buttons: an oak plank with a gold arrow (classic only) ────
+// ── 4. Popup menu buttons: an oak plank with a gold arrow ───────────────────
 const POPUP = {
   inactive: { face: OAK.disabledFace, hi: OAK.disabledGrain, lo: OAK.disabledLo, outline: OAK.disabledEdge, text: OAK.disabledText, glyph: OAK.disabledText },
   normal: { face: OAK.face, hi: OAK.grain, lo: OAK.lo, outline: OAK.edge, text: OAK.text, glyph: STONE.gold },
