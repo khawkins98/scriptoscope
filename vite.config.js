@@ -106,6 +106,27 @@ const serveScriptoscopeCssPlugin = () => ({
   },
 });
 
+// The library build embeds munbox.wasm as a data: URL. The decoder's Node branch would
+// import node:module, which a browser build replaces with an empty module, and then open
+// that URL as a file. Its web branch reads the URL with fetch, which Node has too, so the
+// package always takes that one. tools/sit-wasm itself keeps both branches.
+const NODE_BRANCH = [
+  ['globalThis.process?.versions?.node&&"renderer"!=globalThis.process?.type', '!1'],
+  ['if(q){const {createRequire:a}=await import("node:module");var require=a(import.meta.url)}', ''],
+];
+const packagedDecoderPlugin = () => ({
+  name: 'packaged-decoder',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.split('?')[0].replaceAll('\\', '/').endsWith('/tools/sit-wasm/dist/munbox.mjs')) return;
+    for (const [from, to] of NODE_BRANCH) {
+      if (code.split(from).length !== 2) this.error('munbox.mjs has changed: update NODE_BRANCH in vite.config.js');
+      code = code.replace(from, to);
+    }
+    return { code, map: null };
+  },
+});
+
 export default defineConfig(({ command }) => {
   if (command === 'serve') {
     return {
@@ -133,6 +154,7 @@ export default defineConfig(({ command }) => {
   }
   // Library entries share rendering implementations and preparation registries.
   return {
+    plugins: [packagedDecoderPlugin()],
     build: {
       // Preserve the Vite 5 library target when upgrading the build tooling.
       // Consumers should not inherit Vite 7's newer default browser floor.
