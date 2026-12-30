@@ -10,12 +10,22 @@ import {
 /** Display RGB, 0 to 255. */
 export type MenuColor = readonly [number, number, number];
 
+export interface MenuBorder {
+  /** Transparent where the body shows. */
+  readonly pixels: PixelBuffer;
+  /** Size of the four corner squares. */
+  readonly corner: number;
+  /** Thickness of the bands between them. */
+  readonly side: number;
+  /** Repeat the middle of each band, or extend its first strip. */
+  readonly tile: boolean;
+}
+/** Paint `pattern`, or `fill` without one, over the whole surface, then `border` on top. */
 export interface MenuSurface {
   readonly fill: MenuColor;
   /** One repeat. */
   readonly pattern?: PixelBuffer;
-  /** Artwork for the edges. Its center, inside `corner` on every side, is plain `fill`. */
-  readonly border?: { readonly pixels: PixelBuffer; readonly corner: number; readonly tile: boolean };
+  readonly border?: MenuBorder;
 }
 export interface MenuLabelSurface extends MenuSurface {
   readonly ink: MenuColor;
@@ -88,20 +98,20 @@ async function readMenus(view: ThemeView): Promise<MenuAppearance> {
     return element?.sourceCinfId === id ? element : undefined; // R3
   };
 
-  const readArtwork = async (id: number, element: ChromeElement, fill: MenuColor): Promise<Pick<MenuSurface, 'border' | 'pattern'>> => {
+  const readArtwork = async (id: number, element: ChromeElement): Promise<Pick<MenuSurface, 'border' | 'pattern'>> => {
     const { asset, width, height, slice, bodyPattern } = element;
     if (!slice) return {};
-    const { corner, tile } = slice;
-    if (!Number.isInteger(corner) || corner <= 0 || width <= 2 * corner || height <= 2 * corner) return {}; // F5
+    const { corner, side, tile } = slice;
+    if (!Number.isInteger(corner) || corner <= 0 || !Number.isInteger(side) || side < 0
+      || width <= 2 * corner || height <= 2 * corner) return {}; // F5
     const [art, pattern] = await Promise.all([
       decode(view, asset, { width, height }),
       bodyPattern == null ? undefined
         : Object.hasOwn(patterns, bodyPattern) ? decode(view, patterns[bodyPattern]!.asset) : { reason: 'missing' } as const, // F9
     ]);
     if (!('pixels' in art)) { report(id, 'border', art); return {}; } // F7
-    const { pixels } = art;
-    pixels.fillRect({ x: corner, y: corner, w: width - 2 * corner, h: height - 2 * corner }, ...fill); // F6
-    const border = { pixels, corner, tile };
+    clearBody(art.pixels, corner, side); // F6
+    const border = { pixels: art.pixels, corner, side, tile };
     if (!pattern) return { border };
     if ('pixels' in pattern) return { border, pattern: pattern.pixels }; // F8
     report(id, 'pattern', pattern);
@@ -110,15 +120,14 @@ async function readMenus(view: ThemeView): Promise<MenuAppearance> {
   const readSurface = async (id: number): Promise<MenuSurface | undefined> => {
     const element = findPaired(id, 'face'), background = element?.colorSamples?.background;
     if (!element || !background) return undefined; // F1
-    const fill = copyColor(background.displayRgb);
-    return { fill, ...await readArtwork(id, element, fill) };
+    return { fill: copyColor(background.displayRgb), ...await readArtwork(id, element) };
   };
   const readLabelSurface = async (id: number): Promise<MenuLabelSurface | undefined> => {
     const element = findPaired(id, 'face'), samples = element?.colorSamples;
     if (!element || !samples?.background || !samples.text) return undefined; // F1, F2
     const fill = copyColor(samples.background.displayRgb), ink = copyColor(samples.text.displayRgb);
     const shadow = samples.embossDecision === 'present' && samples.emboss ? copyColor(samples.emboss.displayRgb) : undefined; // F4
-    return { fill, ink, ...(shadow ? { shadow } : {}), ...await readArtwork(id, element, fill) };
+    return { fill, ink, ...(shadow ? { shadow } : {}), ...await readArtwork(id, element) };
   };
 
   const readDivider = async (): Promise<MenuDividerAppearance | undefined> => {
@@ -149,17 +158,19 @@ async function readMenus(view: ThemeView): Promise<MenuAppearance> {
     readDivider(),
     readPalette(MENU_PALETTES.bar), readPalette(MENU_PALETTES.selected), readPalette(MENU_PALETTES.dropdown),
   ]);
-  const olderBar = paletteFace(barPalette, MENU_PALETTES.bar);
-  const olderSelected = paletteFace(selectedPalette, MENU_PALETTES.selected);
-  const olderDropdown = hasDropdownPalette ? paletteFace(dropdownPalette, MENU_PALETTES.dropdown) : olderBar; // G4
+  // Two groups can use one palette. L6: each use builds its own face.
+  const barFill = sample(barPalette, MENU_PALETTES.bar.fill);
+  const olderBar = () => paletteFace(barPalette, MENU_PALETTES.bar);
+  const olderSelected = () => paletteFace(selectedPalette, MENU_PALETTES.selected);
+  const olderDropdown = () => hasDropdownPalette ? paletteFace(dropdownPalette, MENU_PALETTES.dropdown) : olderBar(); // G4
   const [upper, lower] = MENU_PALETTE_DIVIDER_ROWS.map(point => sample(barPalette, point));
 
   return {
     bar: completeGroup({ surface: bar, title, selectedTitle }) // G1
-      ?? completeGroup({ surface: olderBar && { fill: olderBar.fill }, title: olderBar, selectedTitle: olderSelected }) // G2
+      ?? completeGroup({ surface: barFill && { fill: barFill }, title: olderBar(), selectedTitle: olderSelected() }) // G2
       ?? { source: 'none' },
     dropdown: completeGroup({ surface: dropdown, selectedItem }) // G3
-      ?? completeGroup({ surface: olderDropdown, selectedItem: olderSelected }) // G4
+      ?? completeGroup({ surface: olderDropdown(), selectedItem: olderSelected() }) // G4
       ?? { source: 'none' },
     divider: divider ?? (upper && lower ? { source: 'colors', rows: [upper, lower] } : { source: 'none' }), // MD4, MD5
     issues: issues.sort((a, b) => MENU_RESOURCE_ORDER.indexOf(a.resourceId) - MENU_RESOURCE_ORDER.indexOf(b.resourceId)),
@@ -183,6 +194,14 @@ async function decode(view: ThemeView, ref: string, size?: { readonly width: num
   } catch (error) {
     if ((error as { name?: unknown } | null | undefined)?.name === 'AbortError') throw error; // L4
     return { reason: 'decode-failed', error };
+  }
+}
+
+/** Clear everything outside the corner squares and the bands between them. The body is two overlapping boxes. */
+function clearBody(pixels: PixelBuffer, corner: number, side: number): void {
+  const { width, height } = pixels, inner = Math.max(corner, side);
+  for (const [x, y] of [[inner, side], [side, inner]] as const) {
+    pixels.fillRect({ x, y, w: width - 2 * x, h: height - 2 * y }, 0, 0, 0, 0);
   }
 }
 

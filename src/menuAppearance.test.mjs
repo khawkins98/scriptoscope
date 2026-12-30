@@ -38,7 +38,13 @@ function declared(t, chromeElements, assets = []) {
   return { kind: 'owned-theme', origin: '', source, imageUrl: owner.imageUrl, dispose: owner.dispose };
 }
 
-test('paired faces return caller-owned artwork with a plain center', async t => {
+/** Color-only title faces that complete a bar group. */
+function labels(sample) {
+  return Object.fromEntries([MENU_FACE_IDS.title, MENU_FACE_IDS.selectedTitle].map(id =>
+    [id, { asset: 'none', width: 1, height: 1, sourceCicnId: id, sourceCinfId: id, colorSamples: { background: sample, text: sample } }]));
+}
+
+test('paired faces return caller-owned artwork with a clear body', async t => {
   const theme = await load(t, [...Object.values(MENU_FACE_IDS).map(id => face(id, PATTERN)),
     { type: 'ppat', id: PATTERN, data: encodePpat(new Raster(8, 8).fillRect(0, 0, 8, 8, '#00ff00')) }]);
   const pending = readMenuAppearance(theme);
@@ -48,9 +54,10 @@ test('paired faces return caller-owned artwork with a plain center', async t => 
   assert.deepEqual([bar.source, dropdown.source, divider.source], ['artwork', 'artwork', 'none']);
   assert.equal('ink' in bar.surface, false);
   assert.deepEqual(bar.title.ink, [0, 0, 255]);
-  const { pixels, corner, tile } = bar.title.border;
-  assert.deepEqual([corner, tile], [1, true]);
-  assert.deepEqual(pixels.getPixel(2, 2), [255, 0, 0, 255]);
+  const { pixels, corner, side, tile } = bar.title.border;
+  assert.deepEqual([corner, side, tile], [1, 1, true]);
+  assert.deepEqual(pixels.getPixel(2, 2), [0, 0, 0, 0]);
+  assert.deepEqual(pixels.getPixel(2, 0), [255, 0, 0, 255]);
   bar.title.pattern.data.fill(0);
   assert.deepEqual(dropdown.surface.pattern.getPixel(0, 0), [0, 255, 0, 255]);
 });
@@ -63,6 +70,8 @@ test('default loads prepare masked palette colors and an explicit list replaces 
   assert.deepEqual(dropdown, { source: 'colors', surface: colors, selectedItem: colors });
   assert.deepEqual(divider, { source: 'colors', rows: [[0, 255, 0], [0, 255, 0]] });
   assert.deepEqual(issues, []);
+  bar.selectedTitle.fill[0] = bar.title.fill[0] = 7;
+  assert.deepEqual([bar.surface.fill, dropdown.selectedItem.fill], [colors.fill, colors.fill]);
 
   const none = { source: 'none' };
   assert.deepEqual(await readMenuAppearance(await load(t, resources, { iconBlitCicnIds: [] })),
@@ -88,6 +97,26 @@ test('issues follow the resource table whatever order the reads settle in', asyn
     [MENU_PALETTES.bar.id, 'palette', 'size-mismatch'],
   ]);
   assert.match(issues[0].error.message, /Unknown owned raster/);
+});
+
+test('the border keeps its corner squares and side bands only', async t => {
+  const sample = { displayRgb: [1, 2, 3] };
+  for (const [side, kept] of [
+    [0, ['##...##', '##...##', '.......', '.......', '##...##', '##...##']],
+    [1, ['#######', '##...##', '#.....#', '#.....#', '##...##', '#######']],
+    [2, ['#######', '#######', '##...##', '##...##', '#######', '#######']],
+    [3, Array(6).fill('#######')],
+    [9, Array(6).fill('#######')],
+  ]) {
+    const theme = declared(t, { bar: { asset: 'bar', width: 7, height: 6, sourceCicnId: MENU_FACE_IDS.bar, sourceCinfId: MENU_FACE_IDS.bar,
+      slice: { corner: 2, side, tile: false }, colorSamples: { background: sample } }, ...labels(sample) },
+    [{ path: 'bar', width: 7, height: 6, rgba: new Uint8Array(7 * 6 * 4).fill(255) }]);
+    const { pixels } = (await readMenuAppearance(theme)).bar.surface.border;
+    assert.deepEqual(Array.from({ length: 6 }, (_, y) => Array.from({ length: 7 }, (_, x) => {
+      const pixel = pixels.getPixel(x, y);
+      return pixel.every(v => v === 255) ? '#' : pixel.every(v => v === 0) ? '.' : '?';
+    }).join('')), kept, `side ${side}`);
+  }
 });
 
 test('a divider reports the repeat of its middle columns', async t => {

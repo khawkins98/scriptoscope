@@ -42,7 +42,7 @@ export { rasterizeText } from './textRaster.js';
 export {
   readMenuAppearance,
   type MenuAppearance, type MenuAppearanceIssue, type MenuBarAppearance, type DropdownAppearance, type MenuDividerAppearance,
-  type MenuSurface, type MenuLabelSurface, type MenuColor,
+  type MenuSurface, type MenuLabelSurface, type MenuBorder, type MenuColor,
 } from './menuAppearance.js';
 export {
   platinumCheckable, platinumSlider, platinumButton, platinumScrollbar, platinumDisclosure,
