@@ -255,7 +255,8 @@ npm run author -- authoring/schemes/<slug> --sheet --palette
 npm run check:schemes
 ```
 
-Read diagnostics and sampled title/button colours, not only the exit code.
+Read diagnostics, sampled title/button colours and the largest frame image, not
+only the exit code ([§4.8](#48-test-in-real-kaleidoscope) says why size matters).
 `--sheet` writes a gitignored contact sheet with an 8-bit comparison;
 `--palette` reports palette mappings, collapses and contrast. Declare important
 colour pairs in `palette.mjs`'s `CONTRAST` export.
@@ -347,6 +348,28 @@ one guest at a time, and wait for the scheme to finish loading before sending
 input. A busy host can take many seconds to repaint, so capture a step more than
 once before calling it frozen. If the guest or its host fails, repeat the same
 steps with a scheme that is known to work.
+
+**Tall headers and large frame images are risky in classic.** The same steps
+(three overlapping windows, drag, Find File, duplicate a file) gave these results
+at 8 bpp in the reference environment, in one or a few runs each:
+
+| Scheme | Header | Largest frame image | All frame images | Result |
+|---|---:|---:|---:|---|
+| Castle | 76px | 28 KB | 198 KB | passed |
+| Brickworks, test build without its crane | 56px | 28 KB | 201 KB | passed |
+| Castle, test build with 40 empty rows on top | 116px | 35 KB | 241 KB | Finder error 25 (out of memory) |
+| Midnight 2027 | 54px | 28 KB | 292 KB | error 25 when duplicating |
+| Brickworks | 105px | 44 KB | 255 KB | error 25, or a crash while dragging |
+| Brickworks, test build in 16 colours | 105px | 27 KB | 200 KB | crash or hang |
+| Bonn | 144px | 79 KB | 510 KB | crash while dragging |
+
+The exact cause is not known, and no single number separates the passes from the
+failures. A header near 76px and about 200 KB of frame images is the largest
+combination that has passed. `npm run author` prints the largest frame image. If
+a design goes well past that, test it natively before finishing the art, and
+include a drag over other windows. The simplest saving is the empty content hole:
+a side cell stores a full-width row for each of its pixels, so a plain grower
+needs only 1px.
 
 A later byte change needs a new native result. A focused recheck may cite a
 broader earlier run, but must identify both hashes and the checks each covers.

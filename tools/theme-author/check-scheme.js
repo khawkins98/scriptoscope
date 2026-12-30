@@ -248,6 +248,17 @@ export function checkScheme(resources, theme) {
     `WindowShade sounds (snd -14336/-14335) ${sounds.every(Boolean) ? 'yes' : sounds.some(Boolean) ? 'only one of the pair' : 'no (system default)'}; ` +
     `Finder colours (cicn -9552…-9548) ${finderColours ? 'yes (Mac OS 8 only)' : 'no (system default)'}; Finder icons ${yes(finderIcons)}; accent colours (Colr 129 flag) ${accent ? 'yes' : 'no'}`);
 
+  // Schemes with large frame images have run out of memory in classic, so the
+  // largest one is worth seeing on every build (authoring guide §4.8).
+  const largest = resources.filter((r) => r.type === 'wnd#')
+    .flatMap((w) => [w.id, w.id + 1].map((id) => ({ w, image: find('cicn', id), pmap: cicn(id)?.pmap })))
+    .filter((f) => f.image && f.pmap)
+    .sort((x, y) => y.image.data.length - x.image.data.length)[0];
+  if (largest) {
+    summary.push(`largest frame image: ${known.get(largest.w.id) ?? largest.w.name ?? largest.w.id}, ${largest.pmap.width}x${largest.pmap.height} ` +
+      `at ${largest.pmap.pixelSize} bits a pixel, ${(largest.image.data.length / 1000).toFixed(1)} KB`);
+  }
+
   // The about box must hang together: the DLOG names its DITL, and a DITL icon
   // or picture item names a cicn/ICON or PICT the scheme ships (the Dialog
   // Manager draws nothing for a missing one).

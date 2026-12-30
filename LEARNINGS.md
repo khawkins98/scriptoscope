@@ -31,6 +31,16 @@ check still passed. The maintainer saw both problems at once.
   shared builders. After a routine rebuild every test still passed: comparing
   bytes with a rebuilt file proves nothing about meaning. Tests now read the
   sprite back out of the frame, and pin which id shows which state.
+- **Drag a window over others in every native run.** Earlier runs never did, and
+  missed that Bonn and Brickworks can crash the guest there. Midnight stops with
+  an out-of-memory error when a file is duplicated. Adding 40 empty rows to
+  Castle, which otherwise passed, caused the same error, and removing Brickworks'
+  crane cured it. Neither header height nor image size explains every result.
+- **Drop a fix the evidence does not support.** Storing frames in 16 colours halved
+  their size and one run got further, but later runs failed as before. It was
+  removed instead of changing finished art on a guess.
+- **Check that a diagnostic run did what it claims.** Several runs that "passed"
+  had never opened the scheme. Look at a capture from each step before counting it.
 - **A slow guest looks like a frozen one.** On a busy host, one window drag took
   over five seconds to repaint, and a single early capture read as a hang. Capture
   the same step several times, find targets on screen instead of assuming their

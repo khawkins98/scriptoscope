@@ -1,11 +1,41 @@
 # Midnight 2027 in real Kaleidoscope 2.3.1
 
-Current `refinement-*.png` captures are native 640×480, 1× visual compatibility
-illustrations, **not** admitted fidelity evidence. Earlier upscaled captures
+The `concept-*.png` captures show the current art, rebuilt from the concept's own
+pixels. The `refinement-*.png` captures show the **earlier, different art**. All are
+native 640×480, 1× visual compatibility illustrations, **not** admitted fidelity
+evidence. Earlier upscaled captures
 and their complete notes remain in the
 [archive](https://github.com/khawkins98/scriptoscope/tree/6c4067db5c760d617435188b5fb3e5c20a7e86d4/authoring/schemes/new-year-2027/classic).
 
-## Captured build and conditions
+## Current build — 2026-12-30
+
+- `scheme.rsrc` SHA-256: `53fc6ab7f9c2b5b7e1f03d9c493ea2594535a47d2887e8511d01a124c03627c1`
+- `scheme.bin` SHA-256: `2e4d52aa7291600a822859288fe0c161b0344660f0914da47f8863b925df57d9`
+
+Tested once under the conditions below, except that the scheme file was opened
+from the Finder instead of through **Select Scheme…**. With two other Finder
+windows open, the run opened Find File, quit it, then duplicated a file. The
+drag did not register in this run. It worked in two runs of the build just before
+(`scheme.rsrc` SHA-256 `10f08347b73fe3802c4794f1e1573eb3c892326aef8034d5522b91c5ae39d44a`),
+which differs only in how many empty rows its frame images store.
+
+| Capture | Observation |
+|---|---|
+| `concept-desktop.png` | Scheme open; fireworks, plate, 2027 and clock draw at the concept's scale |
+| `concept-window-moved.png` | Previous build: window dragged, windows behind redraw |
+| `concept-find-file.png` | Navy popup buttons with gold arrows and the gold default ring |
+| `concept-duplicate-error.png` | Finder error 25 when duplicating a file |
+
+**Known limitation: the Finder could not duplicate a file.** It stopped with
+error 25, out of memory, and kept running. See [frame size and classic stability](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+
+Not checked for this art: narrow widths, pressed widgets, collapse, the picker,
+About and bevel buttons.
+
+## Earlier build and conditions
+
+These hashes and observations belong to the earlier art.
+
 
 Exact source/package hashes were verified before `hcopy -m` staging:
 
@@ -33,9 +63,9 @@ for changed bytes.
   separately; close was cancelled by releasing outside. File menu was opened.
 - The expected Folder/Trash-icon restart notice followed switching away from
   Apple Lisa; no restart. Stock Finder/panel dialogs did **not** exercise the
-  champagne-segment progress art, so this run makes no native progress claim.
+  champagne-segment progress art, so this earlier run makes no native progress claim.
 
-| Current capture | Observation |
+| Earlier capture | Observation |
 |---|---|
 | `refinement-desktop.png` | Wide Finder window and complete header |
 | `refinement-control-panel.png` | Selected scheme; classic options enabled |
@@ -64,6 +94,6 @@ Historical 8 bpp colours: gold `#ffda54/#ffffda/#dab354` and pink `#ff87da`
 The cursor's gold outline read against navy; its dark fill read on white.
 Chicago 12 narrows the title plate. Finder Colors is disabled under System 7;
 Finder Icons, Accent Color and Alternate Checkboxes were not shipped.
-Above-bar clipping was not tested in that earlier run; the current run
+Above-bar clipping was not tested in that earlier run; the `refinement-*` run
 observed it. General differences are in
 [R16](../../../../docs/authoring-exotic-frames.md#2-art-outside-the-body--irregular-silhouettes-r13r19).

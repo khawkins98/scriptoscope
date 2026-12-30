@@ -1,11 +1,37 @@
 # Brickworks in real Kaleidoscope 2.3.1
 
-Current `refinement-*.png` captures are native 640×480, 1× visual compatibility
+The `builders-*.png` and `refinement-*.png` captures are native 640×480, 1× visual compatibility
 illustrations, **not** admitted fidelity evidence. Historical upscales and
 full earlier notes remain in the
 [archive](https://github.com/khawkins98/scriptoscope/tree/6c4067db5c760d617435188b5fb3e5c20a7e86d4/authoring/schemes/brickworks/classic).
 
-## Captured build and conditions
+## Current build — 2026-12-30
+
+- `scheme.rsrc` SHA-256: `e1cb5df41f15c1d163e7d5e46c42ef874832e68345cfd72bbb43aefa49f66dc8`
+- `scheme.bin` SHA-256: `96e72e6b697ae7264230f4ff0dd92162329398fe194993df9ca826dcec78b4e8`
+
+This build adds 60 bevel-button and popup resources and two utility extras to
+the one below, and corrects the utility pressed strip. Frames and controls are
+otherwise unchanged, so the earlier observations still describe the same art.
+These runs opened the scheme file from the Finder instead of through
+**Select Scheme…**.
+
+**Known limitation: dragging a window can crash this scheme in our lab.** With
+two other Finder windows open, the emulator crashed at or soon after the drag in
+most runs, while the guest was reading addresses far outside its memory. With the
+other windows closed, one run completed the drag (`builders-window-moved.png`) and
+one stopped with Finder error 25, out of memory. A test build without the crane
+passed every step. Storing the frames in 16 colours did not cure it. See
+[frame size and classic stability](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+
+| Capture | Observation |
+|---|---|
+| `builders-window-moved.png` | Finder window after a drag, other Finder windows closed |
+
+Bevel buttons were not used by any application in these runs.
+
+## Earlier build and conditions
+
 
 - `scheme.rsrc` SHA-256: `2dc4d52b498a5c274ba9c285e17f001d783a87725a96683f2e25d8d0338f9de7`
 - `scheme.bin` SHA-256: `7fc014bf49f69dc05b99fc8119760ea21b4b060112fa5f47322842433a310957`

@@ -1,6 +1,6 @@
 # Bonn in real Kaleidoscope 2.3.1
 
-**Current:** `ribbon-*.png` tests direct-concept art, 26 px window widgets and
+**Frames and widgets:** `ribbon-*.png` tests direct-concept art, 26 px window widgets and
 increased title-ribbon padding. The earlier `extracted-*` run covers the same
 art/widgets more broadly; `refinement-*` and unprefixed images are historical.
 Current and broader extracted-art captures remain here; older images and full
@@ -18,7 +18,26 @@ Repeat the [maintainer procedure](../../../../docs/authoring-a-scheme.md#48-test
 [tall-frame findings](../../../../docs/authoring-exotic-frames.md#2-art-outside-the-body--irregular-silhouettes-r13r19)
 explain menu-bar clipping and web/classic differences.
 
-## Current ribbon-padding check — 2026-11-01
+## Current build — 2026-12-30
+
+- `scheme.rsrc` SHA-256: `7883c1c43ba503a2fff9fb92876eec8d8674420140a6372fbab503664673d9d9`
+- `scheme.bin` SHA-256: `e739c7b93bd0e174cdacd7e13e0a7a63a49201c5e42c4428ee08e9a90b8e5575`
+
+Only the About box changed since the ribbon check below (`DITL` and `DLOG`
+−14320: the text no longer names a tower the art does not show). Every other
+resource is the same, so the observations below still describe the current art.
+The new About text has not been seen natively.
+
+**Known limitation: dragging a window can crash this scheme in our lab.** Its
+document frames are 79 KB each, the largest of the five schemes. With two other
+Finder windows open, dragging a window crashed the emulator in every patient
+run, while the guest was reading addresses far outside its memory. With the
+other windows closed, one run completed the drag (`builders-window-moved.png`)
+and one crashed. The runs opened the scheme file from the Finder; the earlier
+ones below used **Select Scheme…**. See
+[frame size and classic stability](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+
+## Ribbon-padding check — 2026-11-01
 
 - `scheme.rsrc`: **611,456 bytes**, SHA-256 `cb095128e4be560473cbf66055e898f669bc8c9935fe1da94f57c34aad55eaa8`
 - generated `scheme.bin`: **611,584 bytes**, SHA-256 `0976f1177169d2fc9de28113277ebbf823fecd457309b8c06f136fdd281617bf`

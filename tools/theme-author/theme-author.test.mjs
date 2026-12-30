@@ -426,6 +426,14 @@ test('summary: classic extras say whether utility windows with widgets have a -1
   assert.doesNotMatch(extras(scheme()), /-14298/, 'no utility windows, no line');
 });
 
+test('summary: names the largest frame image, its size and its depth', async () => {
+  const { buildScheme } = await import('../../authoring/schemes/brickworks/scheme.mjs');
+  const { resources } = await buildScheme();
+  const bytes = Math.max(...[-14336, -14335].map((id) => resources.find((r) => r.type === 'cicn' && r.id === id).data.length));
+  const line = checkScheme(resources).summary.find((l) => l.startsWith('largest frame image'));
+  assert.equal(line, `largest frame image: document-window, 184x190 at 8 bits a pixel, ${(bytes / 1000).toFixed(1)} KB`);
+});
+
 test('summary: classic extras report the control-panel options, and the about box must name what it shows', async () => {
   const { aboutBox, arrowCursors, shadeSounds, synthesize } = await import('./index.js');
   const check = (res) => checkScheme(res);
