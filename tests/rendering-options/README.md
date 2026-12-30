@@ -617,6 +617,12 @@ decoding or page problem shows there. Labels use a font of whole pixels, built b
 `popup-button-font.mjs`, so their positions need no tolerance. Real fonts, fractional
 label widths and color samples outside an icon are not covered.
 
+`popup-select.spec.mjs` checks the same button as the face of a promoted `<select>`: pixels
+against the model, the 24-pixel wrapper, presses, repaints, theme changes and slow or failing
+artwork. The push button face behind it is compared with `interactiveButton`. Every shipped
+scheme has pop-up buttons, so those rows use authored schemes. Both specs share
+`popup-button-page.mjs`, and `withoutPopup()` removes the artwork from a shipped scheme.
+
 ## HPT40 Tab-order reference (#597)
 
 `frame-pass-through-layers.spec.mjs` HPT40 compares the Tab sequence through a recipe window

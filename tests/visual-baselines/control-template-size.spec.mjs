@@ -124,7 +124,9 @@ test('showcase buttons and closed select are readable and pointer interaction do
   const select = page.getByRole('combobox', { name: 'Format' });
   await select.selectOption({ label: '.rsrc' });
   await page.waitForFunction(() => document.querySelector('.scriptoscope-select .scriptoscope-button')?.getAttribute('aria-label') === '.rsrc  ▾');
-  assert.equal(await page.locator('.scriptoscope-select canvas').evaluate(c => c.height), 28);
+  // The pop-up button is 20 pixels high, in a wrapper of at least 24.
+  assert.equal(await page.locator('.scriptoscope-select canvas').evaluate(c => c.height), 20);
+  assert.ok((await page.locator('.scriptoscope-select').boundingBox()).height >= 24);
   assert.equal(await select.inputValue(), '.rsrc');
   await page.getByRole('link', { name: 'Open the installation guide →' }).click();
   await page.waitForURL('**/install.html?theme=windows-95');

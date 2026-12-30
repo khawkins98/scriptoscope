@@ -124,6 +124,12 @@ export function popupResources(fork) {
   return entries.filter(({ type, id }) => type === 'cinf' ? ids.has(id) : type === 'cicn' ? ids.has(id) || bodies.has(id) : type === 'ppat' && bodies.has(id));
 }
 
+/** A shipped scheme without its closed pop-up buttons, for checks of the push button face behind a select. */
+export async function withoutPopup(slug) {
+  const ids = new Set(STATES.flatMap(state => Object.values(IDS[state]))), [, fork] = (await corpus()).find(([name]) => name === slug);
+  return forkOf(parseResourceFork(fork).filter(({ type, id }) => !(type === 'cicn' && ids.has(id))));
+}
+
 // ── Flat artwork, one color for each piece ───────────────────────────────────
 const ROLES = ['text', 'arrow', 'glyph', 'onePiece'];
 const stored = (state, role, base) => [STATES.indexOf(state) * 80 + 40, ROLES.indexOf(role) * 60 + 30, base ? 220 : 20];
