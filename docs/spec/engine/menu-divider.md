@@ -1,5 +1,9 @@
 # Menu divider sampling
 
+**Status: draft, not an implementation contract.** Implement the
+[menu appearance reader](./menu-appearance.md) instead. It states which part of
+this draft the runtime uses. The cases left open below have no agreed answer.
+
 This draft describes how to sample a horizontal divider on first
 selection of a scheme. It assumes a resolved image, its matching
 geometry, a destination span and an already painted menu surface.
