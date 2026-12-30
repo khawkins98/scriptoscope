@@ -438,9 +438,8 @@ function buildBevels(add, C) {
 //   −8205/−8204/−8203 arrow section, 14×16; −8202/−8201/−8200 arrow only, 16×16
 //   −8199/−8198/−8197 large arrow glyph, −8196/−8195/−8194 small (inactive / active / pressed)
 // The text section is open on the right and the arrow section open on the left,
-// so the two butt together. NOT drawn by the web runtime (a <select> is drawn
-// with the push-button face); this is for classic Kaleidoscope, and how 2.3.1
-// composes these pieces is not decoded, so treat the layout as best-evidence.
+// so the two join up. docs/spec/engine/popup-button.md has the measured layout.
+// composePopupButton draws all but the arrow-only faces and the small glyphs.
 const POPUP = { w: 14, h: 16, top: 2, bottom: 14, radius: 5 };
 
 function popupPiece({ side, face, edge, text, width = POPUP.w }) {

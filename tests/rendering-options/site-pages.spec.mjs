@@ -43,11 +43,18 @@ test('the capabilities page draws the chosen scheme\'s own menus', async ({ page
   const styles = () => menu.getAttribute('style');
   await expect(menu).toHaveAccessibleName(/1984/);
   await expect(page.locator('#scheme-menu-result')).toHaveText('Menu bar: scheme artwork · Dropdown: scheme artwork · Divider: scheme artwork');
+  const popups = page.locator('#scheme-popups canvas');
+  const faces = () => popups.evaluateAll(nodes => nodes.map(n => n.toDataURL()));
+  await expect(popups).toHaveCount(3);
+  const drawn = await faces();
+  expect(new Set(drawn).size).toBe(3);
   const before = await styles();
   await page.locator('#scheme').selectOption('slimes');
   await expect(menu).toHaveAccessibleName(/slimes/i);
   await expect(page.locator('#scheme-menu-result')).toHaveText('Menu bar: scheme colors · Dropdown: scheme colors · Divider: scheme colors');
   expect(await styles()).not.toBe(before);
+  await expect(popups).toHaveCount(3);
+  for (const [i, face] of (await faces()).entries()) expect(face).not.toBe(drawn[i]);
 });
 
 test('diagnostic deep links reveal asynchronously created inspectors and reopen folded targets', async ({ page, demo }) => {

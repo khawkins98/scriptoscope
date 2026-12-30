@@ -22,10 +22,11 @@ function describe(id, text) {
 const sourceLabels = { artwork: 'Artwork', colors: 'Colors', none: 'Host' };
 
 function report() {
-  const { menu, pattern: tile, icons, bevels, body } = desktop.appearance;
+  const { menu, pattern: tile, icons, bevels, popups, body } = desktop.appearance;
   describe('titles', sourceLabels[menu.bar.source]);
   describe('dropdown', sourceLabels[menu.dropdown.source]);
   describe('separator', sourceLabels[menu.divider.source]);
+  describe('popups', popups ? 'Artwork' : 'Host');
   describe('interior', body ? 'Pattern' : 'Plain');
   describe('wallpaper', !pattern.checked ? 'Off' : tile ? 'Pattern' : 'Host');
   describe('icons', icons.filter(Boolean).length + ' of 6');
@@ -43,16 +44,22 @@ function hide() {
   document.querySelector('footer [data-action=show]').focus();
 }
 
+// The scheme draws each closed select. The native control keeps its list, keys and name.
+const selects = { theme, scale };
+const choice = select => select.selectedOptions[0].text;
+
 /** Prepare everything for one scheme off screen. Takes ownership of the theme. */
 async function prepare(owned) {
   const factor = Number(scale.value);
   // Leave room for the frame and its offset on a narrow screen.
   const width = Math.max(200, Math.min(374, Math.floor(workspace.clientWidth / factor) - 60));
+  const labels = Object.fromEntries(Object.entries(selects).map(([id, select]) => [id, choice(select)]));
   try {
-    const appearance = await readDesktop(owned);
+    const appearance = await readDesktop(owned, {
+      theme: { label: labels.theme, minWidth: theme.parentElement.clientWidth }, scale: { label: labels.scale } });
     // Nothing may fail after the window mounts, or its manager would leak.
     const css = { ...appearanceCss(appearance, factor), scale: factor };
-    return { ...await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide }), appearance, css };
+    return { ...await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide }), appearance, css, labels };
   } catch (error) {
     owned?.dispose();
     throw error;
@@ -63,6 +70,8 @@ async function update() {
   const request = ++revision;
   const entry = catalog.find(item => item.slug === theme.value);
   let candidate, failed = false;
+  // A face shows one choice. Until its replacement is ready, the page's own select shows the new one.
+  for (const select of Object.values(selects)) if (select.dataset.face !== choice(select)) delete select.dataset.face;
   status.textContent = 'Loading…';
   try {
     candidate = await prepare(entry && await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, { source: entry.source }));
@@ -79,6 +88,10 @@ async function update() {
   const style = document.body.style;
   for (const role of Object.keys(previous?.css ?? {})) style.removeProperty('--' + role);
   for (const [role, value] of Object.entries(desktop.css)) style.setProperty('--' + role, value);
+  for (const [id, select] of Object.entries(selects)) {
+    if (desktop.appearance.popups) select.dataset.face = desktop.labels[id];
+    else delete select.dataset.face;
+  }
   workspace.replaceChildren(desktop.host);
   previous?.dispose();
   report();

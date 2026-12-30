@@ -70,6 +70,16 @@ h1 span { padding-inline: 8px; background: #ddd; }
 label { display: block; margin-bottom: 8px; }
 select { background: white; max-width: 100%; }
 #theme { display: block; width: 100%; margin-top: 4px; padding: 3px; }
+/* The scheme's closed face, at 1× beside the panel's own text. */
+@media not (forced-colors: active) {
+  select[data-face] { -webkit-appearance: none; appearance: none; height: 20px; padding: 0; border: 0; border-radius: 0;
+    color: transparent; background: var(--face) left top no-repeat; }
+  select[data-face]:active { background-image: var(--held); }
+  select[data-face]:focus-visible { outline: 2px solid black; outline-offset: 1px; }
+  select[data-face] option { color: black; background: white; }
+  #theme[data-face] { --face: var(--popup-theme); --held: var(--popup-theme-held); width: var(--popup-theme-width); }
+  #scale[data-face] { --face: var(--popup-scale); --held: var(--popup-scale-held); width: var(--popup-scale-width); vertical-align: middle; }
+}
 aside p { margin: 0 0 10px; }
 aside p:last-child { margin: 0; }
 #credit, small { font-size: 11px; }

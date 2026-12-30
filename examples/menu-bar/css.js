@@ -190,9 +190,14 @@ function dividerCss(divider, scale) {
   };
 }
 
-export function appearanceCss({ menu, pattern, bevels }, scale) {
+export function appearanceCss({ menu, pattern, bevels, popups }, scale) {
   const css = { ...facesCss(menu, scale), ...dividerCss(menu.divider, scale) };
   if (pattern) css.desktop = tileCss(pattern, scale);
   if (bevels) [css.module, css.pressed] = bevels.map(url);
+  for (const [id, [face, held]] of Object.entries(popups ?? {})) {
+    css['popup-' + id] = url(face);
+    css['popup-' + id + '-held'] = url(held);
+    css['popup-' + id + '-width'] = px(face.width);
+  }
   return css;
 }

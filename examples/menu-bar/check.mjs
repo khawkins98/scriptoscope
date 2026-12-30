@@ -549,6 +549,9 @@ async function environments(browser, name) {
         style('footer [aria-pressed=true]').outlineStyle];
     });
     assert.deepEqual(edges, ['solid', 'solid', 'solid', 'none']);
+    // The browser draws the selects itself, so their choice stays readable.
+    assert.deepEqual(await forced.page.locator('select').evaluateAll(nodes =>
+      nodes.map(n => getComputedStyle(n).backgroundImage)), ['none', 'none']);
     // Pressed and focused must each show, alone and together.
     const looks = [];
     for (const on of [false, true]) {
@@ -628,6 +631,14 @@ async function catalog(browser, name, lane, lanes) {
           body: getComputedStyle(content).backgroundImage !== 'none',
           desktop: style('body').backgroundImage !== 'none',
           hostStrip: style('footer button').backgroundImage === 'none',
+          popups: await Promise.all(['theme', 'scale'].map(async id => {
+            const select = document.getElementById(id), face = new Image();
+            face.src = style('#' + id).backgroundImage.slice(5, -2);
+            await face.decode();
+            const { width, height } = select.getBoundingClientRect();
+            return { current: select.dataset.face === select.selectedOptions[0].text, box: [width, height],
+              face: [face.width, face.height], room: select.parentElement.clientWidth };
+          })),
           icons: icons.length, width: content.offsetWidth, height: content.offsetHeight,
         };
       });
@@ -663,6 +674,12 @@ async function catalog(browser, name, lane, lanes) {
       const count = { reference: 0, 'apple-platinum-2': 0, 'system7-nostalgia-silver': 0,
         'platinum-8': 5, slimes: 3 }[id] ?? 6;
       assert.equal(result.icons, count, id);
+      // Every scheme draws both closed selects, unscaled and with the current choice.
+      for (const { current, box, face, room } of result.popups) {
+        assert.ok(current, id + ' pop-up label');
+        assert.deepEqual(box, face, id + ' pop-up size');
+        assert.ok(face[1] === 20 && face[0] <= room, id + ' pop-up fits');
+      }
       assert.deepEqual([result.width, result.height], [374 * scale, 192 * scale]);
       await key('Escape');
       await focus('File');

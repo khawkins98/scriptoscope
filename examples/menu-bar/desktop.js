@@ -1,4 +1,4 @@
-import { WindowManager, composeBevelButton, readMenuAppearance } from '@khawkins98/scriptoscope';
+import { WindowManager, composeBevelButton, composePopupButton, readMenuAppearance } from '@khawkins98/scriptoscope';
 import { image, optional, pixels } from './resources.js';
 
 // Conventional Finder roles, corroborated by labels across the collection.
@@ -32,20 +32,28 @@ async function readMenu(theme) {
   return menu;
 }
 
+// Closed faces for the page's own selects: resting, then held down.
+async function readPopups(theme, popups) {
+  const faces = await Promise.all(Object.entries(popups).map(async ([id, options]) =>
+    [id, await Promise.all([false, true].map(pressed => composePopupButton(theme, { ...options, pressed })))]));
+  return faces.every(([, pair]) => pair.every(Boolean)) ? Object.fromEntries(faces) : undefined;
+}
+
 /** Everything the page shows from a scheme, as data. Each part falls back alone. */
-export async function readDesktop(theme) {
+export async function readDesktop(theme, popups) {
   const host = { source: 'none' };
   const none = { menu: { bar: host, dropdown: host, divider: host }, icons: [], body: false };
   if (!theme) return none;
   const { patterns, bodyBackground } = theme.source.manifest;
   const wallpaper = Object.values(patterns ?? {}).find(p => p.sourcePpatId === 17);
-  const [menu, icons, pattern, bevels] = await Promise.all([
+  const [menu, icons, pattern, bevels, faces] = await Promise.all([
     optional('Menu', () => readMenu(theme)),
     readIcons(theme),
     wallpaper && optional('Desktop pattern', () => pixels(theme, wallpaper.asset)),
     optional('Bevel buttons', () => readBevels(theme)),
+    optional('Pop-up buttons', () => readPopups(theme, popups)),
   ]);
-  return { menu: menu ?? none.menu, icons, pattern, bevels, body: !!bodyBackground?.pattern };
+  return { menu: menu ?? none.menu, icons, pattern, bevels, popups: faces, body: !!bodyBackground?.pattern };
 }
 
 function iconGrid(icons) {

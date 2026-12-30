@@ -39,6 +39,7 @@ panel reports each choice. A missing part falls back independently.
 | Screen bar | 19 | 13 use artwork. Six use colors alone. |
 | Dropdown | 19 | 13 use artwork, including a mixed set in Floppies. Six use colors alone. |
 | Separator | 19 | 14 use divider images. Five use two rows of bar colors. |
+| Pop-up buttons | 19 | `composePopupButton` draws both selects in the Appearance panel, at 1×. The native controls keep the list and keyboard. |
 | Finder icons | 16 | Fourteen complete sets of six, five icons in Platinum 8 and three in Slimes. |
 | Control Strip | 16 | `composeBevelButton` faces. There is no public API for dedicated strip artwork. The layout, symbols and actions belong to the host. |
 
@@ -50,9 +51,10 @@ can call `readMenuAppearance`, take css.js and replace the rest.
 | File | Responsibility |
 | --- | --- |
 | [`readMenuAppearance`](./runtime-api.md#menu-appearance) | Part of the package. Reads the menu resources as plain data in source pixels, with their origin. |
+| [`composePopupButton`](./runtime-api.md#pop-up-buttons) | Part of the package. Draws one closed pop-up button. |
 | [resources.js](../examples/menu-bar/resources.js) | Decodes one image. A failure costs only that part. |
 | [css.js](../examples/menu-bar/css.js) | Applies scale and the choices below. Returns CSS custom properties. |
-| [desktop.js](../examples/menu-bar/desktop.js) | Reads icons, bevels and the desktop pattern. Mounts the Finder window. |
+| [desktop.js](../examples/menu-bar/desktop.js) | Reads icons, bevels, pop-up buttons and the desktop pattern. Mounts the Finder window. |
 | [host.js](../examples/menu-bar/host.js) | Owns commands, focus, loading and disposal. Knows no resource IDs. |
 
 The host prepares a replacement before swapping the window and styles. A

@@ -515,6 +515,38 @@ The [contract](./spec/engine/menu-appearance.md) lists every rule. The
 `platinumMenuBar`, `platinumMenu` and `platinumPopupMenu` helpers are separate:
 they draw a generic Platinum look and ignore the scheme.
 
+### Pop-up buttons
+
+**Experimental.** `composePopupButton(theme, options)` draws the closed button that
+shows the current choice of a pop-up menu. Every bundled scheme has artwork for it.
+
+```js
+import { bufferToCanvas, composePopupButton, platinumPopupMenu } from '@khawkins98/scriptoscope';
+
+const label = select.selectedOptions[0].text;
+const face = await composePopupButton(theme, { label, minWidth: 144 })
+  ?? platinumPopupMenu({ label, minWidth: 144 });
+button.replaceChildren(bufferToCanvas(face));
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `label` | none | One line of text. The button grows to fit it. |
+| `pressed`, `disabled` | `false` | The state to draw. `disabled` wins. |
+| `minWidth` | 56 | Source pixels |
+| `height` | 20 | Source pixels, at least 15. The original size is 20. |
+| `fontSize` | 12 | At least 6 |
+
+- It returns `null` when the scheme has no usable artwork for that state. A base
+  theme is never used.
+- It draws a picture only. Keep a native `<select>` for the list, keyboard and
+  accessible name. The [desktop example](../examples/menu-bar/desktop.css) puts the
+  picture behind one.
+- A `<select>` that Scriptoscope promotes keeps its existing push button face.
+
+The [contract](./spec/engine/popup-button.md) says which rules were measured in
+Kaleidoscope and which are choices of this API.
+
 ## Button label sizing
 
 Themed push and bevel buttons accept an explicit `fontSize` (finite, at least

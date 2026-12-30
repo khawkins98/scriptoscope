@@ -152,6 +152,42 @@ positions were 545454 and all 411 enabled positions were 969696. The
 entire measured interior agreed. Neither predecessor reproduced the
 earlier session's 969696 disabled ink. Its cause remains unknown.
 
+## Closed pop-up buttons, 30 December
+
+These captures support the [pop-up button contract](../../../spec/engine/popup-button.md).
+Find File in the same System 7.5.5 guest shows three pop-ups, 144, 140 and
+224 pixels wide and 20 high. We loaded each of the 18 shipped schemes and
+Reference in a fresh guest and captured four things: the window at rest, two of the
+pop-ups held open, and the window inactive behind the Finder.
+
+We drew the predicted button from each scheme's raw resources and compared it with
+the capture. The display is indexed, so the test asks whether each source color
+always became the same screen color. It ignores the label area, and
+the part of an open button that its menu covers.
+
+| Artwork | Schemes | Pixels compared | Different |
+| --- | ---: | ---: | ---: |
+| Text and arrow sections | 13 | 181,140 | 268 |
+| One-piece button | 6 | 83,470 | 0 |
+
+- **Label.** In all 19 schemes the word “name” covers the same pixels relative to its button.
+  Slimes and 1991 evolution show the shadow one pixel right and down.
+- **Both kinds of art.** BeOS has both. Kaleidoscope drew the sections.
+- **Crayon OS.** It has no arrow section and no pressed glyph. The text section
+  covered the whole button. Its pattern needed one offset, the same for every
+  button and state.
+- **Monkey Paradise.** All 268 differences are in its normal state. Its sections name
+  background pattern 128. The capture shows a pale texture instead of the scheme's
+  own brown pattern, and the ordinary button beside it does too. We don't know
+  where that texture came from. The runtime uses the scheme's pattern.
+
+An earlier rule copied the right end of a one-piece button whole. It differed by five pixels
+in Platinum 8 and one in System 7 Nostalgia Silver, which led to the separate
+arrow block in the contract. The inactive capture of Animals came from a second
+run, because its window was still active in the first.
+
+We did not see the arrow-only faces, the small glyphs or any other height.
+
 ## Rechecking this study
 
 The source checkout was `b0aa167c`. Both the input and result manifests
@@ -177,3 +213,4 @@ passed both checks.
 | Pre-press diagnostic | `9d63fd64582710c5c2ee0eb4f3075ded034ac35d285edb0c738e333d5da3f0ed` |
 | Independent profile checks | `cd11ce035bfcffb8e283f2aa59ba55d33b43e10d1da03b17a77b96530b239485` |
 | Controlled comparisons | `8269995cc00c8de4558bcb656b5fdb361897a59a3e4dec596b46cdcd76fc1b73` |
+| Pop-up button captures | `05f5ab0dec963e03b23d58beca8c1b544dc7c0166063d0482dee477ff01a9f43` |
