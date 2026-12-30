@@ -45,6 +45,9 @@ Discovery returns a name. Resolve that name from the requested theme like any
 other type. If a child scheme supplies it instead of the owner that was
 searched, draw the child's, as the manager does.
 
+If the name renders a popup, `renderWindow` ignores the flag, as in SV2. Managed
+windows do not handle this rare case yet: they hide the popup's content.
+
 SV4 matters for custom names. A scheme can hold both `collapsed-my-tool` and
 `collapsed-my-tool-palette`. Searching again from the first can return the
 second, because the last search step matches part of a name.
