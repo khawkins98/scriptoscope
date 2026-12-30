@@ -1,11 +1,17 @@
 // From the checkout root after npm run build. No live server required.
 // Chromium and Firefox by default, or pass --chromium-only or --webkit.
+// Pass --site after npm run build:demo to check the published copy instead.
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
 import { decodePng } from '../../scripts/lib/png-decode.mjs';
 import { parseResourceFork } from '../../tools/theme-loader/resource-fork.js';
 import { contrastRatio, encodeCicn, encodeCinf, Raster, writeResourceFork } from '../../tools/theme-author/index.js';
+
+// The site publishes the page at the same relative path, below its own prefix.
+const site = process.argv.includes('--site');
+const origin = 'http://localhost' + (site ? '/scriptoscope' : '');
+const served = url => (site ? 'dist/demo' : '.') + new URL(url).pathname.slice(origin.length - 'http://localhost'.length);
 
 // Change only the menu resources in a first-party archive. All meaningful
 // palette samples are hidden. Divider channels are either zero or full intensity.
@@ -117,8 +123,8 @@ async function open(browser, options, query = '', first = 'Reference') {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('http://localhost/**', route =>
-    route.fulfill({ path: '.' + new URL(route.request().url()).pathname }));
-  await page.goto('http://localhost/examples/menu-bar/index.html' + query);
+    route.fulfill({ path: served(route.request().url()) }));
+  await page.goto(origin + '/examples/menu-bar/index.html' + query);
   const bar = page.locator('nav');
   const theme = page.locator('#theme');
   const ready = text => page.getByRole('status').filter({ hasText: text }).first().waitFor();
@@ -516,11 +522,11 @@ async function environments(browser, name) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route('http://localhost/**', route => {
-      const { pathname } = new URL(route.request().url());
-      if (!pathname.endsWith('themes-manifest.json')) return route.fulfill({ path: '.' + pathname });
+      const url = route.request().url();
+      if (!url.endsWith('themes-manifest.json')) return route.fulfill({ path: served(url) });
       if (answer) return route.fulfill(answer);
     });
-    await page.goto('http://localhost/examples/menu-bar/index.html?theme=1984');
+    await page.goto(origin + '/examples/menu-bar/index.html?theme=1984');
     await page.getByRole('status').filter({ hasText: 'Reference' }).waitFor();
     await page.locator('footer [data-action=next]').click();
     assert.equal(await page.locator('#theme').inputValue(), 'reference');

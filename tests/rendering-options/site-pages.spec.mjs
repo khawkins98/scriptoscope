@@ -25,6 +25,18 @@ test('wayfinding carries the scheme from installation through examples and back'
   await expect(page.locator('#install')).toBeVisible();
 });
 
+test('the desktop example opens in the chosen scheme and links back', async ({ page, demo }) => {
+  await page.goto(`${demo}/showcase.html?theme=1984`);
+  await expect(page.locator('#powers.scriptoscope-ready')).toBeVisible();
+  await page.locator('.site-example-card').getByRole('link', { name: /Desktop/ }).click();
+  await expect(page).toHaveURL(/examples\/menu-bar\/\?theme=1984$/);
+  await expect(page.locator('[role=status]')).toContainText('1984');
+  await expect(page.locator('#workspace img')).toHaveCount(6);
+  await page.getByRole('link', { name: 'More examples' }).click();
+  await expect(page).toHaveURL(/showcase.html#examples$/);
+  await expect(page.locator('#examples-title')).toBeVisible();
+});
+
 test('diagnostic deep links reveal asynchronously created inspectors and reopen folded targets', async ({ page, demo }) => {
   await page.goto(`${demo}/diagnostic.html?theme=1138`);
   await expect(page.locator('.detail-head')).toBeVisible();

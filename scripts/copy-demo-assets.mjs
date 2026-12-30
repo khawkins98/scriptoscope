@@ -182,6 +182,17 @@ if (await exists(resolve(root, 'tools/sit-wasm/index.mjs'))) {
   await copy(resolve(root, 'tools/sit-wasm/dist'), resolve(root, 'dist/demo/sit-wasm/dist'));
 }
 
+// The desktop example ships as written, at the path it has in the checkout. Only
+// the library and the demo's own files sit one level higher here.
+const desktopDir = resolve(root, 'examples/menu-bar');
+const outDesktop = resolve(root, 'dist/demo/examples/menu-bar');
+await mkdir(outDesktop, { recursive: true });
+for (const name of await readdir(desktopDir)) {
+  if (name === 'check.mjs') continue;
+  const source = await readFile(resolve(desktopDir, name), 'utf8');
+  await writeFile(resolve(outDesktop, name), source.replaceAll(/\.\.\/\.\.\/(?:dist|demo)\//g, '../../'));
+}
+
 console.log('Demo assets copied.');
 
 // Published application host examples use the same copied runtime graph.

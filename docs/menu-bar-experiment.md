@@ -3,9 +3,14 @@
 This [host experiment for #705](https://github.com/khawkins98/scriptoscope/issues/705)
 pairs a Scriptoscope-managed Finder window with HTML menus, desktop patterns,
 icons and a Control Strip. It tests how much a host can reuse through public APIs.
-The example is checkout-only. It makes no claim of historical pixel equivalence.
+The menu code is part of the example and not of the package. It makes no claim of
+historical pixel equivalence.
 
 ## Run it
+
+Open it from [Examples](https://khawkins98.github.io/scriptoscope/showcase.html#examples)
+on the project site. The site publishes these files from `main` as written, at the same relative path.
+To run a checkout instead:
 
 With Node 26, run `npm ci`, `npm run build` and
 `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root.
@@ -128,8 +133,10 @@ open both before and after the trial. The extended desktop has no Classicy depen
 ## Verify and decide
 
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`.
-Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. CI runs it
-with `--chromium-only`. The suite
+Run `node examples/menu-bar/check.mjs` and repeat with `--webkit`. After
+`npm run build:demo`, add `--site` to check the published copy. Every PR checks
+both copies in Chromium. The extended rendering workflow, part of the release
+gate, checks the published copy in WebKit. The suite
 checks the catalog against the checkout, exercises every scheme at both scales,
 checks that replaced desktops release their images and listeners,
 checks decoded icons and applied styles, and samples browser pixels for
