@@ -10,6 +10,7 @@ import { PF_ART, PF_UTILITY_ART, PF_UTILITY_GROW, PF_UTILITY_STRIPES } from './p
 import { SLIDER_IDS } from './slider.js';
 import { PROGRESS_FALLBACK, PROGRESS_IDS } from './progress.js';
 import { PUSH_IDS, PUSH_BUTTON } from './pushButton.js';
+import { MENU_PALETTES } from './menuAppearance.js';
 
 export interface IdGrid {
   readonly bases: readonly number[];
@@ -53,4 +54,6 @@ export const ENGINE_LOADER_NEEDS: readonly FamilyLoaderNeeds[] = [
   { family: 'progress', iconBlitCicns: [], cinfs: [PROGRESS_IDS.art],
     lineSampledCicns: [PROGRESS_IDS.art, { bases: [PROGRESS_FALLBACK.cicn], terms: [] }],
     source: 'progress GATE1–GATE4, CINF2 (frame bytes 0–2, fill/track bytes 0, 2, 3); BLIT3/BLIT4 line colours and FB1–FB3 samples (COL1)' },
+  { family: 'menu-appearance', iconBlitCicns: [{ bases: Object.values(MENU_PALETTES).map(p => p.id), terms: [] }],
+    source: 'menu-appearance P2 (palette colors stored under a clear mask)' },
 ];
