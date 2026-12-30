@@ -30,9 +30,16 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 ### Changed
 
 - A themed `<select>` now draws the scheme’s own pop-up button instead of a push
-  button with “▾”. Its artwork is 20 px tall in a 24 px space, and its width
-  follows the pop-up button, so check tight layouts. Schemes without pop-up art
-  look the same as before. The native select still handles all input (#705).
+  button with “▾”. The native select still handles all input. A state without
+  pop-up art looks the same as before (#705). Check pages with themed selects:
+  - The artwork is 20 px tall in a 24 px space, and as wide as its label needs.
+    It no longer stretches, so center it with `align-items` or `justify-items`,
+    and give neighbors a `gap`.
+  - Platinum 8, Slimes, Black Platinum, Apple Platinum 2 and System 7 Nostalgia
+    Silver had a plain HTML button here. Their selects no longer wrap a long
+    option or follow forced colors, like those of the other schemes.
+  - Disabled text follows the scheme. In Windows 95 it can’t be seen, and in
+    Windows 3.1 it looks enabled, both as in the original.
 - The showcase finds first-party schemes from their folders, and its picker loads
   a small icon-only file for each instead of the whole scheme (#626).
 - `renderWindow` with `collapsed: true` now draws the scheme's shaded frame for

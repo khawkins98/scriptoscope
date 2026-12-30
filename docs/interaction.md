@@ -316,7 +316,7 @@ Scriptoscope draws themed art over native form controls. The native element stay
 | `data-scriptoscope-button` | A native `<button type="button">` face; clicks are forwarded to the original button | Push-button art with pressed feedback |
 | checkbox, radio | The native input, invisible, laid over the art | Checked and disabled states |
 | `<input type="range">` | Pointer on the art; keyboard and accessibility on the native input | Slider art |
-| `<select>` | The native select, invisible, laid over the art; the browser's own menu | Passive pop-up button art showing the selected option. A scheme without that art gets a push button with "▾" |
+| `<select>` | The native select, invisible, laid over the art; the browser's own menu | Passive pop-up button art showing the selected option. A state without that art gets a push button with "▾" |
 | `data-scriptoscope-field` | The native text input or textarea | Sunken bevel only |
 | `data-scriptoscope-tabs` | Themed tab faces (`role="tab"`) | Tab art |
 

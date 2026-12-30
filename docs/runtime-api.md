@@ -545,8 +545,8 @@ button.replaceChildren(bufferToCanvas(face));
 - It draws a picture only. Keep a native `<select>` for the list, keyboard and
   accessible name. The [desktop example](../examples/menu-bar/desktop.css) puts the
   picture behind one.
-- A `<select>` that Scriptoscope promotes uses this face too. It keeps its push
-  button face when the scheme has no pop-up button.
+- A `<select>` that Scriptoscope promotes uses this face too. For a state without
+  usable pop-up art it keeps its push button face.
 
 The [contract](./spec/engine/popup-button.md) says which rules were measured in
 Kaleidoscope and which are choices of this API.
