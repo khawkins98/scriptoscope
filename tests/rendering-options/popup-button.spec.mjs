@@ -40,7 +40,7 @@ async function installPage({ runtime, font }) {
     const assetUrlFactory = (rgba, width, height, path) => {
       const [, type, sign, id] = /(cicn|ppat)-(n?)(\d+)/.exec(path) ?? [], key = `${type}:${sign && '-'}${id}`, url = png(rgba, width, height);
       if (broken.includes(key)) return 'data:image/png;base64,AAAA';
-      return held.includes(key) ? `/popup-held?${new URLSearchParams({ n: ++serial, png: url.split(',')[1] })}` : url;
+      return held.includes(key) ? `${location.origin}/popup-held?${new URLSearchParams({ n: ++serial, png: url.split(',')[1] })}` : url;
     };
     const custom = kind === 'ownedUrl' || broken.length || held.length;
     const theme = fork.startsWith('/') // a published bundle
