@@ -26,7 +26,9 @@ npm run dev
 | `classic/` | Native captures and exact-build validation record |
 
 Apply hidden colour swatches after importing PNGs, and reject accidental
-semi-transparent alpha. Copying an example's source does not transfer its review
+semi-transparent alpha. If another tool such as ResEdit re-saves a scheme, check that
+every resource still has attributes `0x60`; a scheme without the system-heap bit can
+crash [real Kaleidoscope](../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope). Copying an example's source does not transfer its review
 or VM proof. Update identity and credits, regenerate previews and validate your
 own final bytes.
 

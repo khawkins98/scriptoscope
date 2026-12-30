@@ -40,6 +40,11 @@ const TITLE_FLOOR = { active: 2, inactive: 1.4 };
 const LABEL_FLOOR = 2; // normal and pressed push faces (inactive labels are dim by design)
 const PUSH_FACES = { [-10240]: 'inactive push button', [-10239]: 'push button', [-10238]: 'pressed push button' };
 
+/** The most bytes one window frame image may cover at 8 bits a pixel before classic Kaleidoscope redraws it slowly. */
+export const FRAME_BYTES_LIMIT = 32767;
+/** Bytes an image covers in classic's 8-bit drawing buffer, whose rows round up to 4 bytes. */
+export const drawnBytes = ({ width, height }) => Math.ceil(width / 4) * 4 * height;
+
 /**
  * @param {import('./resource-fork-writer.js').ResourceInput[]} resources
  * @param {object} [theme] the converted theme from convertChrome, for the summary
@@ -257,15 +262,22 @@ export function checkScheme(resources, theme) {
     `WindowShade sounds (snd -14336/-14335) ${sounds.every(Boolean) ? 'yes' : sounds.some(Boolean) ? 'only one of the pair' : 'no (system default)'}; ` +
     `Finder colours (cicn -9552…-9548) ${finderColours ? 'yes (Mac OS 8 only)' : 'no (system default)'}; Finder icons ${yes(finderIcons)}; accent colours (Colr 129 flag) ${accent ? 'yes' : 'no'}`);
 
-  // Large frames redraw slowly in classic, so the largest one is worth seeing
-  // on every build (authoring guide §4.8).
-  const largest = resources.filter((r) => r.type === 'wnd#')
+  // Past the limit, classic redraws a window several times slower, so the
+  // largest frame is worth seeing on every build (authoring guide §4.8). Only
+  // the pixel area counts: transparent rows cost the same as drawn ones, and
+  // storing fewer bits a pixel does not help.
+  const frames = resources.filter((r) => r.type === 'wnd#')
     .flatMap((w) => [w.id, w.id + 1].map((id) => ({ w, image: find('cicn', id), pmap: cicn(id)?.pmap })))
     .filter((f) => f.image && f.pmap)
-    .sort((x, y) => y.image.data.length - x.image.data.length)[0];
+    .sort((x, y) => drawnBytes(y.pmap) - drawnBytes(x.pmap));
+  const [largest] = frames, count = (n) => n.toLocaleString('en-US');
   if (largest) {
     summary.push(`largest frame image: ${known.get(largest.w.id) ?? largest.w.name ?? largest.w.id}, ${largest.pmap.width}x${largest.pmap.height} ` +
-      `at ${largest.pmap.pixelSize} bits a pixel, ${(largest.image.data.length / 1000).toFixed(1)} KB`);
+      `covers ${count(drawnBytes(largest.pmap))} of ${count(FRAME_BYTES_LIMIT)} bytes`);
+  }
+  for (const f of frames.filter((f) => drawnBytes(f.pmap) > FRAME_BYTES_LIMIT)) {
+    warnings.push(`frame image cicn ${f.image.id} is ${f.pmap.width}x${f.pmap.height}, ${count(drawnBytes(f.pmap))} bytes at 8 bits a pixel; ` +
+      `past ${count(FRAME_BYTES_LIMIT)} classic Kaleidoscope redraws windows several times slower. Drop rows or columns (docs/authoring-a-scheme.md §4.8)`);
   }
 
   // The about box must hang together: the DLOG names its DITL, and a DITL icon

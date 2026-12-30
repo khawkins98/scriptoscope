@@ -1,5 +1,23 @@
 # Learnings
 
+## 2026-12-30 — Classic slows down sharply past 32,767 bytes of frame (#626)
+
+Bonn and Brickworks took about 3 seconds to redraw in classic Kaleidoscope. Every
+other scheme took under half a second. We suspected a busy host or too little guest memory.
+
+- **One more empty row was enough.** Castle's frame at 138×234 redrew in 0.5 seconds
+  and at 138×235 in 3.8. The limit is 32,767 bytes at 8 bits a pixel, with rows
+  rounded up to 4 bytes. All 18 community schemes stay under it.
+- **More memory made it worse.** Bonn took 1.2 seconds with 16 MB and 5.4 with 128 MB.
+  An oversized frame causes a memory-full error on each redraw, and the recovery takes
+  longer the more memory there is.
+- **Two groups with nothing between them mean a threshold.** Times were either under
+  half a second or about 3 seconds. That pointed to a limit, not gradually costlier art.
+- **Write the prediction down before the run.** Window size and silhouette both fitted
+  the first results. Each failed a test that changed only that one thing.
+- **Pad the right thing.** Padding the end of the image data left the pixel area
+  unchanged, so that test wrongly seemed to clear image size.
+
 ## 2026-12-30 — Scheme resources belong in the system heap (#626)
 
 Three authored schemes crashed classic Kaleidoscope or stopped the Finder with

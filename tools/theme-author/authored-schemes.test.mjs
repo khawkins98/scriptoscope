@@ -38,6 +38,9 @@ const fixedWidth = (side) => cellsOf(side).filter((c) => !GIVES_WAY.has(c.code))
 // the widest a window may need to be before it shows a 90px title.
 const TITLE_PX = 90;
 const TITLE_ROOM = [[-14336, 'document', 360], [-14324, 'movable modal', 260], [-14322, 'movable alert', 260], [-14304, 'utility', 210]];
+// Finished art whose frames exceed FRAME_BYTES_LIMIT: correct but slow to redraw in
+// classic Kaleidoscope (docs/authoring-a-scheme.md §4.8). Don't add to this list.
+const SLOW_IN_CLASSIC = new Set(['bonn', 'brickworks']);
 // A window this narrow must still draw a whole bottom edge.
 const NARROW = 170;
 
@@ -54,7 +57,10 @@ for (const slug of slugs) {
       const { theme } = convertChrome(fork, { meta, source: 'scheme.rsrc' });
       const { errors, warnings } = checkScheme(resources, theme);
       assert.deepEqual(errors, []);
-      assert.deepEqual(warnings, []);
+      // A new scheme should fit; see SLOW_IN_CLASSIC.
+      const oversized = warnings.filter((w) => w.startsWith('frame image'));
+      assert.deepEqual(warnings.filter((w) => !oversized.includes(w)), []);
+      assert.equal(oversized.length > 0, SLOW_IN_CLASSIC.has(slug), oversized.join('\n') || `${slug} fits now; drop it from SLOW_IN_CLASSIC`);
       const parsed = parseResourceFork(fork);
       assert.equal(parsed.length, resources.length);
       // System heap and purgeable, as original schemes are; without it classic crashes (guide §4.8).

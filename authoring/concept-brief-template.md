@@ -28,6 +28,7 @@ and revise the initial skeleton; inherited compact dimensions are not binding.
 | Close / zoom / collapse | fixed | | |
 
 - Target content and outer dimensions:
+- Frame image size: width rounded up to a multiple of 4, times height (at most 32,767; [why](../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope)):
 - Representative title width and `minWidthForTitle` result:
 - Actual narrow/wide behavior (do not assume ornaments drop before titles):
 

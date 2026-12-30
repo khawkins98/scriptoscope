@@ -13,7 +13,7 @@ import { decodeWnd } from '../theme-loader/decoders/wnd.js';
 import { decodeCinf } from '../theme-loader/decoders/cinf.js';
 import { decodeColr } from '../theme-loader/decoders/colr.js';
 import { macChannelToSrgb } from '../theme-loader/mac-gamma.js';
-import { checkScheme } from './check-scheme.js';
+import { checkScheme, drawnBytes, FRAME_BYTES_LIMIT } from './check-scheme.js';
 import { windowLayout } from './window-layout.js';
 
 test('resource fork round-trips types, ids, names and bytes', () => {
@@ -441,12 +441,19 @@ test('summary: classic extras say whether utility windows with widgets have a -1
   assert.doesNotMatch(extras(scheme()), /-14298/, 'no utility windows, no line');
 });
 
-test('summary: names the largest frame image, its size and its depth', async () => {
-  const { buildScheme } = await import('../../authoring/schemes/brickworks/scheme.mjs');
-  const { resources } = await buildScheme();
-  const bytes = Math.max(...[-14336, -14335].map((id) => resources.find((r) => r.type === 'cicn' && r.id === id).data.length));
-  const line = checkScheme(resources).summary.find((l) => l.startsWith('largest frame image'));
-  assert.equal(line, `largest frame image: document-window, 184x190 at 8 bits a pixel, ${(bytes / 1000).toFixed(1)} KB`);
+test('frame images past the classic size limit are reported and warned about', async () => {
+  // Timed in Kaleidoscope 2.3.1: 138x234 redrew in 0.5 s and 138x235 in 3.8 s (guide §4.8).
+  assert.ok(drawnBytes({ width: 138, height: 234 }) <= FRAME_BYTES_LIMIT);
+  assert.ok(drawnBytes({ width: 138, height: 235 }) > FRAME_BYTES_LIMIT, 'rows round up to 4 bytes');
+  const check = async (slug) => {
+    const { buildScheme } = await import(`../../authoring/schemes/${slug}/scheme.mjs`);
+    const { summary, warnings } = checkScheme((await buildScheme()).resources);
+    return { line: summary.find((l) => l.startsWith('largest frame image')), warned: warnings.filter((w) => w.startsWith('frame image')) };
+  };
+  const over = await check('brickworks'), under = await check('scriptoscope');
+  assert.equal(over.line, 'largest frame image: document-window, 184x190 covers 34,960 of 32,767 bytes');
+  assert.deepEqual(over.warned.map((w) => w.match(/cicn (-\d+)/)[1]).sort(), ['-14335', '-14336']);
+  assert.deepEqual(under.warned, []);
 });
 
 test('summary: classic extras report the control-panel options, and the about box must name what it shows', async () => {

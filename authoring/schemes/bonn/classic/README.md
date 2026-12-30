@@ -38,8 +38,11 @@ The drag itself did not register in three of the six, because the guest was stil
 painting when the mouse moved. The build before crashed or hung in all seven
 comparable runs.
 
-Redrawing is slow: with three overlapping windows it can take 10 seconds or more
-here. Wait for it before sending input.
+**Known limitation: slow in classic.** The document frame (302×206, 62,624 bytes) is past
+classic's [32,767-byte limit](../../../../docs/authoring-a-scheme.md#48-test-in-real-kaleidoscope).
+With 64 MB of guest memory, opening the scheme takes about 12 seconds and a redraw
+after a drag about 3. Schemes within the limit redraw in under a second. Wait for the
+redraw before sending input.
 
 | Capture | Observation |
 |---|---|

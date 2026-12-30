@@ -33,6 +33,11 @@ numeric **id**, optional name and bytes. The important types are:
 | `ppat` | opaque repeating patterns |
 | `Colr`, `vers` | scheme flags and version metadata |
 
+Each entry also has an **attribute byte** that tells classic Mac OS where to load
+it. Use `0x60`, as original schemes do. Without its system-heap bit a scheme can crash
+classic Kaleidoscope while looking perfect in the browser. The toolkit sets it for
+you; [§4.8](#48-test-in-real-kaleidoscope) has the evidence.
+
 The runtime reads these resources; it does not interpret your drawing code.
 Resource omissions may use a fallback or become unavailable, depending on
 the family. A successful load alone does not establish a complete scheme.
@@ -256,8 +261,8 @@ npm run check:schemes
 ```
 
 Read diagnostics, sampled title/button colours and the largest frame image, not
-only the exit code. Large frames redraw slowly in classic
-([§4.8](#48-test-in-real-kaleidoscope)).
+only the exit code. A frame over 32,767 bytes gets a warning, because classic redraws
+it several times slower ([§4.8](#48-test-in-real-kaleidoscope)).
 `--sheet` writes a gitignored contact sheet with an 8-bit comparison;
 `--palette` reports palette mappings, collapses and contrast. Declare important
 colour pairs in `palette.mjs`'s `CONTRAST` export.
@@ -270,7 +275,8 @@ also check rules that hold for every scheme:
 - fixed bottom cells total no more than 170px, so narrow windows keep their left corner;
 - the utility pressed strip matches the widgets drawn in the utility frame;
 - every `cicn` and `cinf` the reference ships is present;
-- every resource loads into the system heap and is purgeable ([§4.8](#48-test-in-real-kaleidoscope)).
+- every resource loads into the system heap and is purgeable ([§4.8](#48-test-in-real-kaleidoscope));
+- frame images fit classic's 32,767-byte limit; Bonn and Brickworks are listed exceptions.
 
 A budget failure usually means a fixed cell is too wide. Narrow the cell, or
 make spare width a code-0 skip, before removing the ornament.
@@ -380,12 +386,34 @@ three schemes, the drag did not register because the guest was still painting.
 Giving the Finder a 1 MB partition did not cure the `0x00` builds (0 of 10 runs).
 Header height, image size and silhouette only affected which `0x00` schemes failed.
 
-Ornate frames are still slow. Bonn and Brickworks can take 10 seconds or more to
-redraw three overlapping windows in the reference environment. Capture several
-times, and don't send input before the redraw ends.
-`npm run author` prints the largest frame image. The simplest saving is the empty
-content hole: a side cell stores a full-width row for each of its pixels, so a
-plain grower needs only 1px.
+**Keep each frame image within 32,767 bytes.** Count 8 bits a pixel: round the width
+up to a multiple of 4, then multiply by the height. Past that, Kaleidoscope runs out
+of memory on every redraw and takes roughly ten times as long. `npm run author` prints
+the largest frame and warns about any over the limit.
+
+| Frame image (width × height) | Bytes | Median redraw after a drag |
+|---|---:|---:|
+| Reference with empty rows added, 171×189 | 32,508 | 0.3 s |
+| Reference with three more empty rows, 171×192 | 33,024 | 3.4 s |
+| Castle with empty rows added, 138×234 | 32,760 | 0.5 s |
+| Castle with one more empty row, 138×235 | 32,900 | 3.8 s |
+| Brickworks, 184×190 | 34,960 | 3.3 s |
+| Bonn, 302×206 | 62,624 | 3.0 s |
+
+These are medians of 5 or 6 drags in one run each, at 8 bits a pixel with 64 MB of
+guest memory, measured on document windows. The reference pair was run twice. All 18 community schemes stay within
+the limit. The likely cause is a size kept in a signed 16-bit number; we did not trace it.
+
+- Transparent rows count. Storing fewer bits a pixel does not help. Silhouette and window size made no difference.
+- To save space, look first at the empty content hole. A side cell stores a full-width
+  row for each of its pixels, so a plain grower needs only 1px.
+- Bonn and Brickworks are over the limit. They work, but open in about 12 seconds
+  and redraw in about 3. Don't use them as a model for frame size.
+
+**More guest memory makes an oversized frame slower.** Bonn took 1.2 s with 16 MB, 1.8 s
+with 32 MB, 3.0 s with 64 MB and 5.4 s with 128 MB. Host load matters far less: three
+guests at once added about 10%, and each uses one processor core. If a scheme is slow,
+check its frame size first. Wait for the redraw to end before sending input.
 
 A later byte change needs a new native result. A focused recheck may cite a
 broader earlier run, but must identify both hashes and the checks each covers.
@@ -561,7 +589,8 @@ Active/inactive frame pairs must have equal dimensions.
 
 `checkScheme` reports missing/mismatched frames, invalid content/widget
 rectangles, missing metadata/states, invisible sampled labels, recipe clipping,
-images kept out of the system heap and broken About references. `frameLayout` validates cell allocations and
+images kept out of the system heap, frames over the classic size limit and broken
+About references. `frameLayout` validates cell allocations and
 `layout.lint` checks repeated cells and drawable extent. See the diagnostics
 and [`check-scheme.js`](../tools/theme-author/check-scheme.js) rather than
 maintaining a second rule list here. Design contrast floors are stricter

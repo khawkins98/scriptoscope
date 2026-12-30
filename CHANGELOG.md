@@ -16,8 +16,8 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 - **Shared control-family builders** in the authoring toolkit. A scheme supplies
   the art, and the toolkit owns resource ids, names, states and slicing. All five
   first-party schemes use them (#626).
-- `npm run author` reports a scheme's largest frame image, because large frames
-  redraw slowly in classic Kaleidoscope (#626).
+- `npm run author` reports a scheme's largest frame image and warns above 32,767
+  bytes, where classic Kaleidoscope redraws windows several times slower (#626).
 
 ### Changed
 

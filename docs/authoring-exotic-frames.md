@@ -14,6 +14,7 @@ the top band is rows `0..A.top`, bottom `A.bottom..H`, left `0..A.left`, and rig
 source band into cells, then allocates those cells across the expanded window.
 The enclosing frame remains rectangular even when its mask has an irregular
 silhouette. Store compact source periods, not a screenshot of the expanded frame.
+Keep the whole image within classic's [32,767-byte limit](./authoring-a-scheme.md#48-test-in-real-kaleidoscope).
 
 ## 1. Cell codes (rules R1–R12)
 
