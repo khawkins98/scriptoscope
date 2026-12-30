@@ -44,6 +44,8 @@ export const INTERACTION_SPECS = Object.freeze([
   'inactive-window-wheel.spec.mjs',
   // Deterministic content Tab stops and gesture/add failure lifetime (#619, #628).
   'window-input-policy.spec.mjs',
+  // Shaded window selection (#711): content hidden by a built-in shaded frame takes no focus or Tab stop.
+  'shaded-window-selection.spec.mjs',
 ]);
 
 // Not in this list: scrollbar-parts.spec.mjs (#567) is green in Firefox and

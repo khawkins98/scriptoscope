@@ -82,8 +82,7 @@ import { repaintControlCanvas } from './canvasPublication.js';
 // repaints.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { resolveWindowSelection, resolveCollapsedWindowTypeSlug } from './resolveWindowType.js';
-import { canonicalWindowTypeSlug } from './wndCascade.js';
+import { resolveWindowSelection, resolveShadedWindow } from './resolveWindowType.js';
 import { listenUntilAborted } from './listenUntilAborted.js';
 import {
   composeDisclosure, composeSliderWithLayout, composeScrollbarFrame, type SliderFrame, type SliderOptions,
@@ -1446,16 +1445,12 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
 
   /** PM2: public popup collapse requests keep the expanded state and dimensions. */
   private effectiveCollapsed(entry: ManagedWindow<Theme>, theme = entry.theme, requested = entry.collapsed === true): boolean {
-    if (!requested) return false;
-    const base = entry.opts.windowType ?? 'document-window';
-    const type = resolveWindowSelection(themeView(theme), base, entry.active ? 'active' : 'inactive')?.renderedType ?? canonicalWindowTypeSlug(base);
-    return type !== 'popup-window';
+    return this.shadedWindow(entry, theme, requested).collapsed;
   }
 
-  /** Use the shaded variant when available, otherwise empty the base type's body on the title axis. */
-  private collapsedSlug(entry: ManagedWindow<Theme>, theme = entry.theme): string {
-    const base = entry.opts.windowType ?? 'document-window';
-    return resolveCollapsedWindowTypeSlug(themeView(theme), base, entry.active ? 'active' : 'inactive') ?? base;
+  /** The type renderWindow draws for this entry's shade state, and whether the flag applies. */
+  private shadedWindow(entry: ManagedWindow<Theme>, theme: Theme, requested = entry.collapsed === true): ReturnType<typeof resolveShadedWindow> {
+    return resolveShadedWindow(themeView(theme), entry.opts.windowType ?? 'document-window', entry.active ? 'active' : 'inactive', requested);
   }
 
   /**
@@ -1544,9 +1539,9 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
   }
 
   private async prepareChrome(entry: ManagedWindow<Theme>, theme: Theme): Promise<PreparedRender> {
-    const collapsed = this.effectiveCollapsed(entry, theme);
+    // Selected once, so every sizing pass of this preparation draws the same variant.
+    const { windowType: slug, collapsed } = this.shadedWindow(entry, theme);
     const base = entry.opts.windowType ?? 'document-window';
-    const slug = collapsed ? this.collapsedSlug(entry, theme) : base;
     const state = entry.active ? 'active' : 'inactive';
     const prepare = (opts: RenderWindowOptions, shut = collapsed): Promise<HTMLElement> => {
       const { reuseCanvas: _callerCanvas, ...options } = opts;
@@ -2708,11 +2703,9 @@ export class WindowManager<Theme extends ThemeInput = LoadedTheme> {
           if (pressedCanvas === undefined) {
             try {
               const { reuseCanvas: _callerCanvas, ...options } = entry.opts;
-              const shut = this.effectiveCollapsed(entry);
               const pwin = await renderWindow(entry.theme, {
                 ...options,
-                windowType: shut ? this.collapsedSlug(entry) : (options.windowType ?? 'document-window'),
-                collapsed: shut,
+                collapsed: entry.collapsed === true,
                 state: entry.active ? 'active' : 'inactive',
                 pressedWidget: hit.role,
               });

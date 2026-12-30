@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { loadKaleidoscopeScheme } from '../tools/theme-loader/loadKaleidoscopeScheme.js';
 
 import '../tests/helpers/registerTs.mjs';
-const { resolveWindowType, resolveWindowSelection, resolveCollapsedWindowTypeSlug } = await import('./resolveWindowType.ts');
+const { resolveWindowType, resolveWindowSelection, resolveCollapsedWindowTypeSlug, resolveShadedWindow } = await import('./resolveWindowType.ts');
 
 const frame = (asset) => ({ chrome: { active: asset }, parts: { 'part-0': { rect: [1, 10, 40, 30] } }, edges: { top: [{ at: 1, part: 'part-1' }] } });
 test('utility aliases use type identity and reject author-labelled grow boxes', () => {
@@ -97,4 +97,47 @@ test('collapse discovery accepts corner sprites and retains expanded selection o
   child.manifest.windowTypes = { 'my-tool': expanded, 'collapsed-my-tool': collapsed };
   assert.equal(resolveCollapsedWindowTypeSlug(child, 'my-tool'), 'collapsed-my-tool');
   assert.equal(resolveCollapsedWindowTypeSlug(child, 'unknown'), undefined);
+});
+
+const themeOf = (keys, base) => ({ manifest: { windowTypes: Object.fromEntries(keys.map(key => [key, frame(`opaque:${key}`)])) }, ...(base ? { base } : {}) });
+const shade = (theme, type, requested = true, state = 'active') => {
+  const { windowType, collapsed } = resolveShadedWindow(theme, type, state, requested);
+  return [windowType, collapsed];
+};
+test('SV1: without the flag, the type and state are left alone', () => {
+  const theme = themeOf(['document-window', 'collapsed-document-window']);
+  for (const type of ['document-window', 'collapsed-document-window']) {
+    for (const state of ['active', 'collapsed-active']) assert.deepEqual(shade(theme, type, false, state), [type, false]);
+  }
+});
+test('SV2: a request that renders a popup ignores the flag, even with a discoverable variant', () => {
+  const theme = themeOf(['popup-window', 'wnd--14300']);
+  assert.equal(resolveCollapsedWindowTypeSlug(theme, 'titled-utility-window'), 'wnd--14300');
+  assert.deepEqual(shade(theme, 'titled-utility-window'), ['titled-utility-window', false]);
+  for (const type of ['popup-window', 'wnd--12320']) assert.deepEqual(shade(themeOf([]), type), [type, false]);
+});
+test('SV3 and SV6: with nothing usable or no variant, the requested type keeps the flag', () => {
+  assert.deepEqual(shade(themeOf([]), 'document-window'), ['document-window', true]);
+  assert.deepEqual(shade(themeOf(['document-window']), 'document-window'), ['document-window', true]);
+  // Discovery starts from the requested type, not from the type its fallback renders.
+  assert.deepEqual(shade(themeOf(['titled-utility-window', 'collapsed-titled-utility']), 'side-floating-utility-window'),
+    ['side-floating-utility-window', true]);
+});
+test('SV4: an already shaded type is used as given', () => {
+  const theme = themeOf(['document-window', 'collapsed-my-tool-palette', 'collapsed-my-tool', 'my-tool', 'collapsed-document-window']);
+  for (const type of ['collapsed-my-tool', 'collapsed-my-tool-palette', 'wnd--14332', 'collapsed-unknown']) assert.deepEqual(shade(theme, type), [type, true]);
+  assert.deepEqual(shade(theme, 'my-tool'), ['collapsed-my-tool', true]);
+});
+test('SV5: the variant comes from the owner of the expanded selection and is not mapped twice', () => {
+  const base = themeOf(['document-window', 'collapsed-document-window']);
+  assert.deepEqual(shade(themeOf(['document-window'], base), 'document-window'), ['document-window', true]);
+  for (const state of ['active', 'inactive', 'collapsed-inactive']) {
+    const [variant, collapsed] = shade(themeOf([], base), 'document-window', true, state);
+    assert.deepEqual([variant, collapsed], ['collapsed-document-window', true]);
+    assert.deepEqual(shade(themeOf([], base), variant, true, state), [variant, true]);
+  }
+  // Artwork for neither the requested state nor the active one is not usable.
+  base.manifest.windowTypes['collapsed-document-window'].chrome = { inactive: 'opaque:inactive' };
+  assert.deepEqual(shade(base, 'document-window'), ['document-window', true]);
+  assert.deepEqual(shade(base, 'document-window', true, 'inactive'), ['collapsed-document-window', true]);
 });

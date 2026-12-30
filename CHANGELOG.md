@@ -12,6 +12,27 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 - Experimental: `readMenuAppearance(theme)` returns a scheme’s menu bar,
   dropdown and divider as plain colors and artwork for menus your page owns.
   See [menu appearance](./docs/runtime-api.md#menu-appearance) (#705).
+- Experimental: `composePopupButton(theme, { label })` draws a closed pop-up menu
+  button from the scheme’s own artwork, in normal, pressed and disabled states.
+  See [pop-up buttons](./docs/runtime-api.md#pop-up-buttons) (#705).
+
+### Changed
+
+- `renderWindow` with `collapsed: true` now draws the scheme's shaded frame for
+  the requested window type, as managed windows already do. Previously it drew
+  the expanded frame around an empty body, unless you also named the
+  `collapsed-*` type. Direct callers that pass only the flag can get a different
+  frame size, so measure each paint. In the five built-in schemes, the content of
+  document, titled utility and untitled utility windows is now also hidden and
+  inert while shaded. Passing the shaded type with the flag still works, popups
+  still ignore the flag, and schemes without shaded artwork keep their previous
+  frame. See the [host integration guide](./docs/runtime-api.md#host-owned-windows)
+  (#711).
+
+### Fixed
+
+- A managed window that names a custom shaded type keeps that type when shaded,
+  even if the scheme has another shaded type with a similar name (#711).
 
 ## [0.12.0] — 2026-12-28
 
