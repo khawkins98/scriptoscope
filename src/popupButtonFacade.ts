@@ -31,8 +31,9 @@ export interface PopupButtonOptions {
 /**
  * Draw the closed button that opens a pop-up menu. The host owns the menu and all input.
  * The result is exactly the control, and belongs to the caller. `null` means that the theme
- * itself has no usable artwork for this state. Artwork that fails to decode rejects;
- * disposing the theme before the result settles rejects with an `AbortError`.
+ * itself has no usable artwork for this state; an icon that the loader could not decode
+ * counts as absent. An image or pattern that the theme lists but that fails to load rejects.
+ * Disposing the theme before the result settles rejects with an `AbortError`.
  *
  * @experimental
  */

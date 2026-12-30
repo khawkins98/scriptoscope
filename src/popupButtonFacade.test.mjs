@@ -48,6 +48,27 @@ function duplicatedText(firstName, secondName) {
   return fork;
 }
 
+test('R1, R3, R4: an icon that the loader could not decode counts as absent', async t => {
+  const broken = id => [{ type: 'cicn', id, data: new Uint8Array(4) }, cinf(id)];
+  const theme = await load(t, section(normal.text, '#ff0000'), broken(normal.arrow), broken(normal.glyph),
+    broken(pressed.text), cicn(pressed.onePiece, '#0000ff', 30, 15), broken(disabled.text));
+  assert.deepEqual((await composePopupButton(theme)).getPixel(55, 10), RED);
+  assert.deepEqual((await composePopupButton(theme, { pressed: true })).getPixel(20, 10), BLUE);
+  assert.equal(await composePopupButton(theme, { disabled: true }), null);
+});
+
+test('L1: a carriage return with its line feed is one space', async t => {
+  const theme = await load(t, section(normal.text, '#ff0000')), measured = new Set(), drawn = [];
+  const context = { measureText: text => { measured.add(text); return { width: text.length * 10, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 3 }; },
+    beginPath() {}, rect() {}, clip() {}, fillText: text => drawn.push(text),
+    getImageData: (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }) };
+  const previous = globalThis.document;
+  t.after(() => { globalThis.document = previous; });
+  globalThis.document = { createElement: () => ({ getContext: () => context }) };
+  assert.equal((await composePopupButton(theme, { label: 'By\r\nname' })).width, 7 * 10 + 34);
+  assert.deepEqual([[...measured], [...new Set(drawn)]], [['By name'], ['By name']]);
+});
+
 test('own theme only, and the first icon with an ID', async t => {
   const base = await load(t, section(normal.text, '#0000ff'), section(normal.arrow, '#0000ff'));
   const theme = await loadFork(t, duplicatedText('first', 'second'));

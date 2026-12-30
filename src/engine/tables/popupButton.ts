@@ -4,7 +4,6 @@ export const POPUP_BUTTON_IDS = {
   normal: { text: -8207, arrow: -8204, glyph: -8198, onePiece: -8223 },
   pressed: { text: -8206, arrow: -8203, glyph: -8197, onePiece: -8222 },
 } as const;
-export type PopupButtonState = keyof typeof POPUP_BUTTON_IDS;
 
 /** The two sections painted as control faces. */
 export const POPUP_SECTION_IDS = { bases: Object.values(POPUP_BUTTON_IDS).flatMap(ids => [ids.text, ids.arrow]), terms: [] } as const;
