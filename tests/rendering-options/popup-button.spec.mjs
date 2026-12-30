@@ -134,6 +134,11 @@ function selectionRows() {
       add(label, [cicn(5, unique(3, 3, 9)), ...pieces(state, use), ...others], state, expected, { kind }); // R3: other states never help
       add(`${label}, over a complete base`, [cicn(5, unique(3, 3, 9)), ...pieces(state, use)], state, expected, { kind, base: { ...base, kind } });
     }
+    // The loader makes no element for an icon it cannot decode, so the icon counts as absent.
+    for (const [role, use, expected] of [['text', FULL, ONE], ['text', { ...FULL, onePiece: false }, NONE], ['arrow', FULL, ['text', 'text', 'glyph']],
+      ['glyph', FULL, ['text', 'arrow', 'arrow']], ['onePiece', { onePiece: true }, NONE]]) for (const kind of ['owned', 'url'])
+      add(`R1-R5 undecodable ${role}${use.onePiece ? '' : ', no one-piece button'}`, pieces(state, use).map(r => r.type === 'cicn' && r.id === IDS[state][role]
+        ? { ...r, data: r.data.slice(0, 40) } : r), state, expected, { kind });
     // The records shared by push buttons do not stand in for a section's own record.
     add('R2 text section with only the default record', [...pieces(state, { ...FULL, text: 'bare' }), ...defaults], state, ONE);
     add('R3 text section with only the default record', [...pieces(state, { text: 'bare', arrow: true }), ...defaults], state, NONE);
@@ -163,7 +168,7 @@ function selectionRows() {
 const LABEL_WIDTH = 34;
 /** The unlabelled button with S2, L1-L4 applied to the whole-pixel font. */
 function expectLabel(fork, state, { label, minWidth = 56, height = 20, fontSize = 12 }) {
-  const scheme = readScheme(fork), text = label.replace(/[\r\n]/g, ' ');
+  const scheme = readScheme(fork), text = label.replace(/\r\n|[\r\n]/g, ' ');
   const width = Math.max(56, minWidth, advance(text, fontSize) + LABEL_WIDTH), out = composePopup(scheme, state, width, height);
   const colors = labelColors(scheme, state), lineHeight = (ASCENT + DESCENT) * fontSize / 12;
   const glyphs = ink(text, fontSize, 6, Math.floor((height - lineHeight) / 2) + ASCENT * fontSize / 12);
@@ -176,7 +181,7 @@ const LABELS = [ // B reaches past both clip edges, and past the top and bottom
   { label: 'A' }, { label: 'AAAA', minWidth: 90 }, { label: 'AAA', height: 15 }, { label: 'AAA', height: 16 }, { label: 'AAA', height: 21 }, { label: 'AA', height: 33 },
   { label: 'AAAAA', fontSize: 24 }, { label: 'AAA', fontSize: 24, height: 15 }, { label: 'AA', fontSize: 24, height: 16 }, { label: 'A A', fontSize: 24, height: 21, minWidth: 120 },
   { label: 'B' }, { label: 'B', minWidth: 90, height: 15 }, { label: 'AAAAAAAAAAAA' },
-  { label: 'A\nAA' }, { label: 'AA\rA' }, // L1: one line, with a space for each break
+  { label: 'A\nAA' }, { label: 'AA\rA' }, { label: 'A\r\nAA' }, // L1: one line, with one space for each break
 ];
 
 // ── Failures and lifetime ────────────────────────────────────────────────────
@@ -225,8 +230,8 @@ for (const mode of ['source', 'built']) {
 
   check('S1-S3: size, defaults and invalid sizes', async page => {
     const sizes = [[undefined, 56, 20], [{}, 56, 20], [{ label: '' }, 56, 20],
-      [{ minWidth: 10 }, 56, 20], [{ minWidth: -5 }, 56, 20], [{ minWidth: 100.4 }, 100, 20], [{ minWidth: 100.6 }, 101, 20], [{ minWidth: 300 }, 300, 20],
-      [{ height: 14 }, 56, 15], [{ height: 0 }, 56, 15], [{ height: -30 }, 56, 15], [{ height: 15.4 }, 56, 15], [{ height: 15.6 }, 56, 16], [{ height: 20.6 }, 56, 21], [{ height: 70 }, 56, 70],
+      [{ minWidth: 10 }, 56, 20], [{ minWidth: -5 }, 56, 20], [{ minWidth: 100.4 }, 100, 20], [{ minWidth: 100.6 }, 101, 20], [{ minWidth: 100.5 }, 101, 20], [{ minWidth: 101.5 }, 102, 20], [{ minWidth: 300 }, 300, 20],
+      [{ height: 14 }, 56, 15], [{ height: 0 }, 56, 15], [{ height: -30 }, 56, 15], [{ height: 15.4 }, 56, 15], [{ height: 15.6 }, 56, 16], [{ height: 20.6 }, 56, 21], [{ height: 20.5 }, 56, 21], [{ height: 21.5 }, 56, 22], [{ height: 70 }, 56, 70],
       [{ label: 'AA' }, 56, 20], [{ label: 'AAA' }, 58, 20], [{ label: 'AAA', minWidth: 57 }, 58, 20], [{ label: 'AAA', minWidth: 59 }, 59, 20],
       [{ label: 'AAAAA', fontSize: 24 }, 114, 20], [{ label: 'AAAAAAAAAA', fontSize: 6, height: 15 }, 74, 15], [{ label: 'AAAAA', fontSize: undefined, minWidth: undefined, height: undefined }, 74, 20]];
     const invalid = [NaN, Infinity, -Infinity].flatMap(v => [{ minWidth: v }, { height: v }, { fontSize: v }]).concat([{ fontSize: 5.9 }, { fontSize: 0 }, { fontSize: -12 }, { fontSize: 5.9, label: 'A' }]);
@@ -284,12 +289,11 @@ for (const mode of ['source', 'built']) {
       add('emboss equal to the background', state, labelled(state, { emboss: gray }), options);
       add('emboss equal to the background only as shown', state, labelled(state, { emboss: gray.map(v => v - 1) }), options);
       add('emboss with the reserved red value', state, labelled(state, { emboss: [0x1234, 5000, 60000] }), options);
-      add('text sample outside the icon', state, labelled(state, { textAt: [40, 40] }), { label: 'A' });
+      add('text sample outside the icon', state, labelled(state, { textAt: [40, 40] }), { label: 'AAAAA' });
       add('arrow section without a record', state, labelled(state).toSpliced(3, 1), { label: 'B' });
-      // The natural width of `A` is under 56, so a missing marker cannot change the size.
       add('clear shadow marker', state, markers(state, { shadow: false }), { label: 'A' });
-      add('clear ink marker', state, markers(state, { ink: false }), { label: 'A' });
-      add('both markers clear', state, markers(state, { ink: false, shadow: false }), { label: 'A' });
+      add('clear ink marker', state, markers(state, { ink: false }), { label: 'AAAAA' }); // S2: still 74 wide
+      add('both markers clear', state, markers(state, { ink: false, shadow: false }), { label: 'AAAAA' });
     }
     const results = await draw(page, rows.map(({ theme, options }) => ({ theme, options })));
     expectNone(rows.map((row, i) => [row.label, problem(results[i], row.expected)]), 'exact pixels');
