@@ -185,7 +185,7 @@ rule for other overlapping ends is this API's policy.
 | L3 | Report an issue even when an older palette or another part covers for it, and even when the palette it names was not chosen. |
 | L4 | If the theme is already disposed, or is disposed before the result settles, reject with an `AbortError`. Never report disposal as an issue or as `none`. A disposed base rejects the call too, as in every other renderer, even though this API never reads from it. A decode that itself rejects with an `AbortError` rejects the call. |
 | L5 | Read the manifest and capture every asset before the first asynchronous step. Changes to the manifest after the call have no effect. |
-| L6 | Every returned buffer belongs to the caller. Changing one affects neither the theme, a later call a later call nor another part of the same result. The same holds for every other returned object, including color arrays: share none between parts, and none with the manifest. |
+| L6 | Every returned buffer belongs to the caller. Changing one affects neither the theme, a later call nor another part of the same result. The same holds for every other returned object, including color arrays: share none between parts, and none with the manifest. An issue's `error` is the original object, so two issues may share one. |
 | L7 | The result stays usable after the theme is disposed. |
 | L8 | Accept both owned and URL-backed themes, with the same result. |
 

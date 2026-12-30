@@ -475,12 +475,12 @@ const { bar, dropdown, divider, issues } = await readMenuAppearance(theme);
 theme.dispose(); // the result doesn't need the theme
 
 if (dropdown.source !== 'none') {
-  const { fill, ink, border } = dropdown.surface;
-  menu.style.backgroundColor = `rgb(${fill})`;
+  const { fill, ink, pattern, border } = dropdown.surface;
+  menu.style.background = pattern ? `url(${bufferToCanvas(pattern).toDataURL()})` : `rgb(${fill})`;
   menu.style.color = `rgb(${ink})`;
   if (border) {
     const art = bufferToCanvas(border.pixels).toDataURL();
-    menu.style.borderImage = `url(${art}) ${border.corner} fill / ${border.corner}px ${border.tile ? 'repeat' : 'stretch'}`;
+    menu.style.borderImage = `url(${art}) ${border.corner} / ${border.corner}px ${border.tile ? 'repeat' : 'stretch'}`;
   }
 }
 ```
@@ -496,6 +496,11 @@ if (dropdown.source !== 'none') {
   `none`. Each part is decided separately, and a base theme is never used.
 - Each surface has a `fill`. Labels add `ink` and sometimes a `shadow`.
   A `pattern` and a `border` are there only when the scheme has them.
+- Paint the `pattern` over the whole surface, or the `fill` when there is none.
+  Then draw the `border` on top. It is transparent where the surface shows.
+- An untiled border extends the first strip of its middle. CSS stretches the
+  whole middle instead, as this sample does. The
+  [desktop example](../examples/menu-bar/css.js) shows the exact way.
 - Lengths are source pixels. Multiply them by your display scale.
 - **Check contrast yourself.** Colors are the scheme's own, and some are too
   faint to read. The [desktop example](./menu-bar-experiment.md) shows one policy.

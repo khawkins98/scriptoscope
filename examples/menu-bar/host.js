@@ -10,7 +10,9 @@ const pattern = document.querySelector('#pattern');
 const workspace = document.querySelector('#workspace');
 const status = document.querySelector('[role=status]');
 const output = document.querySelector('output');
+const examples = document.querySelector('aside a');
 let revision = 0;
+let chosen = false;
 let desktop;
 
 function describe(id, text) {
@@ -28,9 +30,6 @@ function report() {
   describe('wallpaper', !pattern.checked ? 'Off' : tile ? 'Pattern' : 'Host');
   describe('icons', icons.filter(Boolean).length + ' of 6');
   describe('bevel', bevels ? 'Scheme bevels' : 'Host');
-  for (const button of document.querySelectorAll('[data-action=pattern]')) {
-    button.setAttribute('aria-pressed', pattern.checked);
-  }
 }
 
 function show(visible) {
@@ -83,6 +82,11 @@ async function update() {
   workspace.replaceChildren(desktop.host);
   previous?.dispose();
   report();
+  const back = new URL(examples.href);
+  // Other pages know the collection, but not the first-party scheme.
+  if (entry && !entry.path) back.searchParams.set('theme', entry.slug);
+  else back.searchParams.delete('theme');
+  examples.href = back;
   describe('credit', entry ? [entry.author, entry.year].filter(Boolean).join(' · ') : 'No scheme');
   const { source } = desktop.appearance.menu.bar;
   status.textContent = !entry ? 'Host appearance' : failed ? 'Load failed · host appearance'
@@ -107,7 +111,7 @@ function command(action) {
       const step = action === 'next' ? 1 : -1;
       const index = current < 0 && step < 0 ? 0 : current;
       theme.value = catalog[(index + step + catalog.length) % catalog.length].slug;
-      update();
+      theme.onchange();
     }
   }
 }
@@ -165,8 +169,15 @@ document.addEventListener('keydown', event => {
 // The first-party scheme doesn't wait for the collection's catalog.
 const catalog = [{ slug: 'reference', name: 'Reference', author: 'Scriptoscope contributors',
   source: 'scheme.rsrc', path: '../../authoring/schemes/scriptoscope' }];
-theme.onchange = scale.onchange = update;
-pattern.onchange = () => { if (desktop) report(); };
+theme.onchange = () => {
+  chosen = true;
+  return update();
+};
+scale.onchange = update;
+pattern.onchange = () => {
+  for (const button of document.querySelectorAll('[data-action=pattern]')) button.setAttribute('aria-pressed', pattern.checked);
+  if (desktop) report();
+};
 document.querySelector('footer').onclick = event => {
   if (event.target.dataset.action) command(event.target.dataset.action);
 };
@@ -189,7 +200,7 @@ catalog.push(...collection);
 for (const { name, slug } of collection) theme.add(new Option(name, slug));
 const requested = new URLSearchParams(location.search).get('theme');
 // Honor a link to one scheme, unless the visitor has already chosen another.
-if (theme.value === 'reference' && collection.some(item => item.slug === requested)) {
+if (!chosen && collection.some(item => item.slug === requested)) {
   theme.value = requested;
   update();
 }

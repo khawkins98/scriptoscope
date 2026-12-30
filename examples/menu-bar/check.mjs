@@ -412,6 +412,9 @@ async function policy(browser, name) {
     const checker = solid(2, 2, white);
     checker.fillRect({ x: 0, y: 0, w: 1, h: 2 }, ...black, 255);
     const border = { pixels: solid(9, 9, mid), corner: 3, tile: true };
+    // Every column has its own shade, so an extended strip is easy to tell from a stretched one.
+    const ramp = new PixelBuffer(9, 6);
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) ramp.setPixel(x, y, 20 * x, 20 * y, 0, 255);
     return {
       // A swapped highlight must read too, even over paper that can't move.
       swaps: [[200, 150], [160, 150], [150, 150], [90, 100], [20, 0]].map(([ink, fill]) => {
@@ -427,11 +430,12 @@ async function policy(browser, name) {
       // Lime and cyan are equally bright, yet plainly different.
       hues: css({ fill: [212, 255, 120], ink: black }, { fill: [0, 255, 255], ink: black }),
       covered: css({ fill: black, ink: black, pattern: solid(2, 2, white),
-        border: { ...border, pixels: (p => { p.fillRect({ x: 3, y: 3, w: 3, h: 3 }, ...black, 255); return p; })(solid(9, 9, white)) } }),
+        border: { ...border, pixels: (p => { p.fillRect({ x: 3, y: 3, w: 3, h: 3 }, ...black, 0); return p; })(solid(9, 9, white)) } }),
       pushed: css({ fill: [137, 137, 137], ink: white }),
       patterned: css({ fill: white, ink: black, pattern: checker }, undefined, 2),
       quiet: css({ fill: white, ink: black, pattern: solid(2, 2, white) }),
       bordered: css({ fill: white, ink: black, border }), stretched: css({ fill: white, ink: black, border: { ...border, tile: false } }),
+      strip: css({ fill: white, ink: black, border: { corner: 2, tile: false, pixels: ramp } }).menu,
       art: css({ fill: white, ink: black, border: { ...border, pixels: solid(9, 9, [40, 40, 40]), corner: 4 } }),
       badDrop: css({ fill: white, ink: black, shadow: gray }), drop: css({ fill: white, ink: black, shadow: mid }),
       sameDrop: css({ fill: white, ink: black, shadow: white }),
@@ -455,12 +459,16 @@ async function policy(browser, name) {
   assert.ok(outlined(results.band), 'art past the first middle column');
   assert.ok(outlined(results.tall), 'art taller than half a command');
   assert.equal(results.hues['highlight-tile'], 'rgb(0 255 255)');
-  assert.ok(!outlined(results.covered), 'a pattern hides the painted center');
+  assert.ok(!outlined(results.covered), 'the clear body of a border is not behind the letters');
   assert.ok(outlined(results.patterned) && results.patterned['menu-shadow'].endsWith('2px 2px rgb(255 255 255)'));
   assert.ok(results.patterned['menu-tile'].endsWith('/ 4px 4px'));
   assert.ok(!outlined(results.quiet));
-  assert.match(results.bordered.menu, / 3 fill \/ 3px repeat$/);
+  assert.match(results.bordered.menu, / 3 \/ 3px repeat$/);
   assert.match(results.stretched.menu, / stretch$/);
+  const strip = decodePng(Buffer.from(results.strip.match(/base64,([^"]+)/)[1], 'base64'));
+  assert.deepEqual([strip.width, strip.height], [5, 5]);
+  const across = Array.from({ length: 5 }, (_, i) => [strip.rgba[i * 4] / 20, strip.rgba[i * 20 + 1] / 20]);
+  assert.deepEqual(across, [[0, 0], [1, 1], [2, 2], [7, 4], [8, 5]], 'an untiled border keeps both ends and one middle strip');
   assert.deepEqual([results.bordered['menu-frame'], results.dark['menu-frame']], ['0px', undefined]);
   assert.deepEqual([results.barArt['bar-line'], results.dark['bar-line']], ['0px', undefined]);
   assert.ok(outlined(results.art), 'dark art behind dark letters');
@@ -498,6 +506,27 @@ async function environments(browser, name) {
     assert.deepEqual(errors, []);
     await context.close();
   }));
+  // Controls work before anything loads, and a late catalog keeps the visitor's choice.
+  const slow = await browser.newContext();
+  const page = await slow.newPage();
+  const held = [];
+  await page.route('http://localhost/**', async route => {
+    const url = route.request().url();
+    if (/themes-manifest\.json$|scheme\.rsrc$/.test(url)) await new Promise(go => held.push(go));
+    await route.fulfill({ path: served(url) });
+  });
+  await page.goto(origin + '/examples/menu-bar/index.html?theme=1984');
+  await page.locator('#pattern').click();
+  assert.deepEqual(await page.locator('[data-action=pattern]').evaluateAll(nodes =>
+    nodes.map(n => n.getAttribute('aria-pressed'))), ['false', 'false']);
+  await page.locator('#theme').selectOption('');
+  await page.locator('#theme').selectOption('reference');
+  while (held.length < 3) await page.waitForTimeout(20);
+  held.forEach(go => go());
+  await page.waitForFunction(() => document.querySelector('#theme').length > 2);
+  await page.getByRole('status').filter({ hasText: 'Reference' }).waitFor();
+  assert.equal(await page.locator('#theme').inputValue(), 'reference');
+  await slow.close();
   // A link opens its scheme once the catalog arrives.
   const linked = await open(browser, {}, '?theme=animals', /animals/i);
   assert.equal(await linked.theme.inputValue(), 'animals');

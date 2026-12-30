@@ -1,6 +1,6 @@
 // Turn scheme appearance data into CSS custom properties at one display scale.
 // Legibility choices live here. They belong to this browser host, not the scheme.
-import { bufferToCanvas } from '@khawkins98/scriptoscope';
+import { PixelBuffer, bufferToCanvas } from '@khawkins98/scriptoscope';
 
 const rowHeight = 16;
 const black = [0, 0, 0], white = [255, 255, 255];
@@ -47,7 +47,7 @@ const label = {
 };
 
 /** Border art that reaches behind a label, one list for each part of the box. */
-function artBehindLabel(role, { pixels, corner, tile }, patterned) {
+function artBehindLabel(role, { pixels, corner, tile }) {
   const { inset, height, bands } = label[role];
   // CSS shrinks a border that is taller than its box.
   const edge = Math.min(corner, height / 2), ratio = corner / edge;
@@ -63,8 +63,6 @@ function artBehindLabel(role, { pixels, corner, tile }, patterned) {
   return bands.flatMap(([top, bottom]) => columns.map(xs => {
     const colors = [];
     for (let y = top; y < bottom; y++) {
-      // A pattern shows through in place of the painted center.
-      if (patterned && xs === center && y >= edge && y < height - edge) continue;
       for (const x of xs) {
         const rgba = pixels.getPixel(x, sourceRow(y));
         if (rgba?.[3] === 255) colors.push(rgba.slice(0, 3));
@@ -81,6 +79,18 @@ function dimmed(ink, paper) {
   return ink.map((v, i) => Math.round(255 * (((v / 255) ** gamma + (paper[i] / 255) ** gamma) / 2) ** (1 / gamma)));
 }
 
+/** An untiled border extends the first strip of its middle. CSS can only stretch
+ *  a middle, so keep that one strip. */
+function stretchable({ pixels, corner, tile }) {
+  if (tile) return { pixels, corner, tile };
+  const size = 2 * corner + 1, strip = new PixelBuffer(size, size);
+  const from = (i, length) => i <= corner ? i : length - size + i;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    strip.setPixel(x, y, ...pixels.getPixel(from(x, pixels.width), from(y, pixels.height)));
+  }
+  return { pixels: strip, corner, tile };
+}
+
 /** Settle one label's colors: keep the scheme's own where they already read. */
 function legible(role, face) {
   let { fill, ink, shadow, pattern, border } = face;
@@ -89,7 +99,7 @@ function legible(role, face) {
     // Border art was painted around this fill, so only a bare one can move.
     if (!border) fill = separate(fill, ink, ...(luminance(fill) > luminance(ink) ? [white, black] : [black, white]));
   }
-  const papers = [pattern ? [...patternColors(pattern)] : [fill], ...(border ? artBehindLabel(role, border, !!pattern) : [])];
+  const papers = [pattern ? [...patternColors(pattern)] : [fill], ...(border ? artBehindLabel(role, border) : [])];
   const outline = papers.every(colors => carries(colors, ink)) ? undefined
     : [fill, shadow, black, white].find(color => color && readable(ink, color));
   const drop = shadow && rgb(shadow) !== rgb(fill) && readable(ink, shadow) ? shadow : undefined;
@@ -106,7 +116,7 @@ function faceCss(role, { fill, ink, outline, drop, pattern, border }, scale) {
   const css = { [role + '-tile']: pattern ? tileCss(pattern, scale) : rgb(fill) };
   if (border) {
     const { pixels, corner, tile } = border;
-    css[role] = `${url(pixels)} ${corner} ${pattern ? '' : 'fill'} / ${
+    css[role] = `${url(pixels)} ${corner} / ${
       corner * scale}px ${tile ? 'repeat' : 'stretch'}`;
   }
   if (!ink) return css;
@@ -125,7 +135,10 @@ function facesCss({ bar, dropdown }, scale) {
     ...(bar.source !== 'none' && { bar: bar.surface, idle: bar.title, selected: bar.selectedTitle }),
     ...(dropdown.source !== 'none' && { menu: dropdown.surface, highlight: dropdown.selectedItem }),
   };
-  for (const role in label) if (faces[role]) faces[role] = legible(role, faces[role]);
+  for (const role in faces) {
+    if (faces[role].border) faces[role] = { ...faces[role], border: stretchable(faces[role].border) };
+    if (label[role]) faces[role] = legible(role, faces[role]);
+  }
   const { menu: paper, highlight } = faces;
   // The highlight shows keyboard focus, so it can't look like its menu.
   const alike = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 24);

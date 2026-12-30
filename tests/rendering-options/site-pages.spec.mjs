@@ -33,7 +33,7 @@ test('the desktop example opens in the chosen scheme and links back', async ({ p
   await expect(page.locator('[role=status]')).toContainText('1984');
   await expect(page.locator('#workspace img')).toHaveCount(6);
   await page.getByRole('link', { name: 'More examples' }).click();
-  await expect(page).toHaveURL(/showcase.html#examples$/);
+  await expect(page).toHaveURL(/showcase.html\?theme=1984#examples$/);
   await expect(page.locator('#examples-title')).toBeVisible();
 });
 
