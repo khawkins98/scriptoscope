@@ -2,7 +2,7 @@ import * as declarative from '@khawkins98/scriptoscope/declarative';
 import { rootExports, rendererExports, declarativeExports, sharedHostExports } from './public-exports.mjs';
 import * as root from '@khawkins98/scriptoscope';
 import * as renderer from '@khawkins98/scriptoscope/renderer';
-import type { ThemeInput, DisplayProfileData, CinfEnvironmentInput, ButtonOptions, MenuAppearance } from '@khawkins98/scriptoscope/renderer';
+import type { ThemeInput, DisplayProfileData, CinfEnvironmentInput, ButtonOptions, MenuAppearance, PopupButtonOptions } from '@khawkins98/scriptoscope/renderer';
 
 // @ts-expect-error Automatic mounts are retired from the package root.
 type NoRootMount = typeof root.mountDeclarative;
@@ -48,6 +48,9 @@ export async function verifyRendererEntry() {
     const menu: MenuAppearance = await consumer.readMenuAppearance(theme);
     check([menu.bar, menu.dropdown, menu.divider].every(part => part.source === 'none') && !menu.issues.length,
       'Empty authored scheme unexpectedly has a menu');
+    const popup: Required<PopupButtonOptions> = { label: 'authored', pressed: true, disabled: false, minWidth: 80, height: 20, fontSize: 12 };
+    const face: InstanceType<typeof renderer.PixelBuffer> | null = await consumer.composePopupButton(theme, popup);
+    check(face === null && await consumer.composePopupButton(theme) === null, 'Empty authored scheme unexpectedly has a pop-up button');
     owned.dispose(); owned.dispose();
     try { await consumer.composeProgress(theme, { length: 60 }); throw new Error('Disposed owner accepted'); }
     catch (error) {
