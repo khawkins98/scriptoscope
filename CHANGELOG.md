@@ -62,6 +62,9 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
   first-party schemes are rebuilt; their artwork is unchanged (#626).
 - A managed window that names a custom shaded type keeps that type when shaded,
   even if the scheme has another shaded type with a similar name (#711).
+- The package can now open StuffIt archives in Node, for example with
+  `loadOwnedKaleidoscopeScheme`. Before, it failed with `t is not a function`.
+  Drawing text still needs a browser.
 
 ## [0.12.0] — 2026-12-28
 

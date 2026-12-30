@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { chromium, expect } from '@playwright/test';
 import { gitIdentity } from '../rendering-requirements/execution.mjs';
+import { stuffItResourceFork } from '../../tools/sit-wasm/index.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const output = resolve(process.env.SCRIPTOSCOPE_PACKAGE_EVIDENCE ?? join(root, 'test-results/rendering-evidence/package-consumer'));
@@ -154,7 +155,7 @@ async function bundleConsumer(prepared, outDir, base = '/consumer/') {
     // chunk names and import order. Inspect the candidate even in tarball mode.
     const dynamicImports = [...new Set(chunks.flatMap(chunk => chunk.dynamicImports))];
     const dist = join(prepared.installed, 'dist');
-    let decoder, nodeStub;
+    let decoder;
     for (const chunk of chunks.filter(c => dynamicImports.includes(c.fileName))) {
       const file = chunk.facadeModuleId;
       if (!file || !inside(dist, file)) continue;
@@ -163,22 +164,45 @@ async function bundleConsumer(prepared, outDir, base = '/consumer/') {
         assert(!decoder, 'Multiple lazy archive decoders');
         decoder = { path: chunk.fileName, packed: relative(dist, file) };
       }
-      // Vite 8 externalizes munbox's Node-only createRequire import. Only
-      // exempt a standalone empty shim, never a chunk containing other code.
-      if (map.sources.length === 1 && map.sources[0] === '../__vite-browser-external') {
-        assert(!nodeStub, 'Multiple Node stubs');
-        assert.deepEqual(map.sourcesContent, ['module.exports = {}']);
-        assert.deepEqual(Object.keys(chunk.modules), [file]);
-        nodeStub = chunk.fileName;
-      }
     }
     assert(decoder, 'The consumer must retain the actual lazy archive decoder');
-    if (nodeStub) {
-      const parents = chunks.filter(c => c.dynamicImports.includes(nodeStub));
-      assert.deepEqual(parents.map(c => c.fileName), [decoder.path], 'Unexpected Node stub importer');
-    }
-    return { modules: modules.sort(), dynamicImports, decoder, nodeStub };
+    return { modules: modules.sort(), dynamicImports, decoder };
   } catch (error) { error.phase = 'bundle'; throw error; }
+}
+
+// The packed decoder must open archives without a browser, and find the same forks as
+// tools/sit-wasm. The archives use two generations of scheme and different sizes.
+async function loadArchivesInNode({ consumer, installed }) {
+  for (const { path } of await siteFiles(join(installed, 'dist'))) {
+    assert(!path.includes('browser-external'), `Packed stand-in for a Node module: ${path}`);
+    if (path.endsWith('.js')) assert(!/import\(?\s*["']node:/.test(await readFile(join(installed, 'dist', path), 'utf8')), `Packed Node import: ${path}`);
+  }
+  const slugs = ['windows-95', 'platinum-8'], forks = [];
+  for (const slug of slugs) {
+    const archive = join(root, 'themes', slug, 'scheme.sit'), fork = join(consumer, `${slug}.rsrc`);
+    await writeFile(fork, await stuffItResourceFork(await readFile(archive)));
+    forks.push([archive, fork]);
+  }
+  return JSON.parse(command(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import { createHash } from 'node:crypto';
+    import { readFile } from 'node:fs/promises';
+    import { composePopupButton, loadOwnedKaleidoscopeScheme } from '@khawkins98/scriptoscope';
+    const face = async path => {
+      const theme = await loadOwnedKaleidoscopeScheme(new Uint8Array(await readFile(path)));
+      const { width, height, data } = await composePopupButton(theme, { minWidth: 144 });
+      theme.dispose();
+      return { width, height, sha256: createHash('sha256').update(data).digest('hex') };
+    };
+    const result = [];
+    for (const [archive, fork] of ${JSON.stringify(forks)}) {
+      const [packed, direct] = [await face(archive), await face(fork)];
+      assert.deepEqual(packed, direct);
+      result.push(packed);
+    }
+    assert.notEqual(result[0].sha256, result[1].sha256);
+    console.log(JSON.stringify(result));
+  `], consumer));
 }
 
 async function negativeTarball(original, file, expectedPhase, name, mutate, failureNeedle = file.split('/').at(-1)) {
@@ -234,6 +258,7 @@ try {
     integrity: `sha512-${createHash('sha512').update(packageBytes).digest('base64')}`, files: prepared.files, supplied: !!suppliedTarball };
   record.exports = prepared.exports;
   record.typeFiles = prepared.typeFiles;
+  record.nodeArchives = await loadArchivesInNode(prepared);
   const site = join(workspace, 'site');
   const publicRoot = join(site, 'consumer');
   record.bundle = await bundleConsumer(prepared, publicRoot);
@@ -369,11 +394,10 @@ try {
     record.interaction = { keyboard: '50→51, 0→1', stationaryThumb: { value: '0', events: [] }, teardown };
     for (const path of record.bundle.dynamicImports) {
       const requested = network.some(item => item.path === `/consumer/${path}` && item.status === 200);
-      if (path === record.bundle.nodeStub) assert(!requested, 'Browser loaded the Node-only stub');
-      else assert(requested, `Lazy chunk not loaded: ${path}`);
+      assert(requested, `Lazy chunk not loaded: ${path}`);
     }
     const nested = record.example.bundle;
-    for (const path of [nested.decoder.path, nested.nodeStub].filter(Boolean)) {
+    for (const path of [nested.decoder.path]) {
       assert(!network.some(item => item.path === `/nested/${path}`), 'Resource-only example loaded archive code');
     }
     assert(network.some(item => item.path === '/consumer/themes/windows-95/scheme.sit' && item.status === 200));
