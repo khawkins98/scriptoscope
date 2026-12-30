@@ -84,7 +84,7 @@ async function update() {
   dressSelects();
   status.textContent = 'Loading…';
   try {
-    candidate = await prepare(entry && await loadOwnedTheme(entry.path ?? '../../themes/' + entry.slug, { source: entry.source }));
+    candidate = await prepare(entry && await loadOwnedTheme('../../' + (entry.ref ?? 'themes/' + entry.slug), { source: entry.source }));
   } catch (error) {
     if (request !== revision) return;
     failed = true;
@@ -104,8 +104,7 @@ async function update() {
   previous?.dispose();
   report();
   const back = new URL(examples.href);
-  // Other pages know the collection, but not the first-party scheme.
-  if (entry && !entry.path) back.searchParams.set('theme', entry.slug);
+  if (entry) back.searchParams.set('theme', entry.ref ?? entry.slug);
   else back.searchParams.delete('theme');
   examples.href = back;
   describe('credit', entry ? [entry.author, entry.year].filter(Boolean).join(' · ') : 'No scheme');
@@ -187,9 +186,11 @@ document.addEventListener('keydown', event => {
   if (menu && event.key === 'Escape') close(menu);
 });
 
-// The first-party scheme doesn't wait for the collection's catalog.
-const catalog = [{ slug: 'reference', name: 'Reference', author: 'Scriptoscope contributors',
-  source: 'scheme.rsrc', path: '../../authoring/schemes/scriptoscope' }];
+// First-party schemes don't wait for the collection's catalog. The showcase links to them by folder.
+const firstParty = './authoring/schemes/';
+const catalog = [['Reference', 'scriptoscope', 'reference'], ['Bonn', 'bonn'], ['Brickworks', 'brickworks'],
+  ['Castle', 'castle'], ['Midnight 2027', 'new-year-2027']].map(([name, folder, slug = folder]) =>
+  ({ slug, name, author: 'Scriptoscope contributors', source: 'scheme.rsrc', ref: firstParty + folder }));
 theme.onchange = () => {
   chosen = true;
   return update();
@@ -222,7 +223,8 @@ catalog.push(...collection);
 for (const { name, slug } of collection) theme.add(new Option(name, slug));
 const requested = new URLSearchParams(location.search).get('theme');
 // Honor a link to one scheme, unless the visitor has already chosen another.
-if (!chosen && collection.some(item => item.slug === requested)) {
-  theme.value = requested;
+const linked = catalog.find(item => requested && [item.slug, item.ref].includes(requested));
+if (!chosen && linked && linked.slug !== theme.value) {
+  theme.value = linked.slug;
   update();
 }

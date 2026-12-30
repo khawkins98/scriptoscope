@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, firefox, webkit } from 'playwright';
+import { firstPartySchemes } from '../../scripts/lib/first-party-schemes.mjs';
 import { decodePng } from '../../scripts/lib/png-decode.mjs';
 import { parseResourceFork } from '../../tools/theme-loader/resource-fork.js';
 import { contrastRatio, encodeCicn, encodeCinf, Raster, writeResourceFork } from '../../tools/theme-author/index.js';
@@ -130,7 +131,7 @@ async function open(browser, options, query = '', first = 'Reference') {
   const ready = text => page.getByRole('status').filter({ hasText: text }).first().waitFor();
   await ready(first);
   // The catalog may arrive after the first scheme.
-  await page.waitForFunction(() => document.querySelector('#theme').length > 2);
+  await page.locator('#theme option[value="1984"]').waitFor({ state: 'attached' });
   return {
     context, page, errors, bar, theme, ready,
     file: bar.locator('summary').first(),
@@ -499,7 +500,8 @@ async function environments(browser, name) {
     await page.goto(origin + '/examples/menu-bar/index.html?theme=1984');
     await page.getByRole('status').filter({ hasText: 'Reference' }).waitFor();
     await page.locator('footer [data-action=next]').click();
-    assert.equal(await page.locator('#theme').inputValue(), 'reference');
+    // Without the collection there are still the first-party schemes.
+    assert.equal(await page.locator('#theme').inputValue(), 'bonn');
     await page.locator('summary').first().focus();
     await page.keyboard.press('ArrowDown');
     assert.equal(await page.locator(':focus').textContent(), 'Open Finder');
@@ -523,10 +525,16 @@ async function environments(browser, name) {
   await page.locator('#theme').selectOption('reference');
   while (held.length < 3) await page.waitForTimeout(20);
   held.forEach(go => go());
-  await page.waitForFunction(() => document.querySelector('#theme').length > 2);
+  await page.locator('#theme option[value="1984"]').waitFor({ state: 'attached' });
   await page.getByRole('status').filter({ hasText: 'Reference' }).waitFor();
   assert.equal(await page.locator('#theme').inputValue(), 'reference');
   await slow.close();
+  // The showcase names a first-party scheme by its folder, and gets the same name back.
+  const ref = './authoring/schemes/castle';
+  const own = await open(browser, {}, '?theme=' + encodeURIComponent(ref), 'Castle');
+  assert.equal(await own.theme.inputValue(), 'castle');
+  assert.equal(await own.page.locator('aside a').first().evaluate(a => new URL(a.href).searchParams.get('theme')), ref);
+  await own.context.close();
   // A link opens its scheme once the catalog arrives.
   const linked = await open(browser, {}, '?theme=animals', /animals/i);
   assert.equal(await linked.theme.inputValue(), 'animals');
@@ -601,10 +609,10 @@ async function environments(browser, name) {
 
 // Expectations describe this bounded host policy, not classic Mac fidelity.
 const expected = {
-  bar: 'reference 1138 1984 1990 animals beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
-  menu: 'reference 1138 1984 1990 animals beos-r503 crayon-os dolphin-som evolution monkey-paradise windows-31 windows-95',
-  body: 'reference 1984 1990 animals crayon-os dolphin-som evolution floppies monkey-paradise',
-  desktop: 'reference 1138 1984 1990 animals apple-lisa beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
+  bar: 'reference bonn brickworks castle new-year-2027 1138 1984 1990 animals beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
+  menu: 'reference bonn brickworks castle new-year-2027 1138 1984 1990 animals beos-r503 crayon-os dolphin-som evolution monkey-paradise windows-31 windows-95',
+  body: 'reference bonn brickworks castle new-year-2027 1984 1990 animals crayon-os dolphin-som evolution floppies monkey-paradise',
+  desktop: 'reference bonn brickworks castle new-year-2027 1138 1984 1990 animals apple-lisa beos-r503 crayon-os dolphin-som evolution floppies monkey-paradise windows-31 windows-95',
   hostStrip: 'apple-lisa crayon-os slimes',
 };
 // Patterns quiet enough for plain lettering in at least one role.
@@ -622,7 +630,8 @@ async function catalog(browser, name, lane, lanes) {
   const { context, page, errors, theme, scale: zoom, file, key, focus, panel, done } = await open(browser);
   const ids = await theme.locator('option').evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
   const dirs = readdirSync('themes', { withFileTypes: true }).filter(d => d.isDirectory());
-  assert.deepEqual(ids.toSorted(), ['reference', ...dirs.map(d => d.name)].sort());
+  const own = firstPartySchemes().map(({ dir }) => dir === 'scriptoscope' ? 'reference' : dir);
+  assert.deepEqual(ids.toSorted(), [...own, ...dirs.map(d => d.name)].sort());
   await page.setViewportSize({ width: 1280, height: 780 });
   for (const id of ids.filter((_, i) => i % lanes === lane)) {
     await theme.selectOption(id);
