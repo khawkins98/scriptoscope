@@ -57,8 +57,8 @@ geometry records counts as having none.
 
 | # | Rule | Basis |
 | --- | --- | --- |
-| S1 | `H` is `height` rounded, and never less than 15. | policy |
-| S2 | `W` is the largest of 56, `minWidth` rounded, and the label width plus 34. The label takes 6 before it, 6 after it and 22 for the arrow. Without a label its width is 0. | policy |
+| S1 | `H` is `height` rounded to the nearest whole pixel, halves up, and never less than 15. | policy |
+| S2 | `W` is the largest of 56, `minWidth` rounded the same way, and the label width plus 34. The label takes 6 before it, 6 after it and 22 for the arrow. Without a label its width is 0. A label counts even when the theme has no color to draw it in. | policy |
 | S3 | A `minWidth`, `height` or `fontSize` that is not finite, or a `fontSize` under 6, rejects with a `RangeError`. | policy |
 
 ## Split button
@@ -110,7 +110,7 @@ Without ink there is no label. Without a shadow color there is no shadow.
 
 | # | Rule | Basis |
 | --- | --- | --- |
-| L1 | One line. A line break counts as a space. The pen starts at x = 6, in both kinds of button. | measured |
+| L1 | One line. A line break counts as one space, and so does a carriage return with its line feed. The pen starts at x = 6, in both kinds of button. | measured |
 | L2 | The baseline is `floor((H − (ascent + descent)) / 2) + ascent`. | measured at 12 px |
 | L3 | Draw the shadow or emboss first, one pixel right and down, then the ink. | measured |
 | L4 | Clip both to x from 6 to `W − 22` and to the control's height. | policy |
