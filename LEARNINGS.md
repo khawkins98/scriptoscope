@@ -1,5 +1,38 @@
 # Learnings
 
+## 2026-12-30 — Extract at the concept's own grid, and look again after every geometry change (#626)
+
+Midnight 2027 passed its checks and native run, but its fireworks, numerals and
+clock were hand-drawn enlargements that lost the concept's detail. A later
+refactor then removed the ornaments from dialogs to gain title room, and every
+check still passed. The maintainer saw both problems at once.
+
+- **Generated pixel art can have a usable grid that is not a whole number.** This
+  concept is regular at 3.742 image pixels per art pixel. Fitting the scale and
+  origin over the whole window, then taking one median sample per art pixel,
+  recovered clean sprites. Bonn's grid happened to be 3, so this had looked like
+  a special case.
+- **Work at the concept's scale before changing its composition.** At that scale
+  the header fell from 86 to 54px, and a 90px title went from needing a 337px
+  window to 244px. Correct art solved the title problem that removing art was
+  meant to solve.
+- **Palettes belong to sprites, not frames.** `fitPalette` on a finished frame
+  merged pink into gold and cyan into blue. One small palette per sprite kept
+  them, and stays stable when sprites are added.
+- **Wide fixed cells fail quietly.** Midnight's bottom edge had 281px of fixed
+  cells, so narrow windows lost the bottom-left corner. Spare width is now a
+  code-0 skip. Shared tests now cap fixed bottom cells and the window width a
+  90px title needs, in every scheme.
+- **Copied family code hides gaps.** Four schemes had copied ids and slicing from
+  each other. Three lacked bevel and popup pieces and nothing reported it. The
+  shared builders and a test against the reference's resources now do.
+- **Native runs need a control.** Overlapping guests, input sent during loading
+  and host browser crashes all looked like scheme failures. Repeating the same
+  steps with the previous bytes separates the two.
+
+The [authoring guide](docs/authoring-a-scheme.md#43-paint-over-the-concept) owns
+the extraction steps and the [builder table](docs/authoring-a-scheme.md#64-shared-control-family-builders).
+
 ## 2026-11-05 — Why WebKit stops running rAF after boot in CI, and the HPT36 drag ceiling
 
 Follow-up to the 2026-11-04 entry below, which worked around the stall without

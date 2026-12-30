@@ -54,6 +54,8 @@ tiles. Declare uniform filler groups for lint to catch accidental highlights.
 
 **R9. Code 0 skips.** It advances over source pixels without drawing them. Skip
 widths need not match the material period, but the remaining pieces must join.
+Use it for spare source width too. Painting that width into a fixed cell raises
+the edge's minimum, and a window below it loses its corner art.
 
 **R10. Title plate and caps.** The last code-5 cell is the horizontal title
 anchor. Its expanded width includes text and T4 margins; code-6 caps vanish with

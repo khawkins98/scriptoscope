@@ -48,7 +48,7 @@ geometric logo artwork does not authorize simplifying other concept details.
 | Material shading and highlights | | | |
 | Controls: sizes, depth and gaps | | | |
 
-- Full-window concept crop (`x,y,width,height`) and measured grid scale:
+- Full-window concept crop (`x,y,width,height`), measured grid scale (it may not be a whole number) and origin:
 - Editable PNGs, paired state dimensions and source-derived palettes:
 - Reproducible crop/sampling/mask recipe and final-grid repairs:
 - Procedural surfaces, glyphs and repeating periods:

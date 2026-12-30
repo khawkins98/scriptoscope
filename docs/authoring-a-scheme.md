@@ -73,6 +73,9 @@ Warnings require inspection even when the command exits successfully.
    community corpus in `themes/`.
 2. From the [worked reference](../authoring/schemes/scriptoscope/), copy
    `scheme.mjs`, `palette.mjs`, `parts/` and `meta.json` into that folder.
+   These files hold only the art and colours. Resource ids, names, states and
+   slicing come from the [shared builders](#64-shared-control-family-builders),
+   so fixes there reach your scheme too.
    Update identity, metadata, version/About and credits. Retain attribution
    for inherited art until replaced. Leave the reference captures and
    classic validation records behind.
@@ -81,8 +84,9 @@ Warnings require inspection even when the command exits successfully.
    own path. The default preview still loads the reference.
 4. Simplify the frame into a working skeleton before
    [making the concept image](#42-make-the-concept-image). Rebuild and reload
-   after each change. Scheme checks discover new directories automatically.
-   Showcase integration is optional.
+   after each change. Scheme checks and the showcase's first-party list both
+   find new directories automatically; the list needs only `meta.json` and
+   `scheme.rsrc`.
 
 ## 3. Five ideas you need
 
@@ -186,11 +190,29 @@ the initial skeleton is a proposal, not a fidelity constraint.
 
 ### 4.3 Paint over the concept
 
-Extract strong illustration before reconstructing it. Measure the source grid,
-sample at that scale, remove the backdrop with a binary mask and preserve its
-proportions/outlines. Repair detail the source cannot supply. Use explicit
-background masks and a source-derived palette when palette voting loses the
-illustration's character. The general palette-voting tool is:
+Extract strong illustration before reconstructing it. Generated pixel art often
+has a regular grid, though rarely a whole number of image pixels per art pixel.
+Find the scale and origin first:
+
+1. Measure the distance between edges far apart in the image and divide by the
+   number of art pixels between them. A small error adds up: across 230 art
+   pixels, a scale that is 0.02 off is wrong by more than a full pixel.
+2. Sample every art pixel once at its centre, taking the median of a few points
+   to avoid JPEG noise, and look at the result enlarged. Doubled or missing rows
+   mean the scale or origin is off.
+3. Build the frame at that art-pixel scale. If the ornaments then look too
+   small, only whole-number enlargement keeps them crisp.
+
+[Midnight 2027's script](../authoring/schemes/new-year-2027/concept/extract-assets.mjs)
+does this for a 3.742px grid and [Bonn's](../authoring/schemes/bonn/concept/extract-assets.mjs)
+for a 3px grid. Remove the backdrop with a binary mask and preserve proportions
+and outlines. Repair only detail the source cannot supply.
+
+Give each extracted sprite its own small source-derived palette, and keep the
+total for one frame under 256 colours. `fitPalette` on a finished frame merges
+the rarest colours first, and those are often the accents that make an ornament.
+
+For soft or irregular sources without a usable grid, the palette-voting tool is:
 
 ```sh
 # Convert JPEG to lossless PNG first, e.g. with sips or ImageMagick.
@@ -217,6 +239,10 @@ cells, paint repeats by named cell positions and run `layout.lint(raster)` on
 every frame/state. Use `uniform` groups for matching 1px growers; mark a
 multi-pixel title plate `tiled: true` when only its title rows must be uniform.
 
+Put a render beside the concept at the same art-pixel scale after every change
+to the art **or the geometry**, dialogs and utility windows included. Shrinking
+or dropping an ornament to gain title room is a design change, so review it as one.
+
 Review silhouette/spacing before surface contrast, then fine detail. Structural
 checks cannot decide whether glass still reads as glass or a landmark keeps
 its identity. Use the [visual checklist](./authoring-visual-design.md#4-review-checklist).
@@ -234,7 +260,16 @@ Read diagnostics and sampled title/button colours, not only the exit code.
 colour pairs in `palette.mjs`'s `CONTRAST` export.
 
 Rebuild `scheme.rsrc` after changes. Shared authored-scheme tests check clean
-builds, runtime conversion, committed bytes, packaging and common assets.
+builds, runtime conversion, committed bytes, packaging and common assets. They
+also check rules that hold for every scheme:
+
+- a 90px title fits a 360px document, a 260px movable dialog and a 210px utility window;
+- fixed bottom cells total no more than 170px, so narrow windows keep their left corner;
+- the utility pressed strip matches the widgets drawn in the utility frame;
+- every `cicn` and `cinf` the reference ships is present.
+
+A budget failure usually means a fixed cell is too wide. Narrow the cell, or
+make spare width a code-0 skip, before removing the ornament.
 Keep scheme-specific tests for meaningful behavior, not incidental illustration
 pixels or every template dimension. Run the relevant tests and repository gates
 before submitting. Community-corpus gates alone do not cover authored schemes.
@@ -306,6 +341,11 @@ when available; it is not a public build dependency:
    location in `classic/README.md`. Stop before HFS inspection/export; verify
    exported resource bytes and unchanged seeds where that procedure applies.
 
+A run that dies needs a cause before it counts for or against the scheme. Boot
+one guest at a time, and wait for the scheme to finish loading before sending
+input. If the guest or its host fails, repeat the same steps with the previous
+bytes as a control.
+
 A later byte change needs a new native result. A focused recheck may cite a
 broader earlier run, but must identify both hashes and the checks each covers.
 Compatibility smoke tests do not admit fidelity evidence or refresh goldens.
@@ -332,6 +372,13 @@ round-trip tests check them against the community corpus. The main groups are:
 - `encode-*.js`: images, patterns, records, icon families and classic extras.
 - `resource-fork-writer.js`, `macbinary.js`: packaging.
 - `check-scheme.js`, `contact-sheet.js`, `palette-report.js`: diagnostics.
+- `assemble-scheme.js`: turns windows, a frame painter and family modules into
+  the resource list, with one owner per id.
+- `control-families.js`: one builder per control family; see
+  [§6.4](#64-shared-control-family-builders).
+- `raster-ops.js`, `pixel-shapes.js`: transforms, hidden samples, and
+  whole-pixel button, popup and disc shapes.
+- `picker-icon.js`: cuts the small icon-only fork the showcase picker loads.
 
 Do not duplicate an encoder or PNG reader in a scheme. Keep scheme-specific
 illustration and palette decisions in its folder.
@@ -375,19 +422,60 @@ sizes make centered dots easier. Verify state masks and glyph alignment.
   and offsets; follow [R24](./authoring-exotic-frames.md#5-pressed-widgets-r24)
   and test each layout rather than duplicating strip rules here.
 
-### 6.4 Reuse a family from another scheme
+### 6.4 Shared control-family builders
 
-Copy an existing family painter, keep its resource/metadata relationships and
-re-theme its palette. Use source comments for engine constraints. Inspect the
-result with the frame: a button should belong to the same material family,
-not merely share its accent colour.
+[`control-families.js`](../tools/theme-author/control-families.js) has one
+builder per family. It owns the resource ids, names, states and slicing. Your
+scheme supplies functions that return the art:
+
+```js
+import { addBevelButtons, bevelButtonFace } from '../../../tools/theme-author/index.js';
+// BEVEL.on and BEVEL.off each hold inactive, normal and pressed: { outline, hi, lo, face, text }
+import { BEVEL } from './palette.mjs';
+
+export function build(add) {
+  addBevelButtons(add, {
+    side: 2,
+    face: (size, on, tier) => bevelButtonFace(size, BEVEL[on ? 'on' : 'off'][tier]),
+  });
+}
+```
+
+| Builder | Family |
+|---|---|
+| `addPushButtons` | push faces and default ring |
+| `addCheckables` | all 18 checkbox and radio images |
+| `scrollTracks`, `addScrollbars` | tracks, thumbs, ghosts and little arrows, both sizes |
+| `addSliders` | tracks, thumb strips and ticks |
+| `addTabs` | tabs and panes |
+| `addBevelButtons`, `addPopupButtons` | bevel buttons and popup pieces |
+| `addMenus` | menu bar and menus |
+| `addProgress` | frame, fill, track and indeterminate steps |
+| `addListHeaders`, `addDisclosures`, `addGrowBoxes`, `addFinderColours` | Finder pieces |
+
+Each builder's comment says which pixels are copied 1:1 and which are stretched
+from a single row or column. Only copied pixels can carry detail.
+
+Don't copy another scheme's ids or slicing into yours. When a family needs
+something the builder cannot express, add an option to the builder with a test
+and keep the other schemes' bytes unchanged. Inspect the result with the frame:
+a button should belong to the same material family, not merely share its accent colour.
 
 ### 6.5 Reference implementation layout
 
-[`scheme.mjs`](../authoring/schemes/scriptoscope/scheme.mjs) builds the resource
-list and calls `parts/` family builders. Frame geometry, brand artwork and
-control painters stay separate. The builder reports duplicate type/id pairs with both owners.
-This is an example organization, not another abstraction a new scheme needs.
+[`scheme.mjs`](../authoring/schemes/scriptoscope/scheme.mjs) paints the push
+buttons and checkables, then loads every `parts/` module in name order. It adds
+its records to `resourceCollector()` directly, and `parts/frames.mjs` adds the
+frame pairs and pressed strips.
+
+The other schemes use the shorter `assembleScheme()`. Pass it the window types, a
+frame painter, a pressed-strip painter and the family modules; it adds the version
+and flag records, frame pairs and both pressed strips. Your window types must
+include the document and the titled utility, which the strips are cut from.
+[Midnight 2027](../authoring/schemes/new-year-2027/scheme.mjs) is a compact example.
+
+With either one, a duplicate type/id pair is an error that names both owners.
+Keep frame geometry, brand artwork and control art in separate files.
 
 ## 7. Id cheat-sheet
 

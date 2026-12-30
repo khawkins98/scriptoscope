@@ -30,7 +30,8 @@ semi-transparent alpha. Copying an example's source does not transfer its review
 or VM proof. Update identity and credits, regenerate previews and validate your
 own final bytes.
 
-Use the [reference scheme folder](./schemes/scriptoscope/README.md) to locate its frame and control-family builders. `preview-layouts/` holds HTML fragments for `?layout=`, including the
+Use the [reference scheme folder](./schemes/scriptoscope/README.md) to locate its frame and control art.
+Resource ids and slicing come from the [shared builders](../docs/authoring-a-scheme.md#64-shared-control-family-builders). `preview-layouts/` holds HTML fragments for `?layout=`, including the
 narrow/wide stress layout.
 
 ## Additional themes
@@ -43,4 +44,4 @@ source art, a concept brief, browser previews and exact-build native observation
 | [Castle](schemes/castle/README.md) | Towers, masonry, whole crenellations and banner title |
 | [Brickworks](schemes/brickworks/README.md) | Toy-brick materials and repeating studded controls |
 | [Bonn](schemes/bonn/README.md) | Concept-derived landmarks, blossoms, bridge and custom medallions |
-| [Midnight 2027](schemes/new-year-2027/concept/brief.md) | Fireworks, large numerals and segmented progress |
+| [Midnight 2027](schemes/new-year-2027/README.md) | Ornaments extracted at a non-integer grid, and segmented progress |
