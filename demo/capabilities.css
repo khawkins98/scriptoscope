@@ -55,6 +55,17 @@
 .site-capabilities details { margin-top: 16px; border-top: 1px solid #d8d0c2; }
 .site-capabilities summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-size: 12px; }
 .site-capabilities pre { font: 11px/1.7 Monaco, Consolas, monospace; background: #e8e3d8; padding: 16px; max-height: 380px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Lengths are source pixels: a 20px bar and 16px command rows, as in the Desktop example. */
+.cap-scheme-menu { width: 280px; font: 16px/1 "Charcoal 12", Charcoal, Chicago, sans-serif; image-rendering: pixelated; white-space: nowrap; }
+.cap-menu-bar { position: relative; display: flex; padding-inline: 12px; background: var(--bar-tile, white); border-image: var(--bar); }
+.cap-menu-bar::after { content: ""; position: absolute; inset: auto 0 0; height: var(--bar-line, 1px); background: black; }
+.cap-menu-bar span { display: flex; align-items: center; min-height: 20px; padding-inline: 7px; background: var(--idle-tile, transparent); border-image: var(--idle); color: var(--idle-ink, black); text-shadow: var(--idle-shadow, none); }
+.cap-menu-bar .cap-menu-open { background: var(--selected-tile, navy); border-image: var(--selected); color: var(--selected-ink, white); text-shadow: var(--selected-shadow, none); }
+.cap-menu-panel { --frame: var(--menu-frame, 1px); position: relative; width: 110px; margin: calc(var(--frame) - 1px) 0 4px calc(10px + var(--frame)); padding: calc(1px - var(--frame)); background: var(--menu-tile, white); border-image: var(--menu); box-shadow: 0 0 0 var(--frame) black, 2px 2px black; }
+.cap-menu-panel span { display: flex; align-items: center; min-height: 16px; padding-inline: 15px 16px; color: var(--menu-ink, black); text-shadow: var(--menu-shadow, none); }
+.cap-menu-panel .cap-menu-highlight { background: var(--highlight-tile, navy); border-image: var(--highlight); color: var(--highlight-ink, white); text-shadow: var(--highlight-shadow, none); }
+.cap-menu-panel .cap-menu-dim { color: var(--menu-dim, #808080); text-shadow: none; }
+.cap-menu-panel hr { margin: 0 -2px 0 -1px; margin-block: var(--divider-gap, 8px 7px); clip-path: inset(0 2px 0 1px); border: 0; padding-inline: var(--divider-ends, 0); height: var(--divider-height, 1px); background: var(--divider, #777); }
 .cap-menu-samples { display: flex; flex-wrap: wrap; align-items: start; gap: 14px; }
 .cap-menu-samples figure { flex: 1 1 170px; }
 .cap-limit { padding: 8px 20px; margin-top: 22px; border-left: 3px solid #bba474; background: #ece4d3; }

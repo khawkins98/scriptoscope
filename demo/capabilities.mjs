@@ -4,8 +4,10 @@ import {
   composeButton, composeBevelButton, composeCheckable, composeTab,
   composeSlider, composeScrollbar, composeDisclosure, composeProgressFrame,
   composeHeaderSurface, composeListHeader, platinumListHeader,
-  platinumMenuBar, platinumMenu, platinumPopupMenu, rasterizeText, themeImageUrl,
+  platinumMenuBar, platinumMenu, platinumPopupMenu, readMenuAppearance, rasterizeText, themeImageUrl,
 } from '@khawkins98/scriptoscope';
+// The Desktop example's styling, so both pages show a scheme's menus the same way.
+import { appearanceCss } from '../examples/menu-bar/css.js';
 import themes from './themes-manifest.json';
 
 const $ = id => document.getElementById(id);
@@ -215,6 +217,23 @@ async function assets() {
     note: 'Catalog counts are availability observations, not implemented-family or native-fidelity counts.' });
 }
 
+async function schemeMenu() {
+  const menu = await readMenuAppearance(theme);
+  if (disposed) return;
+  const name = themes.find(t => t.slug === slug)?.name ?? slug;
+  const picture = document.createElement('div');
+  picture.className = 'cap-scheme-menu';
+  picture.setAttribute('role', 'img');
+  picture.setAttribute('aria-label', `Menu bar with File open, in ${name}`);
+  for (const [role, value] of Object.entries(appearanceCss({ menu }, 1))) picture.style.setProperty('--' + role, value);
+  picture.innerHTML = `<div class="cap-menu-bar"><span class="cap-menu-open">File</span><span>Edit</span><span>View</span></div>
+    <div class="cap-menu-panel"><span>New</span><span class="cap-menu-highlight">Open…</span><hr><span class="cap-menu-dim">Close</span></div>`;
+  $('scheme-menu').replaceChildren(picture);
+  const origin = { artwork: 'scheme artwork', colors: 'scheme colors', none: 'none, so this page\'s own' };
+  $('scheme-menu-result').textContent = `Menu bar: ${origin[menu.bar.source]} · Dropdown: ${origin[menu.dropdown.source]} · Divider: ${origin[menu.divider.source]}`
+    + (menu.issues.length ? ` · ${menu.issues.length} unusable resource${menu.issues.length > 1 ? 's' : ''}` : '');
+}
+
 function mountOptions() {
   return { root: $('live-root'), resolver, themeBaseUrl: baseUrl, themes, pageThemeDefault: slug,
     bootAffordance: 'none', rejectOnEmptyMount: true,
@@ -250,6 +269,8 @@ async function selectTheme(next) {
   await states();
   if (disposed) return;
   await headers();
+  if (disposed) return;
+  await schemeMenu();
   if (disposed) return;
   await assets();
   if (disposed) return;

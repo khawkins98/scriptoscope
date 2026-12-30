@@ -37,6 +37,19 @@ test('the desktop example opens in the chosen scheme and links back', async ({ p
   await expect(page.locator('#examples-title')).toBeVisible();
 });
 
+test('the capabilities page draws the chosen scheme\'s own menus', async ({ page, demo }) => {
+  await page.goto(`${demo}/capabilities.html?theme=1984`);
+  const menu = page.locator('#scheme-menu [role=img]');
+  const styles = () => menu.getAttribute('style');
+  await expect(menu).toHaveAccessibleName(/1984/);
+  await expect(page.locator('#scheme-menu-result')).toHaveText('Menu bar: scheme artwork · Dropdown: scheme artwork · Divider: scheme artwork');
+  const before = await styles();
+  await page.locator('#scheme').selectOption('slimes');
+  await expect(menu).toHaveAccessibleName(/slimes/i);
+  await expect(page.locator('#scheme-menu-result')).toHaveText('Menu bar: scheme colors · Dropdown: scheme colors · Divider: scheme colors');
+  expect(await styles()).not.toBe(before);
+});
+
 test('diagnostic deep links reveal asynchronously created inspectors and reopen folded targets', async ({ page, demo }) => {
   await page.goto(`${demo}/diagnostic.html?theme=1138`);
   await expect(page.locator('.detail-head')).toBeVisible();

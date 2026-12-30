@@ -105,10 +105,13 @@
           <details><summary>Header configuration and actual trace</summary><pre id="header-evidence"></pre></details>
         </section>
         <section id="menus" class="cap-section" aria-labelledby="menus-title">
-          <div class="cap-heading"><p class="site-section-label">05 / MENUS & CURSORS</p><span class="cap-badge cap-partial">Partial / absent</span></div>
+          <div class="cap-heading"><p class="site-section-label">05 / MENUS & CURSORS</p><span class="cap-badge cap-partial">Partial</span></div>
           <h2 id="menus-title">Know the edges before you build.</h2>
-          <p>The public Platinum helpers draw menu bars, dropdown panels and closed popup faces. These procedural appearance samples do not change with the scheme and have no menu interaction, command dispatch or scheme-resource selection.</p>
-          <p><code>readMenuAppearance</code> is experimental. It returns a scheme's menu colors and artwork for menus your page builds itself, as in the <a href="./examples/menu-bar/">Desktop example</a>.</p>
+          <h3>Menus in the chosen scheme</h3>
+          <p><code>readMenuAppearance</code> returns a scheme's menu colors and artwork as data. It is experimental. Your page builds the menus. This one is a picture made of HTML, and the <a href="./examples/menu-bar/">Desktop example</a> has working ones. Both adjust colors that are too faint to read.</p>
+          <div id="scheme-menu" class="cap-raster"></div><p id="scheme-menu-result" class="cap-result"></p>
+          <h3>Generic Platinum menus</h3>
+          <p>The public Platinum helpers draw menu bars, dropdown panels and closed popup faces. These procedural samples do not change with the scheme and have no menu interaction or command dispatch.</p>
           <div id="menu-samples" class="cap-menu-samples"></div>
           <div class="cap-limit"><h3>Scheme mouse cursors: no public API</h3><p>The runtime uses ordinary browser cursors for pointer and resize affordances. There is no public API here to decode, select or install a scheme cursor. Menu-like resources in a theme catalog do not establish an interactive menu implementation either.</p></div>
           <details><summary>Reproduce procedural menu samples</summary><pre>bufferToCanvas(platinumMenuBar({ titles: ['File', 'Edit', 'View'], activeIdx: 0, width: 280 }))
