@@ -3,7 +3,9 @@ import { prepareButtonPainter } from '../buttonComposition.js';
 // Prepare off-DOM; commit only while the source location and mount are still valid.
 import { listenUntilAborted } from '../listenUntilAborted.js';
 import { composeCheckable, bufferToCanvas, baselineCheckable, baselineButton } from '../controls.js';
+import { composePopupButton } from '../popupButtonFacade.js';
 import type { ThemeInput } from '../ownedTheme.js';
+import type { PixelBuffer } from '../pixelBuffer.js';
 import { interactiveNativeSlider, disposeInteractiveControl } from '../interactive.js';
 
 type Promotable = HTMLInputElement | HTMLSelectElement;
@@ -253,8 +255,21 @@ async function prepareCheckable(input: HTMLInputElement, kind: 'checkbox' | 'rad
   return face;
 }
 
+/** PS5: least height of a pop-up button face's wrapper, in CSS pixels. */
+const POPUP_TARGET_HEIGHT = 24;
+
+/** A drawn button that only shows state. */
+function passiveFace(canvas: HTMLCanvasElement): HTMLElement {
+  const face = document.createElement('span');
+  face.className = 'scriptoscope-button';
+  Object.assign(face.style, { display: 'inline-block', lineHeight: '0', userSelect: 'none', outlineOffset: '2px' });
+  face.append(canvas);
+  return face;
+}
+
 // The native select remains the sole keyboard/AT target. Prepare its decorative
-// button before moving the source; refreshes are scoped to this face's lifetime.
+// face before moving the source; refreshes are scoped to this face's lifetime.
+// Rule ids PS1 to PS8: "Promoted select" in docs/spec/engine/popup-button.md.
 async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: AbortController, canCommit?: () => boolean): Promise<HTMLElement> {
   const isDisabled = (): boolean => typeof el.matches === 'function' ? el.matches(':disabled') : el.disabled;
   const wrap = document.createElement('span');
@@ -269,6 +284,7 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
   let displayed: HTMLElement | undefined;
   let lastText = '';
   let lastDisabled: boolean | undefined;
+  let popupDisplayed = false;
   const render = async (): Promise<void> => {
     const request = ++version;
     while (!events.signal.aborted) {
@@ -276,16 +292,20 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       const disabled = isDisabled();
       if (displayed && text === lastText && disabled === lastDisabled) return;
       let button: HTMLElement;
+      let popup: PixelBuffer | null;
       try {
-        const painter = await prepareButtonPainter(theme, { label: `${text}  ▾`, disabled }, 1, events.signal);
-        if (painter) {
-          button = document.createElement('span');
-          button.className = 'scriptoscope-button';
-          Object.assign(button.style, { display: 'inline-block', lineHeight: '0', userSelect: 'none', outlineOffset: '2px' });
-          button.append(painter.canvas);
-        } else button = baselineButton(`${text}  ▾`, { disabled });
-        painter?.dispose(); // The closed select owns a static face, not a second interactive button.
-        if (button instanceof HTMLButtonElement) button.type = 'button';
+        popup = await composePopupButton(theme, { label: text, disabled }); // PS1
+        if (events.signal.aborted || request !== version) return;
+        if (popup) {
+          button = passiveFace(bufferToCanvas(popup)); // PS4
+          const spare = Math.max(0, POPUP_TARGET_HEIGHT - popup.height), above = Math.floor(spare / 2); // PS5
+          button.style.margin = `${above}px 0 ${spare - above}px`;
+        } else { // PS2
+          const painter = await prepareButtonPainter(theme, { label: `${text}  ▾`, disabled }, 1, events.signal);
+          button = painter ? passiveFace(painter.canvas) : baselineButton(`${text}  ▾`, { disabled });
+          painter?.dispose(); // The closed select owns a static face, not a second interactive button.
+          if (button instanceof HTMLButtonElement) button.type = 'button';
+        }
       } catch (error) {
         if (events.signal.aborted || request !== version) return;
         throw error;
@@ -300,6 +320,10 @@ async function prepareSelect(el: HTMLSelectElement, theme: ThemeInput, events: A
       lastText = text;
       lastDisabled = disabled;
       wrap.style.cursor = disabled ? 'default' : 'pointer';
+      // PS5: keep the size and centering when the page's own layout stretches the wrapper.
+      if (popup) Object.assign(wrap.style, { display: 'inline-flex', alignItems: 'center', width: `${popup.width}px` });
+      else if (popupDisplayed) Object.assign(wrap.style, { display: 'inline-block', alignItems: '', width: '' });
+      popupDisplayed = !!popup;
       button.setAttribute('aria-label', `${text}  ▾`);
       button.tabIndex = -1;
       button.setAttribute('aria-hidden', 'true');
