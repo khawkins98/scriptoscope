@@ -1,6 +1,6 @@
 {
   "name": "Scriptoscope Reference",
-  "author": { "name": "Scriptoscope contributors", "year": 2026 },
+  "author": { "name": "Scriptoscope contributors" },
   "origin": {
     "kind": "first-party-authored",
     "originalFormat": "rsrc",

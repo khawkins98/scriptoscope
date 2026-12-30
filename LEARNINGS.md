@@ -26,9 +26,15 @@ check still passed. The maintainer saw both problems at once.
 - **Copied family code hides gaps.** Four schemes had copied ids and slicing from
   each other. Three lacked bevel and popup pieces and nothing reported it. The
   shared builders and a test against the reference's resources now do.
-- **Native runs need a control.** Overlapping guests, input sent during loading
-  and host browser crashes all looked like scheme failures. Repeating the same
-  steps with the previous bytes separates the two.
+- **Tests can miss what their names promise.** An independent review removed the
+  year from dialogs, and swapped pressed with disabled and on with off in the
+  shared builders. After a routine rebuild every test still passed: comparing
+  bytes with a rebuilt file proves nothing about meaning. Tests now read the
+  sprite back out of the frame, and pin which id shows which state.
+- **A slow guest looks like a frozen one.** On a busy host, one window drag took
+  over five seconds to repaint, and a single early capture read as a hang. Capture
+  the same step several times, find targets on screen instead of assuming their
+  position, and run the same steps on another scheme before blaming this one.
 
 The [authoring guide](docs/authoring-a-scheme.md#43-paint-over-the-concept) owns
 the extraction steps and the [builder table](docs/authoring-a-scheme.md#64-shared-control-family-builders).

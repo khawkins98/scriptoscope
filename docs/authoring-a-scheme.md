@@ -342,10 +342,11 @@ when available; it is not a public build dependency:
    location in `classic/README.md`. Stop before HFS inspection/export; verify
    exported resource bytes and unchanged seeds where that procedure applies.
 
-A run that dies needs a cause before it counts for or against the scheme. Boot
+A run that stops needs a cause before it counts for or against the scheme. Boot
 one guest at a time, and wait for the scheme to finish loading before sending
-input. If the guest or its host fails, repeat the same steps with the previous
-bytes as a control.
+input. A busy host can take many seconds to repaint, so capture a step more than
+once before calling it frozen. If the guest or its host fails, repeat the same
+steps with a scheme that is known to work.
 
 A later byte change needs a new native result. A focused recheck may cite a
 broader earlier run, but must identify both hashes and the checks each covers.
