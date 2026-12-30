@@ -611,6 +611,13 @@ const expected = {
 const plainPatterns = ['1990', 'crayon-os', 'evolution'];
 const colorRules = ['apple-platinum-2', 'black-platinum', 'platinum-8', 'slimes', 'system7-nostalgia-silver'];
 
+/** Space from the Finder window to each edge of its desktop. A negative side is cut off. */
+const room = () => {
+  const desk = document.querySelector('#workspace'), { x, y } = desk.getBoundingClientRect();
+  const box = desk.firstElementChild.getBoundingClientRect();
+  return [box.x - x, box.y - y, x + desk.clientWidth - box.right, y + desk.clientHeight - box.bottom].map(Math.round);
+};
+
 async function catalog(browser, name, lane, lanes) {
   const { context, page, errors, theme, scale: zoom, file, key, focus, panel, done } = await open(browser);
   const ids = await theme.locator('option').evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
@@ -696,10 +703,24 @@ async function catalog(browser, name, lane, lanes) {
         assert.deepEqual(box, face, id + ' pop-up size');
         assert.ok(face[1] === 20 && face[0] <= room, id + ' pop-up fits');
       }
-      assert.deepEqual([result.width, result.height], [374 * scale, 192 * scale]);
+      // Contents narrow only where the frame leaves no room for them.
+      const tight = scale === 2 && ['dolphin-som', 'evolution'].includes(id);
+      assert.ok(tight ? result.width > 600 && result.width < 748 : result.width === 374 * scale, `${id} contents ${result.width}`);
+      assert.equal(result.height, 192 * scale);
+      const edges = await page.evaluate(room);
+      assert.ok(Math.min(...edges) >= 0, `${id} window fits ${edges}`);
       await key('Escape');
       await focus('File');
     }
+    // A phone, and a wide page too short for the deepest frames.
+    await zoom.selectOption('1');
+    for (const width of [390, 820, 1280]) {
+      await page.setViewportSize({ width, height: 480 });
+      await theme.evaluate(select => select.onchange());
+      const edges = await page.evaluate(room);
+      assert.ok(Math.min(...edges) >= 0, `${id} window fits ${width}: ${edges}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 780 });
     console.log(name, id, 'desktop at both scales passed');
   }
   assert.deepEqual(errors, []);

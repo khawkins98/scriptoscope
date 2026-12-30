@@ -63,15 +63,13 @@ function dressSelects() {
 /** Prepare everything for one scheme off screen. Takes ownership of the theme. */
 async function prepare(owned) {
   const factor = Number(scale.value);
-  // Leave room for the frame and its offset on a narrow screen.
-  const width = Math.max(200, Math.min(374, Math.floor(workspace.clientWidth / factor) - 60));
   const labels = Object.fromEntries(Object.entries(selects).map(([id, select]) => [id, choice(select)]));
   try {
     const appearance = await readDesktop(owned, {
       theme: { label: labels.theme, minWidth: chooserWidth }, scale: { label: labels.scale } });
     // Nothing may fail after the window mounts, or its manager would leak.
     const css = { ...appearanceCss(appearance, factor), scale: factor };
-    return { ...await mountFinder(owned, appearance.icons, { scale: factor, width, onClose: hide }), appearance, css, labels };
+    return { ...await mountFinder(owned, appearance.icons, { scale: factor, room: workspace.clientWidth, onClose: hide }), appearance, css, labels };
   } catch (error) {
     owned?.dispose();
     throw error;
@@ -101,6 +99,7 @@ async function update() {
   for (const role of Object.keys(previous?.css ?? {})) style.removeProperty('--' + role);
   for (const [role, value] of Object.entries(desktop.css)) style.setProperty('--' + role, value);
   dressSelects();
+  workspace.style.setProperty('--window-bottom', desktop.bottom + 'px');
   workspace.replaceChildren(desktop.host);
   previous?.dispose();
   report();

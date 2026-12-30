@@ -72,17 +72,26 @@ function iconGrid(icons) {
   return grid;
 }
 
-/** Put the Finder window on screen. Disposing also releases the theme it borrows. */
-export async function mountFinder(theme, icons, { scale, width, onClose }) {
+const home = { x: 28, y: 36 };
+
+/** Mount the Finder window in `room` CSS pixels of width. Frames differ, so its contents narrow to fit.
+ *  `bottom` is the space it needs below the menu bar. Disposing also releases the theme it borrows. */
+export async function mountFinder(theme, icons, { scale, room, onClose }) {
   const content = iconGrid(icons);
-  if (!theme) return { host: content, reset() {}, dispose() {} };
+  if (!theme) return { host: content, reset() {}, bottom: 0, dispose() {} };
   const manager = new WindowManager();
   try {
-    const host = await manager.add(theme, { title: 'Finder', width, height: 192, scale },
+    const [width, height] = [374, 192];
+    const host = await manager.add(theme, { title: 'Finder', width, height, scale },
       { onClose }, { contentEl: content });
-    const reset = () => manager.setPosition(host, 28, 36);
+    const frame = manager.chromeExtent(host);
+    // Three columns of icons need 200. A narrower page scrolls.
+    const fitted = Math.max(200, Math.min(width, Math.floor(room / scale) - frame.x));
+    if (fitted < width) await manager.setContentSize(host, fitted, height);
+    const spare = room - (fitted + frame.x) * scale;
+    const reset = () => manager.setPosition(host, Math.max(0, Math.min(home.x, spare / 2)), home.y);
     reset();
-    return { host, reset, dispose() { manager.dispose(); theme.dispose(); } };
+    return { host, reset, bottom: home.y + (height + frame.y) * scale, dispose() { manager.dispose(); theme.dispose(); } };
   } catch (error) {
     manager.dispose();
     throw error;

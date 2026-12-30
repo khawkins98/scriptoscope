@@ -46,7 +46,8 @@ hr { margin-inline: calc(-1 * var(--u)) calc(-2 * var(--u)); clip-path: inset(0 
   padding-inline: var(--divider-ends, 0); height: var(--divider-height, var(--u)); background: var(--divider, #777); }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; padding: 28px 28px 80px; }
-#workspace { position: relative; isolation: isolate; overflow: auto; height: calc(100vh - 150px); min-height: 340px; }
+#workspace { position: relative; isolation: isolate; overflow: auto; height: calc(100vh - 150px);
+  --room: calc(var(--window-bottom, 0px) + 16px); min-height: max(340px, var(--room)); }
 .icons { display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-evenly;
   height: 100%; font-size: calc(11 * var(--u)); line-height: 1.2; }
 #workspace > .icons { margin: 36px 28px; background: white; height: calc(192 * var(--u)); width: calc(374 * var(--u));
@@ -105,7 +106,7 @@ output { background: white; border: 1px solid black; padding: 3px 7px; font-size
 @media (max-width: 850px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 24px; }
   aside { margin: 0; max-width: 410px; }
-  #workspace { height: calc(250 * var(--u) + 40px); min-height: 0; }
+  #workspace { height: auto; min-height: max(250 * var(--u) + 40px, var(--room)); }
   footer { position: static; padding-bottom: 16px; }
   footer button { max-width: 22vw; }
 }
