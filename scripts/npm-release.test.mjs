@@ -1,11 +1,11 @@
 import { parsePackResult } from './npm-pack-result.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { matchesRegistry, packageName, pagesReady, registryVersion, resolveReleaseTag, selectReleaseGate, validateRelease, verifyCandidate, waitForRegistry } from './npm-release.mjs';
+import { commands, installLatest, matchesRegistry, packageName, packPublished, pagesReady, registryVersion, resolveReleaseTag, selectReleaseGate, validateRelease, verifyCandidate, waitForLatest, waitForRegistry } from './npm-release.mjs';
 
 test('release identity rejects a mismatched tag, version constant or example dependency', () => {
   const manifest = { name: packageName, version: '0.10.0', publishConfig: { access: 'public' } };
@@ -67,6 +67,65 @@ test('publication propagation retries are bounded and never hide wrong bytes or 
   await assert.rejects(() => waitForRegistry(expected, { fetcher: async () => ({ ok: true, json: async () => ({ ...expected, dist: { integrity: 'wrong' } }) }), sleep }), /integrity/);
   await assert.rejects(() => waitForRegistry(expected, { fetcher: async () => ({ ok: false, status: 503 }), sleep }), /503/);
   assert.equal(waits, 0);
+});
+
+test('publication and promotion each get ten minutes to propagate by default', async () => {
+  const expected = { name: packageName, version: '0.10.0' };
+  for (const wait of [
+    options => waitForRegistry(expected, { fetcher: async () => ({ status: 404 }), ...options }),
+    options => waitForLatest('0.10.0', async () => '0.9.0', options),
+  ]) {
+    let waited = 0;
+    await assert.rejects(() => wait({ sleep: async ms => { waited += ms; } }), /bounded retries/);
+    assert.equal(waited, 600_000);
+  }
+});
+
+test('promotion retries an old version but not a failed install', async () => {
+  const versions = ['0.9.0', '0.9.0', '0.10.0'];
+  let waits = 0;
+  const sleep = async () => { waits++; };
+  await waitForLatest('0.10.0', async () => versions.shift(), { sleep });
+  assert.deepEqual([versions.length, waits], [0, 2]);
+  await assert.rejects(() => waitForLatest('0.10.0', async () => { throw new Error('install failed'); }, { sleep }), /install failed/);
+  assert.equal(waits, 2);
+});
+
+test('downloading retries only a listing that lacks the version', async () => {
+  const failure = stdout => Object.assign(new Error('npm failed'), { stdout });
+  const missing = failure(JSON.stringify({ error: { code: 'ETARGET' } }));
+  const results = [missing, missing, 'packed'];
+  let waits = 0;
+  const calls = [];
+  const sleep = async () => { waits++; };
+  const run = (command, args) => {
+    calls.push(args);
+    const result = results.shift();
+    if (result instanceof Error) throw result;
+    return result;
+  };
+  assert.equal(await packPublished('0.10.0', 'target', { run, sleep }), 'packed');
+  assert.equal(waits, 2);
+  assert(calls.every(args => args.includes('--prefer-online') && args.includes(`${packageName}@0.10.0`)));
+  for (const stdout of [JSON.stringify({ error: { code: 'EINTEGRITY' } }), '', undefined]) {
+    await assert.rejects(() => packPublished('0.10.0', 'target', { run: () => { throw failure(stdout); }, sleep }), /npm failed/);
+  }
+  assert.equal(waits, 2);
+  await assert.rejects(() => packPublished('0.10.0', 'target', { run: () => { throw missing; }, sleep }), /bounded retries/);
+  assert.equal(waits, 14);
+});
+
+test('the ordinary install bypasses the cached listing and reads the installed version', () => {
+  const calls = [];
+  const version = installLatest('consumer', (command, args) => { calls.push(args); return '0.10.0\n'; });
+  assert.equal(version, '0.10.0');
+  assert(calls[0].includes('--prefer-online') && calls[0].at(-1) === packageName);
+});
+
+test('the workflow calls only known release commands', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/publish-npm.yml', import.meta.url), 'utf8');
+  const called = [...workflow.matchAll(/npm-release\.mjs (\S+)/g)].map(match => match[1]);
+  assert.deepEqual([...called].sort(), [...commands].sort());
 });
 
 test('Pages requires matching latest plus a completed successful promotion, not prepare/next', async () => {

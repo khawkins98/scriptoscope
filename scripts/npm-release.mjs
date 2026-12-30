@@ -3,7 +3,8 @@ import { parsePackResult } from './npm-pack-result.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,14 +87,52 @@ export function matchesRegistry(actual, expected) {
   if (expected.integrity) assert.equal(actual.dist?.integrity, expected.integrity, 'Registry integrity differs from the tested candidate');
 }
 
-export async function waitForRegistry(expected, { fetcher = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 6 } = {}) {
+// npm can take minutes to process an upload, and its CDN caches package listings
+// for five. Allow ten minutes for either by default.
+async function pollRegistry(check, failure, { sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 61 } = {}) {
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const actual = await registryVersion(expected.version, fetcher);
-    if (actual) { matchesRegistry(actual, expected); return actual; }
-    // Only publication propagation (404) is retried. Outages or wrong bytes fail.
-    if (attempt + 1 < attempts) await sleep(5_000);
+    const result = await check();
+    if (result) return result;
+    if (attempt + 1 < attempts) await sleep(10_000);
   }
-  throw new Error('Published version is not visible on npm after bounded retries; retry the workflow without changing the version');
+  throw new Error(`${failure} after bounded retries; retry the workflow without changing the version`);
+}
+
+export async function waitForRegistry(expected, { fetcher = fetch, ...options } = {}) {
+  return pollRegistry(async () => {
+    const actual = await registryVersion(expected.version, fetcher);
+    // Only publication propagation (404) is retried. Outages or wrong bytes fail.
+    if (actual) matchesRegistry(actual, expected);
+    return actual;
+  }, 'Published version is not visible on npm', options);
+}
+
+/** `install` performs an ordinary install and returns the version it selected. Its failures are not retried. */
+export async function waitForLatest(version, install, options) {
+  await pollRegistry(async () => await install() === version, `Ordinary npm installation does not select ${version}`, options);
+}
+
+// Without --prefer-online a retry would reuse the listing npm cached on the last attempt.
+const fresh = ['--prefer-online', '--ignore-scripts', '--registry', registry];
+
+export function installLatest(consumer, run = execFileSync) {
+  run('npm', ['install', '--prefix', consumer, ...fresh, '--no-audit', '--no-fund', packageName], { stdio: 'inherit' });
+  return run(process.execPath, ['--input-type=module', '-e',
+    `import { VERSION } from '${packageName}'; console.log(VERSION);`], { cwd: consumer, encoding: 'utf8' }).trim();
+}
+
+/** The listing `npm pack` reads can lag behind the version lookup by several seconds. */
+export async function packPublished(version, target, { run = execFileSync, ...options } = {}) {
+  return pollRegistry(async () => {
+    try {
+      return run('npm', ['pack', `${packageName}@${version}`, '--json', ...fresh, '--pack-destination', target], { encoding: 'utf8' });
+    } catch (error) {
+      let code;
+      try { code = JSON.parse(error.stdout).error.code; } catch { /* not npm's JSON error */ }
+      if (code !== 'ETARGET') throw error;
+      return null;
+    }
+  }, 'Published version is missing from the npm package listing', { attempts: 13, ...options });
 }
 
 export async function verifyCandidate(directory, expected) {
@@ -117,7 +156,10 @@ async function output(key, value) {
   console.log(`${key}=${value}`);
 }
 
+export const commands = ['pack', 'verify', 'exists', 'registry-smoke', 'latest-smoke'];
+
 async function main(command, directory = '.tmp/npm-release') {
+  assert(commands.includes(command), 'Unknown release command');
   const manifest = await json(join(root, 'package.json'));
   assert.equal(manifest.name, packageName);
   directory = resolve(directory);
@@ -144,12 +186,24 @@ async function main(command, directory = '.tmp/npm-release') {
     await output('exists', !!actual);
     return;
   }
-  assert.equal(command, 'registry-smoke', 'Unknown release command');
+  if (command === 'latest-smoke') {
+    await waitForLatest(candidate.version, async () => {
+      const consumer = await mkdtemp(join(tmpdir(), 'scriptoscope-latest-'));
+      try {
+        const installed = installLatest(consumer);
+        console.log(`Ordinary installation selected ${installed}`);
+        return installed;
+      } finally {
+        await rm(consumer, { recursive: true, force: true });
+      }
+    });
+    return;
+  }
+  assert.equal(command, 'registry-smoke', 'Unhandled release command');
   await waitForRegistry(candidate);
   const target = join(directory, 'registry');
   await mkdir(target, { recursive: true });
-  const packed = parsePackResult(execFileSync('npm', ['pack', `${packageName}@${candidate.version}`, '--json', '--ignore-scripts',
-    '--registry', registry, '--pack-destination', target], { encoding: 'utf8' }));
+  const packed = parsePackResult(await packPublished(candidate.version, target));
   const downloaded = join(target, packed.filename);
   assert.equal(integrity(await readFile(downloaded)), candidate.integrity, 'Downloaded npm artifact differs');
   execFileSync(process.execPath, [join(root, 'tests/package-consumer/run.mjs'), '--tarball', downloaded], {

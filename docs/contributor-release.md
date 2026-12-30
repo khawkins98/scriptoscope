@@ -77,8 +77,10 @@ Re-running all jobs replaces the same run's candidate/evidence artifacts after
 the replacement candidate passes its checks; re-running only a failed publish
 job reuses the existing tested candidate.
 
-The registry smoke retries a newly published version's temporary 404 responses
-for a bounded period. Registry outages and integrity mismatches fail immediately.
+npm can take several minutes to show a new version or a moved dist-tag. The
+workflow waits up to ten minutes for each, and two more for a new version to
+reach the package listing. Registry outages, failed installs and integrity
+mismatches fail immediately.
 For a transient visibility/network failure, keep Pages held and rerun the same
 tag; the workflow checks an existing version's integrity before proceeding. For
 a broken package, fix and release a new version; never overwrite an existing

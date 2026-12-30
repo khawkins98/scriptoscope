@@ -116,7 +116,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       RELEASE_SHA: ${{ needs.validate.outputs.sha }}
       CANDIDATE_INTEGRITY: ${{ needs.candidate.outputs.integrity }}
@@ -168,20 +168,7 @@ jobs:
         run: npm dist-tag add "@khawkins98/scriptoscope@${RELEASE_TAG#v}" latest --registry=https://registry.npmjs.org
       - name: Verify ordinary npm installation selects this version
         if: inputs.promote_latest
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          consumer="$(mktemp -d)"
-          trap 'rm -rf "$consumer"' EXIT
-          npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org @khawkins98/scriptoscope
-          cd "$consumer"
-          EXPECTED_VERSION="${RELEASE_TAG#v}" node --input-type=module -e '
-            import assert from "node:assert/strict";
-            import { VERSION } from "@khawkins98/scriptoscope";
-            assert.equal(VERSION, process.env.EXPECTED_VERSION);
-          '
+        run: node scripts/npm-release.mjs latest-smoke
       - uses: actions/upload-artifact@v7
         if: always()
         with:

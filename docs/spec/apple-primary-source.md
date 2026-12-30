@@ -22,6 +22,90 @@ window proxy depending on draw path (see `docs/spec/kdef231-reference.md`
 §2.1 corner-sprite split); the constant Apple cares about is the conceptual
 peg ("the document window's active chrome") not the storage id.
 
+## Classic control dispatch and drawing states
+
+For spec authors checking a call, match the trap **and** selector, then check
+the target library and argument type. The line numbers below refer to Apple's
+Universal Interfaces (UI), under `Universal/Interfaces/CIncludes/`.
+
+### Dispatch identities
+
+The [3.4.1 trap table](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Traps.h#L1079-L1080)
+and 3.4.2 `Traps.h` lines 1079–1080 name `$AA73` as `_ControlDispatch` and
+`$AA74` as `_AppearanceDispatch`. Both releases mark the following functions
+available from AppearanceLib 1.0 (non-Carbon CFM), CarbonLib 1.0 and Mac OS X
+10.0. The selector numbers are decimal. The inline trap encoding identifies
+the classic call. Library availability alone cannot establish what was
+installed on a particular machine.
+
+| Trap / selector | Declaration and project use | UI 3.4.1 | UI 3.4.2 (same header) |
+|---|---|---|---|
+| `$AA73` / 5 | `IsControlActive` → Boolean, scrollbar ST2 tests the parent | [Controls.h 1178–1186](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L1178-L1186) | 1209–1217 |
+| `$AA73` / 6 | `IsControlVisible` → Boolean, progress DRAW1 tests the control | [Controls.h 1190–1198](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L1190-L1198) | 1221–1229 |
+| `$AA73` / 21 (`$0015`) | `GetSuperControl` → OSErr and output parent, scrollbar ST2 | [Controls.h 2655–2665](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L2655-L2665) | 2688–2698 |
+| `$AA73` / 29 | `SetUpControlBackground`, slider BG3. Host background selection remains external | [Controls.h 1423–1432](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L1423-L1432) | 1454–1463 |
+| `$AA73` / −2 (`$FFFE`) | `SendControlMessage`, hit-regions slot 7. The family and message semantics remain unresolved | [Controls.h 2553–2564](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L2553-L2564) | 2586–2597 |
+| `$AA74` / 16 | `IsWindowCollapsed`, window-widgets collapse query. The fallback is a separate path | [MacWindows.h 4357–4365](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/MacWindows.h#L4357-L4365) | 4660–4668 |
+
+The gap in 3.0.1 is specific to `Traps.h`. Its [Appearance.h](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.0.1/Universal/Interfaces/CIncludes/Appearance.h#L371)
+already names `_ControlDispatch` at line 371 and binds [5 and 6](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.0.1/Universal/Interfaces/CIncludes/Appearance.h#L1597-L1601)
+and [21](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.0.1/Universal/Interfaces/CIncludes/Appearance.h#L1669-L1671).
+By 3.2 these are in [Controls.h](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.2/Universal/Interfaces/CIncludes/Controls.h#L63)
+(lines 63, 1639–1642 and 2034–2035). These SDKs share lineage. They establish
+API identities without independently observing Kaleidoscope.
+
+### Interpreting ThemeDrawState
+
+| UI | Appearance.h | Names in the `kThemeState` family |
+|---|---|---|
+| 3.0.1 | [148–156](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.0.1/Universal/Interfaces/CIncludes/Appearance.h#L148-L156) | Disabled = 0, Active = 1, Pressed = 2 |
+| 3.2 | [261–271](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.2/Universal/Interfaces/CIncludes/Appearance.h#L261-L271) | Inactive = 0, Disabled retained as an obsolete name for 0 |
+| 3.4.1 and 3.4.2 | [264–276](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Appearance.h#L264-L276) and 268–280 respectively | Same zero alias, Rollover = 6, Unavailable = 7, UnavailableInactive = 8 |
+
+These snapshots bound the naming change. They do not date the first support
+for each value in each drawing API. The enum gives no per-state availability.
+In particular, read the rollover value in the [window-frame decode](apple-drawtheme-decode.md)
+as 6 for these 3.4.x headers, despite the older text's 4. The observed frame
+check still accepts only 0 and 1. The [header callback](header-surface.md)
+instead distinguishes zero from every nonzero value. Neither rule converts
+Control Manager hilites 254/255 into draw states or determines HTML disabled
+behavior. Keep the progress visibility input and scrollbar parent test separate.
+
+Check later APIs individually. In 3.4.2, `Appearance.h` lines 176–177 date
+menu background brushes 54–55 to CarbonLib 1.6 / Mac OS X 10.1 and later.
+Lines 5772–5780 of `MacWindows.h` place `SetWindowAlpha` on Mac OS X 10.2+
+and exclude non-Carbon CFM and CarbonLib 1.x. Neither establishes classic
+painting behavior.
+
+### Reproducing the comparison
+
+1. Use the [pinned mirror](https://github.com/elliotnunn/UniversalInterfaces/tree/328d38f2b72b2d4ceda30170eea32ca6b9de218a) for 3.0.1, 3.2 and 3.4.1.
+   Keep all SDK material outside the checkout. The 3.4.2 comparison is for
+   spec authors only. The implementer brief's permitted headers stay unchanged.
+2. Split the [3.4.2 MacBinary archive](https://old.mac.gdn/apps/UniversalInterfaces3.4.2.img_.bin)
+   into both forks. Expand the NDIF data using the resource fork's `bcem`
+   chunk map and read the HFS+ volume. Check `Documentation/3.4.2 Release Notes`
+   (June 20, 2002). Hash the download and raw header data forks before
+   converting MacRoman to UTF-8 and CR to LF for line comparisons.
+
+   | File | SHA-256 |
+   |---|---|
+   | UniversalInterfaces3.4.2.img_.bin | `f7cdfde72d604b8dba4a49b6e348c807894b94cb935c43e8da564fc88858f0d9` |
+   | Traps.h | `346e62318602d712e166d00640b80c592795ea1a214ef39353ff7ff58b6b81d9` |
+   | Controls.h | `c48a2c11cd496d7acc1aed3d6a168244fc968495287bd6e001e365dfd5d4e5a3` |
+   | Appearance.h | `a7ed69e63a52a8db513b4588d2ad2af0cf2e7d2579b1e9eeedbd5088366d30b2` |
+   | MacWindows.h | `d59bd36071e2125277df7c94e981d64e5eab5f257cc44212d5f36beb3f2cd2c1` |
+
+3. Compare distinct name/code pairs using the [generator's extraction rule](../../scripts/gen-trap-table.mjs#L55-L63)
+   before alias selection. Both 3.4.x sets contain all 889 pairs from 3.0.1
+   plus the same 20. Only the release and copyright comments differ between
+   normalized 3.4.x trap headers. Searching tracked text for those 20 names
+   and hexadecimal codes found unresolved dispatch references only for
+   `$AA73` and `$AA74`. The [kDEF table](kdef231-reference.md) records the
+   3.0.1 lookup. Its `$AA73` entry now has a dispatcher name here, but the
+   trap alone cannot identify the operation at `0x1f28` or the excluded
+   checkables setup. Keep the generator's SHA-256 gate on 3.0.1.
+
 ## ThemeBrush — body-fill role pegs (`Appearance.h:99-166`)
 
 These are the canonical "what fills the body of each window class" answers.

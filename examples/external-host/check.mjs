@@ -150,6 +150,9 @@ for (const engine of engines) {
       // Pair renderer scale with DPR for the side-utility cases (#698).
       await checkSideUtilities(page, deviceScaleFactor);
 
+      // Borders can change with shading or an empty title (#711).
+      await checkChangingBorders(page, deviceScaleFactor);
+
       // Narrow layouts report the original rectangles, including collisions and overflow.
       const narrow = await page.evaluate(async () => {
         const { loadOwnedTheme, renderWindow, getWindowGeometry } = await import('@khawkins98/scriptoscope');
@@ -216,6 +219,75 @@ for (const engine of engines) {
   } finally {
     await browser.close();
   }
+}
+
+async function checkChangingBorders(page, scale) {
+  const { results, heights } = await page.evaluate(async scale => {
+    const { WindowManager, loadOwnedTheme, renderWindow, getWindowGeometry } = await import('@khawkins98/scriptoscope');
+    const results = [];
+    for (const [id, source, windowType, shadedType] of [
+      ['1138', 'scheme.rsrc', 'document-window', 'collapsed-document-window'],
+      ['animals', 'scheme.sit', 'titled-utility-window', 'collapsed-titled-utility'],
+    ]) {
+      const theme = await loadOwnedTheme('../../themes/' + id, { source });
+      const paint = async options => {
+        const frame = await renderWindow(theme, { title: 'Note', width: 300, height: 174, scale, ...options });
+        // The root's CSS size comes from the geometry. Compare with the painted bitmap.
+        const { width, height } = frame.querySelector('canvas');
+        return { layout: getWindowGeometry(frame), painted: [width * scale, height * scale] };
+      };
+      const shade = { windowType: shadedType, collapsed: true };
+      const expanded = await paint({ windowType });
+      const shaded = await paint({ ...shade });
+      // The guide's outer width fit, for both forms.
+      const fitted = [];
+      for (const options of [{ windowType }, shade]) {
+        const { width, body } = (await paint({ ...options, width: 400 })).layout;
+        fitted.push((await paint({ ...options, width: 400 - (width - body.w) / scale })).layout.width);
+      }
+      const manager = new WindowManager();
+      const host = await manager.add(theme, { title: 'Note', width: 300, height: 174, scale, windowType });
+      document.body.append(host);
+      const read = () => getWindowGeometry(host.shadowRoot.querySelector('[part~=window]'));
+      await manager.setOuterSize(host, { width: 400, height: 240 });
+      const managed = [read()];
+      for (const collapsed of [true, false]) {
+        await manager.applyState(host, { collapsed });
+        managed.push(read());
+      }
+      manager.dispose();
+      host.remove();
+      theme.dispose();
+      results.push({ id, expanded, shaded, fitted, managed });
+    }
+    const theme = await loadOwnedTheme('../../themes/platinum-8', { source: 'scheme.sit' });
+    const heights = [];
+    for (const title of ['Note', '']) {
+      const frame = await renderWindow(theme, { title, width: 300, height: 174, scale, windowType: 'titled-utility-window' });
+      heights.push(getWindowGeometry(frame).height);
+    }
+    theme.dispose();
+    return { results, heights };
+  }, scale);
+  for (const { id, expanded, shaded, fitted, managed } of results) {
+    for (const { layout, painted } of [expanded, shaded]) {
+      assert.deepEqual(painted, [layout.width, layout.height], id);
+      assert.equal(layout.body.w, 300 * scale, id);
+      assert.equal(layout.widgets.length, 3, id);
+      for (const { rect } of layout.widgets) {
+        assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= layout.width && rect.y + rect.h <= layout.height, id);
+      }
+    }
+    assert.equal(shaded.layout.body.h, 0, id);
+    // These schemes were chosen because the widths differ. Replace one if it stops.
+    assert.notEqual(shaded.layout.width, expanded.layout.width, id);
+    assert.deepEqual(fitted, [400 * scale, 400 * scale], id);
+    assert.deepEqual(managed.map(layout => layout.width), Array(3).fill(400 * scale), id);
+    assert.equal(managed[0].height, 240 * scale, id);
+    assert.ok(managed[1].height < managed[0].height, id);
+    assert.deepEqual(managed[2], managed[0], id);
+  }
+  assert.equal(heights[0] - heights[1], 2 * scale);
 }
 
 async function checkSideUtilities(page, scale) {

@@ -91,6 +91,13 @@ Before every message the CDEF rebuilds its per-message state (§4.1, `0x9d84`, c
 | `pressedHalves` | `option32` set, `wholeTrack`, not disabled, hilite ≠ 0 | `0x9e0e`, `0x9e64..0x9e7a` |
 | `pressedSideOnly` | `option36` set, not `wholeTrack`, not disabled, hilite ≠ 0 | `0x9e18`, `0x9e46..0x9e60` |
 
+For ST2, Universal Interfaces 3.4.1 [Traps.h line 1079](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Traps.h#L1079)
+names `$AA73` as `_ControlDispatch`. [GetSuperControl](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L2655-L2665)
+(selector 21) must succeed and return a non-nil parent before
+[IsControlActive](https://github.com/elliotnunn/UniversalInterfaces/blob/328d38f2b72b2d4ceda30170eea32ca6b9de218a/3.4.1/Universal/Interfaces/CIncludes/Controls.h#L1178-L1186)
+(selector 5) tests that parent. Only a false result sets `parentInactive`.
+A failed lookup or nil parent falls through to ST3.
+
 Every `inactive` control is also `disabled` (both need hilite ≥ 254). A
 "together arrows" layout flag exists in the listing but is cleared for every
 message and never set (`0x9e1e`), so all its branches are unreachable in 2.3.1
