@@ -1,16 +1,18 @@
-// Independent acceptance checks for "Promoted select" (PS1-PS8, PS5a, PS5b) in docs/spec/engine/popup-button.md.
+// Independent acceptance checks for "Promoted select" (PS1 to PS8) in docs/spec/engine/popup-button.md.
 // The face is compared with popup-button-model.mjs, never with what composePopupButton returns.
-import { test, expect, unpack, problem, expectNone, theme, expectLabel } from './popup-button-page.mjs';
+import { test, expect, draw, unpack, problem, expectNone, theme, expectLabel } from './popup-button-page.mjs';
 import { STATES, IDS } from './popup-button-model.mjs';
 import * as cases from './popup-button-cases.mjs';
 
-const { forkOf, SPLIT, ONE_PIECE, labelled, cicn, unique } = cases;
+const { forkOf, SPLIT, ONE_PIECE, ICON_BODY, labelled, markers, cicn, cinf, unique, wide } = cases;
 const split = STATES.flatMap(state => labelled(state));
 // The same text sections as push buttons, and a scheme that has neither kind of button.
 const PUSH = new Map([[IDS.disabled.text, -10240], [IDS.normal.text, -10239], [IDS.pressed.text, -10238]]);
 const push = split.filter(r => PUSH.has(r.id)).map(r => ({ ...r, id: PUSH.get(r.id) }));
 const nothing = [cicn(5, unique(3, 3, 9))];
-const normalArt = ['text', 'arrow', 'glyph'].map(role => `cicn:${IDS.normal[role]}`);
+const normalArt = ['text', 'arrow', 'glyph'].map(role => `cicn:${IDS.normal[role]}`), pushArt = `cicn:${PUSH.get(IDS.normal.text)}`;
+/** The split artwork with one geometry record of a state replaced. */
+const record = (state, data) => split.map(r => r.type === 'cinf' && r.id === IDS[state].text ? { ...r, ...data } : r);
 
 /** Runs in the page. One select at a time, at a whole-pixel position. */
 async function installSelects(entry) {
@@ -18,7 +20,9 @@ async function installSelects(entry) {
   const { api, load, open, pack } = window.popup;
   const canvasOf = face => face?.matches('canvas') ? face : face?.querySelector('canvas');
   const pixels = canvas => canvas ? pack({ width: canvas.width, height: canvas.height, data: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data }) : null;
+  addEventListener('unhandledrejection', event => window.selects.unhandled.push(String(event.reason)));
   const s = window.selects = {
+    unhandled: [],
     /** `within` is where the select sits: '' or 'fieldset' or 'legend' of a disabled fieldset.
      * `parentCss` styles its parent, and `rules` is a page stylesheet. */
     create({ texts, selected = 0, disabled = false, within = '', css = '', parentCss = '', rules = '' }) {
@@ -39,10 +43,11 @@ async function installSelects(entry) {
     restore: () => restoreControl(s.now.native),
     choose(i) { s.now.native.selectedIndex = i; s.now.native.dispatchEvent(new Event('change', { bubbles: true })); },
     /** Promote a new select and read it. A rejection is `{ error }`. */
-    async mount({ theme: spec, guarded, fresh, ...rest }) {
+    async mount({ theme: spec, guarded, fresh, disposed, ...rest }) {
       const theme = await (fresh ? load : open)(spec);
-      s.create(rest);
-      try { await s.promote(theme, guarded); } catch (error) { return { ...s.read(), error: String(error) }; }
+      s.create(rest); s.now.theme = theme;
+      if (disposed) theme.dispose();
+      try { await s.promote(theme, guarded); } catch (error) { return { ...s.read(), error: error?.name ?? String(error) }; }
       return s.read();
     },
     remove() { s.now.life.abort(); restoreControl(s.now.native); s.now.holder.remove(); },
@@ -56,7 +61,7 @@ async function installSelects(entry) {
       return { untouched, wrapper: [outer.width, outer.height].map(round), select: place(native), art: canvas && place(canvas), canvas: pixels(canvas), text: face?.textContent,
         rendering: canvas && getComputedStyle(canvas).imageRendering, wrappers: form.querySelectorAll('.scriptoscope-select').length, faces: faces.length,
         attributes: face && [face.classList.contains('scriptoscope-button'), face.getAttribute('aria-hidden'), face.tabIndex, face.getAttribute('aria-label')],
-        value: new FormData(form).get('choice') };
+        value: new FormData(form).get('choice'), cursor: getComputedStyle(native).cursor };
     },
     /** What the push button composer paints for this theme: the face that PS2 keeps. */
     async pushFace(spec, label, disabled) {
@@ -84,6 +89,7 @@ function popupIssue(seen, fork, state, text, height = 24) {
 /** The same for the push button face, against `reference` from the push button composer. */
 function pushIssue(seen, reference) {
   if (!seen?.wrapper) return seen?.error ?? 'not promoted';
+  if (reference.wrapper && String(seen.wrapper) !== String(reference.wrapper)) return `wrapper ${seen.wrapper} instead of ${reference.wrapper}`;
   if (seen.wrappers !== 1 || seen.faces !== 1) return `${seen.wrappers} wrappers and ${seen.faces} faces`;
   if (!reference.canvas) return seen.canvas ? 'artwork instead of the plain button' : seen.text === reference.text ? null : `text ${seen.text}`;
   return seen.canvas ? problem(unpack(seen.canvas), unpack(reference.canvas)) : 'no artwork';
@@ -95,13 +101,21 @@ const remove = page => page.evaluate(() => window.selects.remove());
 /** Wait for a repaint. */
 const settles = (page, issue, label) => expect.poll(async () => issue(await read(page)), { message: label, timeout: 3000 }).toBeNull();
 const pushFace = (page, spec, text, disabled = false) => page.evaluate(([spec, label, disabled]) => window.selects.pushFace(spec, label, disabled), [spec, `${text}  ▾`, disabled]);
+/** The same with the wrapper of a scheme that never had another face. It replaces the current select. */
+async function freshPush(page, text, disabled = false, spec = theme(push)) {
+  const reference = await pushFace(page, spec, text, disabled), { wrapper } = await mount(page, { theme: spec, texts: [text], disabled });
+  await remove(page);
+  return { ...reference, wrapper };
+}
 
 for (const mode of ['source', 'built']) {
   const check = (title, body) => test(`${mode}: ${title}`, mode === 'built' ? ({ builtPopup }) => run(builtPopup, body) : ({ sourcePopup }) => run(sourcePopup, body));
   async function run(page, body) {
     if (!await page.evaluate(() => !!window.selects)) await page.evaluate(installSelects, mode === 'built' ? '/dist/declarative.js' : '/src/declarative/index.ts');
-    try { await body(page); }
-    finally { await page.evaluate(() => { window.releaseHeldImages(); if (window.selects.now?.holder.isConnected) window.selects.remove(); }); }
+    try {
+      await body(page);
+      expect(await page.evaluate(() => window.selects.unhandled), 'unhandled rejections').toEqual([]);
+    } finally { await page.evaluate(() => { window.releaseHeldImages(); window.selects.unhandled = []; if (window.selects.now?.holder.isConnected) window.selects.remove(); }); }
   }
 
   check('PS1 PS4-PS6: the face is the pop-up button in the effective state, in a wrapper of 24 pixels', async page => {
@@ -130,6 +144,12 @@ for (const mode of ['source', 'built']) {
       expect.soft(popupIssue(await mount(page, { ...spec, parentCss }), fork, 'normal', 'AAAA'), parentCss).toBeNull();
       await remove(page);
     }
+    // A stylesheet `width` has no effect. A `min-width` widens the wrapper, not the artwork.
+    expect.soft(popupIssue(await mount(page, { ...spec, rules: '.scriptoscope-select { width: 300px }' }), fork, 'normal', 'AAAA'), 'stylesheet width').toBeNull();
+    await remove(page);
+    const wider = await mount(page, { ...spec, rules: '.scriptoscope-select { min-width: 120px }' });
+    expect.soft({ wrapper: wider.wrapper, art: wider.art?.slice(1), select: wider.select }, 'stylesheet min-width').toEqual({ wrapper: [120, 24], art: [2, 66, 20], select: [0, 0, 120, 24] });
+    await remove(page);
     const narrow = await mount(page, { ...spec, texts: ['A'.repeat(30)], parentCss: 'width: 200px', rules: 'canvas { max-width: 100% }' });
     // Browsers may round a scaled canvas to a fraction of a pixel.
     expect.soft({ canvas: narrow.canvas?.width, wrapper: Math.round(narrow.wrapper[0]), art: narrow.art && [narrow.art[0], narrow.art[2]].map(Math.round) }, 'a long face in a narrow parent').toEqual({ canvas: 274, wrapper: 200, art: [0, 200] });
@@ -144,7 +164,8 @@ for (const mode of ['source', 'built']) {
       expect.soft(reached, `presses on the artwork with ${sizing}`).toEqual(Array(5).fill(true));
       await remove(page);
     }
-    const seen = await mount(page, spec), [width, height] = seen.wrapper;
+    // WebKit rounds a native select's corners by default, and a page may do so in any browser.
+    const seen = await mount(page, { ...spec, rules: 'select { border-radius: 12px }' }), [width, height] = seen.wrapper;
     expect(popupIssue(seen, fork, 'normal', 'AAAA')).toBeNull();
     // What is on the screen, not only in the canvas. Clear pixels show the white page.
     const shot = await page.screenshot({ clip: { x: 20, y: 20, width, height } });
@@ -164,7 +185,7 @@ for (const mode of ['source', 'built']) {
       window.selects.pressed = [];
       document.addEventListener('mousedown', window.selects.press = event => { event.preventDefault(); window.selects.pressed.push(event.target === window.selects.now.native); }, true);
     });
-    // The outermost pixels, corners included: WebKit rounds a native select's corners by default.
+    // The outermost pixels, corners included.
     const points = [0.5, height / 2, height - 0.5].flatMap(y => [0.5, width / 2, width - 0.5].map(x => [x, y]));
     const outside = [[width + 0.5, height / 2], [width / 2, height + 0.5]];
     for (const [x, y] of [...points, ...outside]) {
@@ -180,6 +201,7 @@ for (const mode of ['source', 'built']) {
   });
 
   check('PS7: a change of option, option text or disabled state repaints', async page => {
+    const cursors = {};
     const steps = [
       ['another option', () => window.selects.choose(1), 'normal', 'AA', 'v1'],
       ['longer text', () => { window.selects.now.native.options[1].text = 'AAAAAAAAAAAA'; }, 'normal', 'AAAAAAAAAAAA', 'v1'],
@@ -202,10 +224,14 @@ for (const mode of ['source', 'built']) {
       for (const [name, act, state, text, value] of steps) {
         await page.evaluate(act);
         await settles(page, await issue(state, text), `${kind}, ${name}`);
-        expect((await read(page)).value, `${kind}, ${name}: form value`).toBe(value);
+        const seen = await read(page);
+        expect(seen.value, `${kind}, ${name}: form value`).toBe(value);
+        (cursors[kind] ??= []).push(seen.cursor);
       }
       await remove(page);
     }
+    expect(new Set(cursors['push button']).size, 'the push button has another cursor when disabled').toBe(2);
+    for (const kind of ['split', 'one-piece']) expect.soft(cursors[kind], `${kind}: the cursor after each step`).toEqual(cursors['push button']);
   });
 
   check('PS5b: inline styles that a page sets on the wrapper survive a repaint', async page => {
@@ -219,6 +245,20 @@ for (const mode of ['source', 'built']) {
         const expected = expectLabel(fork, 'normal', { label: text });
         await settles(page, seen => seen.canvas ? problem(unpack(seen.canvas), expected) : 'no artwork', `${name}: another ${change} is painted`);
         expect.soft(await style(), `${name} after another ${change}`).toBe(value);
+      }
+      if (name === 'width') expect.soft((await read(page)).wrapper[0], 'inline width').toBe(150);
+      await remove(page);
+    }
+    // They win over ours when the kind of face changes too, from either kind. This scheme has no disabled pop-up button.
+    const both = theme([...push, ...labelled('normal')]), reference = await pushFace(page, both, 'A', true);
+    for (const [name, value] of [['display', 'none'], ['width', '150px'], ['min-height', '40px']]) for (const first of [false, true]) {
+      await mount(page, { theme: both, texts: ['A'], disabled: first });
+      await page.evaluate(([name, value]) => window.selects.now.native.closest('.scriptoscope-select').style.setProperty(name, value), [name, value]);
+      for (const disabled of [!first, first]) {
+        await page.evaluate(disabled => { window.selects.now.native.disabled = disabled; }, disabled);
+        const label = `${name}, ${disabled ? 'pop-up to push button' : 'push to pop-up button'}`, expected = expectLabel(fork, 'normal', { label: 'A' });
+        await settles(page, seen => disabled ? pushIssue(seen, reference) : seen.canvas ? problem(unpack(seen.canvas), expected) : 'no artwork', label);
+        expect.soft(await page.evaluate(name => window.selects.now.native.closest('.scriptoscope-select').style.getPropertyValue(name), name), label).toBe(value);
       }
       await remove(page);
     }
@@ -248,35 +288,80 @@ for (const mode of ['source', 'built']) {
     }
     expectNone(results, 'push button faces');
     // One scheme can need both kinds.
-    const spec = theme([...push, ...enabledOnly]), fork = forkOf(enabledOnly), reference = await pushFace(page, spec, 'AA', true);
-    const alone = (await mount(page, { theme: theme(push), texts: ['AA'], disabled: true })).wrapper;
-    await remove(page);
+    const spec = theme([...push, ...enabledOnly]), fork = forkOf(enabledOnly), reference = await freshPush(page, 'AA', true);
     expect(popupIssue(await mount(page, { theme: spec, texts: ['AA'] }), fork, 'normal', 'AA')).toBeNull();
     await page.evaluate(() => { window.selects.now.native.disabled = true; });
-    await settles(page, seen => pushIssue(seen, reference) ?? (String(seen.wrapper) === String(alone) ? null : `wrapper ${seen.wrapper} instead of ${alone}`), 'disabled');
+    await settles(page, seen => pushIssue(seen, reference), 'disabled');
     await page.evaluate(() => { window.selects.now.native.disabled = false; });
     await settles(page, seen => popupIssue(seen, fork, 'normal', 'AA'), 'enabled again');
   });
 
-  check('PS3: artwork that fails to load fails the promotion and leaves the select alone', async page => {
-    const single = ONE_PIECE.filter(r => r.id === IDS.normal.onePiece);
-    const rows = [...normalArt.map(key => [`split, ${key}`, [...split, ...ONE_PIECE, ...push], key]), ['one-piece', [...single, ...push], `cicn:${IDS.normal.onePiece}`],
-      ['push button, as today', push, `cicn:${PUSH.get(IDS.normal.text)}`]], results = [];
-    for (const [label, resources, key] of rows) for (const guarded of [false, true]) {
-      const seen = await mount(page, { theme: theme(resources, { broken: [key] }), texts: ['A'], guarded });
-      results.push([`${label}${guarded ? ', guarded' : ''}`, !seen.error ? 'promoted' : seen.untouched ? null : 'the native select changed']);
+  check('PS3: pop-up artwork that cannot be drawn gives the push button face, on promotion and on every repaint', async page => {
+    const single = ONE_PIECE.filter(r => r.id === IDS.normal.onePiece), text = IDS.normal.text, face = {}, results = [];
+    for (const label of ['A', 'AAAA']) for (const disabled of [false, true]) face[`${label} ${disabled}`] = await freshPush(page, label, disabled);
+    const plain = await freshPush(page, 'A', false, theme(nothing));
+    const badArt = [
+      ['record of 4 bytes', record('normal', { data: new Uint8Array(4) })],
+      ['icon body of another size', [...record('normal', cinf(text, { c: 2, s: 1, mode: 5, body: 77 })), cicn(77, unique(5, 5, 9))]],
+      ['two text icons with one asset', [...split, split.find(r => r.type === 'cicn' && r.id === text)]],
+      ...normalArt.map(key => [`${key} does not load`, split, key]), ['one-piece button does not load', single, `cicn:${IDS.normal.onePiece}`],
+    ];
+    for (const [name, resources, key] of badArt) {
+      const broken = key ? [key] : [], attempt = async (label, issue, extra, failing = broken) => {
+        for (const guarded of [false, true]) { results.push([`${name}, ${label}${guarded ? ', guarded' : ''}`, issue(await mount(page, { theme: theme([...resources, ...extra], { broken: failing }), texts: ['A'], guarded }))]); await remove(page); }
+      };
+      const [direct] = await draw(page, [{ theme: theme([...resources, ...push], { broken }), options: { label: 'A' } }]);
+      expect(direct?.error, `${name}: composePopupButton rejects`).toBeTruthy();
+      await attempt('push button', seen => pushIssue(seen, face['A false']), push);
+      await attempt('no push button', seen => pushIssue(seen, plain), []);
+      await attempt('push button does not load', seen => !seen.error ? 'promoted' : seen.untouched ? null : 'the native select changed', push, [...broken, pushArt]);
+    }
+    expectNone(results, 'promotions');
+
+    // The icon body fits a pop-up button of 56 pixels. A longer label needs a wider one, which cannot be drawn.
+    const body = forkOf(ICON_BODY), bySize = [
+      ['longer option', () => window.selects.choose(1), 'AAAA', false], ['the first option', () => window.selects.choose(0), 'A', true], ['longer text', () => { window.selects.now.native.options[0].text = 'AAAA'; }, 'AAAA', false]];
+    // Only the disabled button cannot be drawn. The option changes while it shows the push button.
+    const byState = [['disabled', () => { window.selects.now.native.disabled = true; }, 'A', false, true], ['another option', () => window.selects.choose(1), 'AAAA', false, true],
+      ['enabled', () => { window.selects.now.native.disabled = false; }, 'AAAA', true], ['disabled fieldset', () => { window.selects.now.fieldset.disabled = true; }, 'AAAA', false, true], ['enabled fieldset', () => { window.selects.now.fieldset.disabled = false; }, 'AAAA', true]];
+    for (const [name, resources, fork, steps, broken = []] of [['icon body', ICON_BODY, body, bySize], ['disabled record of 4 bytes', record('disabled', { data: new Uint8Array(4) }), forkOf(split), byState],
+      ['disabled icon does not load', split, forkOf(split), byState, [`cicn:${IDS.disabled.text}`]]]) {
+      expect(popupIssue(await mount(page, { theme: theme([...resources, ...push], { broken }), texts: ['A', 'AAAA'] }), fork, 'normal', 'A'), name).toBeNull();
+      for (const [step, act, label, popup, disabled = false] of steps) {
+        await page.evaluate(act);
+        await expect.soft.poll(async () => { const seen = await read(page); return popup ? popupIssue(seen, fork, 'normal', label) : pushIssue(seen, face[`${label} ${disabled}`]); }, { message: `${name}, ${step}`, timeout: 1500 }).toBeNull();
+      }
       await remove(page);
     }
-    expectNone(results, 'rejections');
+  });
+
+  check('PS3a: a label without ink gives the push button face, and no label does not need ink', async page => {
+    const gray = wide([200, 180, 40]), face = await freshPush(page, 'AA'), rows = [
+      // [label, artwork, whether the label has ink]
+      ['text sample outside the icon', labelled('normal', { textAt: [40, 40] }), false], ['clear ink marker', markers('normal', { ink: false }), false],
+      ['ink in the color of its background', labelled('normal', { text: gray }), true], ['clear shadow marker', markers('normal', { shadow: false }), true],
+    ], results = [];
+    for (const [name, resources, ink] of rows) {
+      const fork = forkOf(resources), spec = theme([...resources, ...push]);
+      const issue = (seen, label) => label && !ink ? pushIssue(seen, face) : popupIssue(seen, fork, 'normal', label);
+      const [direct] = await draw(page, [{ theme: spec, options: { label: 'AA' } }]);
+      expect(direct && problem(direct, expectLabel(fork, 'normal', { label: 'AA' })), `${name}: composePopupButton still draws it`).toBeNull();
+      results.push([`${name}, first`, issue(await mount(page, { theme: spec, texts: ['', 'AA'], selected: 1 }), 'AA')]);
+      await remove(page);
+      results.push([`${name}, no label first`, issue(await mount(page, { theme: spec, texts: ['', 'AA'] }), '')]);
+      for (const [i, label] of [[1, 'AA'], [0, '']]) {
+        await page.evaluate(i => window.selects.choose(i), i);
+        await expect.soft.poll(async () => issue(await read(page), label), { message: `${name}, repaint with "${label}"`, timeout: 1500 }).toBeNull();
+      }
+      await remove(page);
+    }
+    expectNone(results, 'promotions');
   });
 
   check('PS7: a new theme changes the kind of face and the height of the wrapper', async page => {
     const kinds = { split, push, 'one-piece': ONE_PIECE, plain: nothing }, fresh = {};
-    for (const kind of ['push', 'plain']) {
-      fresh[kind] = { ...await pushFace(page, theme(kinds[kind]), 'AA'), wrapper: (await mount(page, { theme: theme(kinds[kind]), texts: ['A', 'AA'], selected: 1 })).wrapper };
-      await remove(page);
-    }
-    const issue = (seen, kind, text) => fresh[kind] ? pushIssue(seen, fresh[kind]) ?? (String(seen.wrapper) === String(fresh[kind].wrapper) ? null : `wrapper ${seen.wrapper} instead of ${fresh[kind].wrapper}`)
+    for (const kind of ['push', 'plain']) fresh[kind] = await freshPush(page, 'AA', false, theme(kinds[kind]));
+    const issue = (seen, kind, text) => fresh[kind] ? pushIssue(seen, fresh[kind])
       : popupIssue(seen, forkOf(kinds[kind]), 'normal', text);
     expect(fresh.plain.wrapper[1], 'the two kinds differ in height').not.toBe(24);
     expect(issue(await mount(page, { theme: theme(push), texts: ['A', 'AA'], selected: 1 }), 'push', 'AA')).toBeNull();
@@ -293,7 +378,7 @@ for (const mode of ['source', 'built']) {
 
   check('PS7: only the newest of several quick changes shows, however late the artwork arrives', async page => {
     const fork = forkOf(split), slow = () => ({ theme: theme(split, { held: normalArt }), fresh: true, texts: ['A', 'AA', 'AAA', 'AAAAA'], disabled: true });
-    const held = async act => { const request = page.waitForRequest('**/popup-held?*', { timeout: 3000 }); request.catch(() => {}); await page.evaluate(act); await request; };
+    const held = async (act, arg) => { const request = page.waitForRequest('**/popup-held?*', { timeout: 3000 }); request.catch(() => {}); await page.evaluate(act, arg); await request; };
     /** Release the artwork and list every face that shows from then on. */
     const release = () => page.evaluate(async () => {
       const { selects } = window, shown = [];
@@ -321,11 +406,20 @@ for (const mode of ['source', 'built']) {
     await settles(page, seen => popupIssue(seen, fork, 'disabled', 'AA'), 'the newest request, while older artwork loads');
     expect(await release(), 'faces after the older artwork arrives').toHaveLength(1);
     expect(popupIssue(await read(page), fork, 'disabled', 'AA')).toBeNull();
+    await remove(page);
+    // The select changes while its first face loads.
+    for (const [label, act, state] of [['option', () => window.selects.choose(2), 'normal'], ['option and state', () => { window.selects.choose(2); window.selects.now.native.disabled = true; }, 'disabled']]) {
+      await held(spec => { window.selects.first = window.selects.mount(spec); }, { ...slow(), disabled: false });
+      await page.evaluate(act);
+      await page.evaluate(async () => { window.releaseHeldImages(); await window.selects.first; });
+      await settles(page, seen => popupIssue(seen, fork, state, 'AAA'), `${label} changed during the first paint`);
+      await remove(page);
+    }
   });
 
-  check('PS7: abort and restore stop a pending face', async page => {
+  check('PS3 PS7: abort, restore and disposal stop a pending face, and no other face takes its place', async page => {
     // The push button row shows what happens today.
-    for (const [kind, resources, art] of [['pop-up button', [...split, ...push], normalArt], ['push button', push, [`cicn:${PUSH.get(IDS.normal.text)}`]]]) {
+    for (const [kind, resources, art] of [['pop-up and push button', [...split, ...push], normalArt], ['pop-up button', split, normalArt], ['push button', push, [pushArt]]]) {
       const slow = { theme: theme(resources, { held: art }), fresh: true, texts: ['A', 'AA'], guarded: true };
       const request = page.waitForRequest('**/popup-held?*', { timeout: 3000 });
       const first = page.evaluate(spec => window.selects.mount(spec), slow);
@@ -348,6 +442,22 @@ for (const mode of ['source', 'built']) {
           style: native.getAttribute('style'), value: new FormData(form).get('choice') };
       });
       expect(result, `${kind}: restored during a repaint`).toEqual({ back: true, wrapper: false, painted: false, changed: false, style: 'width: 123px; color: green', value: 'v1' });
+      await remove(page);
+
+      const gone = { wrapper: null, untouched: true, error: 'AbortError' };
+      expect.soft(await mount(page, { ...slow, disposed: true }), `${kind}: disposed before the promotion`).toEqual(gone);
+      await remove(page);
+      const load = page.waitForRequest('**/popup-held?*', { timeout: 3000 });
+      await page.evaluate(spec => { window.selects.first = window.selects.mount(spec); }, slow);
+      await load;
+      expect.soft(await page.evaluate(() => { window.selects.now.theme.dispose(); window.releaseHeldImages(); return window.selects.first; }), `${kind}: disposed while the first face loads`).toEqual(gone);
+      await remove(page);
+      const before = await mount(page, { ...slow, disabled: true });
+      await page.evaluate(async () => { const { now, choose } = window.selects; now.theme.dispose(); now.native.disabled = false; choose(1); await new Promise(resolve => setTimeout(resolve, 200)); });
+      // Today a push button repaint of a disposed theme leaves its AbortError unhandled. No other error may.
+      const { canvas, faces, wrapper } = await read(page), errors = await page.evaluate(() => window.selects.unhandled.splice(0));
+      expect.soft(errors.filter(error => !error.startsWith('AbortError')), `${kind}: unhandled rejections`).toEqual([]);
+      expect.soft({ faces, wrapper, same: canvas?.data === before.canvas.data }, `${kind}: disposed before a repaint`).toEqual({ faces: 1, wrapper: before.wrapper, same: true });
       await remove(page);
     }
   });
