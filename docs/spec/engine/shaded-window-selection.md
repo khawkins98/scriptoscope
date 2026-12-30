@@ -2,7 +2,7 @@
 
 Modern browser API policy for #711. It decides which window type `renderWindow`
 draws when a caller asks for a shaded window. It introduces no historical
-rendering rule. Version 0.12.0 does not behave this way yet.
+rendering rule. It applies from 0.13.0.
 
 ## Rule
 
@@ -10,9 +10,9 @@ rendering rule. Version 0.12.0 does not behave this way yet.
 expanded type, and `renderWindow` finds the shaded one. The result is the
 frame `WindowManager` already draws for the same request.
 
-Today only the manager does this. A direct caller that passes the flag alone
-gets the expanded type's artwork around an empty body. In most schemes that
-frame is the wrong size.
+Up to 0.12.0 only the manager did this. A direct caller that passed the flag
+alone got the expanded type's artwork around an empty body. In most schemes that
+frame was the wrong size.
 
 ## Selection
 
