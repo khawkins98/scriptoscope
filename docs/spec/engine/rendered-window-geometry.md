@@ -87,7 +87,9 @@ to compensate for an incorrect title span.
 
 This supersedes the zero-height flag exception for built-in side utilities
 only. Keep top-titled built-ins, recipe windows, popups and the CSS fallback
-on their existing policies. Retain the bounded retheme and cache rules above.
+on their existing policies until [shaded window selection](shaded-window-selection.md)
+is implemented. It then decides which type the collapse flag draws. Retain the
+bounded retheme and cache rules above.
 
 For a shaded built-in side utility the retained height still follows the
 manager's outer height bound. This applies at add, resize and retheme, with
