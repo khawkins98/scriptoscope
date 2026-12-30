@@ -181,7 +181,7 @@ change a PB/DR outcome. They apply to plain and default buttons in every state.
 | PF2 | face cicn found and the face body/border paint stage completed from same-ID cinf, cinf 0, or an opt-in declared cinf environment | PixelBuffer | `themed` with the returned dimensions |
 | PF3 | face cicn found, same-ID cinf and cinf 0 both proven NULL in the selected theme chain, and no declared cinf environment supplies the face | `null`, never a buffer | `unavailable`. Terminal step: role `face`, action `missing`, basis `source-dispatch`, usage `paint`, reason `engine:PB9:cinf:NULL`. The earlier cicn admission step keeps its owner/resource identity |
 | PF4 | selected metadata typed UNKNOWN or malformed | explicit rejection as above; not PF3 | `error` |
-| PF5 | PF3 holds for any face a consumer requests (normal or pressed) | declarative buttons, `promoteButton`, `interactiveButton`, and a themed `<select>` whose scheme has no pop-up button (`popup-button.md` PS2), show the native Platinum baseline button. The internal face-stage gate stays as a second guard | unchanged |
+| PF5 | PF3 holds for any face a consumer requests (normal or pressed) | declarative buttons, `promoteButton`, `interactiveButton` and the themed `<select>` show the native Platinum baseline button. The internal face-stage gate stays as a second guard | unchanged |
 | PF6 | every call | a non-null return implies a completed face paint stage. `themed` is never reported without one, and `unavailable` always pairs with `null`. Neither the engine nor the facade paints a procedural, grey, heuristic nine-slice or contrast-derived face to avoid PF3 (§6) | invariant |
 
 Ring outcomes do not change face availability. A DR6 ring with no cinf on a
