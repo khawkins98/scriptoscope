@@ -1,47 +1,30 @@
-// Midnight 2027 scroll bars: a sunk navy channel, navy arrow plates in a
-// gold rim with gold arrowheads, and a gold pocket watch at midnight for the
-// thumb. Re-themed from Castle's scrollbars.mjs.
+// Midnight 2027 scroll bars, at the concept's size: a lighter navy channel,
+// flat navy arrow plates with gold arrowheads, and the concept's pocket watch
+// for the thumb (sprites/watch.png).
 //
-// The engine rules are the ones Kingfisher's parts/scrollbars.mjs documents
-// (docs/spec/engine/scrollbar.md): one TRACK cicn per tier holds both arrows
-// and a 3px track source whose middle is stretched, so the track may only vary
-// ACROSS the bar; every image is opaque; the pressed track's middle equals
-// the normal one; thumbs are copied 1:1 and must be opaque with the track
-// painted into their sides.
+// Slicing rules and resource ids: addScrollbars (tools/theme-author/control-families.js).
+// The track may only vary ACROSS the bar.
 //
-// All whole pixels. Light from the upper left: the channel's near wall is in
-// shade and its far lip lit; plates and the watch case are lit on their
+// All whole pixels. Light from the upper left: plates are lit on their
 // top/left.
-import { Raster, encodeCicn } from '../../../tools/theme-author/index.js';
-import { clockFace } from './art.mjs';
-import { C } from './palette.mjs';
+import { Raster, barRaster, scrollTracks, addScrollbars } from '../../../tools/theme-author/index.js';
+import { place } from './art.mjs';
 
 const SB = {
   line: '#000022',      // hairline facing the content, the arrow dividers, outlines
-  groove: '#000022',    // the channel's shaded near wall
-  track: '#000033',     // channel floor
-  far: '#003366',       // lit far lip
-  plate: '#003366', plateHi: '#ffcc33', plateLo: '#cc9933',
-  pressedPlate: '#ffcc33', pressedHi: '#ffffcc', pressedLo: '#996600',
-  ink: '#ffcc33', inkOff: '#336699', inkPressed: '#000033',
-  // The watch: gold case (lit, foil, shade, bronze rim), white face, navy hands.
-  case: '#ffcc33', caseHi: '#ffffcc', caseLo: '#cc9933', rim: '#996600',
-  face: '#ffffff', tick: '#6699cc', hand: '#000033',
+  groove: '#000033',    // the channel's shaded near wall
+  track: '#181a50',     // channel floor
+  far: '#000033',       // the wall by the frame
+  plate: '#000033', plateHi: '#333366', plateLo: '#000022',
+  pressedPlate: '#ffcc66', pressedHi: '#ffffcc', pressedLo: '#996600',
+  ink: '#ffcc33', inkOff: '#666699', inkPressed: '#000033',
+  // The small watch, too small for the sprite: gold case, white face, navy hand.
+  case: '#ffcc66', caseHi: '#ffffcc', caseLo: '#cc9933', rim: '#996633',
+  face: '#ffffee', hand: '#000033',
   pressedCase: '#cc9933', pressedCaseHi: '#ffcc33', pressedFace: '#ffffcc',
-  ghost: '#ffcc33', ghostFill: '#003366',
+  ghost: '#ffcc66', ghostFill: '#333366',
   inactive: { line: '#333366', groove: '#666699', track: '#666699', far: '#9999cc' },
 };
-
-/** A raster addressed as (u across the bar, v along it). */
-function barRaster(horizontal, cross, along) {
-  const r = horizontal ? new Raster(along, cross) : new Raster(cross, along);
-  const box = (u, v, w, h) => (horizontal ? [v, u, h, w] : [u, v, w, h]);
-  return {
-    r,
-    fill: (u, v, w, h, c) => r.fillRect(...box(u, v, w, h), c),
-    dot: (u, v, c) => (horizontal ? r.set(v, u, c) : r.set(u, v, c)),
-  };
-}
 
 function paintTrack(b, cross, along, look = SB) {
   b.fill(0, 0, cross, along, look.track);
@@ -52,7 +35,7 @@ function paintTrack(b, cross, along, look = SB) {
 
 /** Arrowheads pointing to the low end (up / left); flipped along v for the high end. */
 const HEAD = {
-  big: ['......#......', '.....###.....', '....#####....', '...#######...', '..#########..', '.###########.', '#############'],
+  big: ['...#...', '..###..', '.#####.', '#######'],
   small: ['..#..', '.###.', '#####'],
 };
 
@@ -79,47 +62,20 @@ function paintArrow(b, t, v0, d, end, cap, dir, look) {
   });
 }
 
-function trackImage(horizontal, t, look, double) {
-  const d = t - 1, cells = double ? 2 : 1, mid = 3;
-  const along = 2 * cells * d + mid;
-  const b = barRaster(horizontal, t, along);
-  paintTrack(b, t, along);
-  const dirs = double ? [-1, 1] : [-1];
-  dirs.forEach((dir, i) => paintArrow(b, t, i * d, d, 'low', false, dir, look));
-  const highDirs = double ? [-1, 1] : [1];
-  highDirs.forEach((dir, i) => paintArrow(b, t, along - (cells - i) * d, d, 'high', i === cells - 1, dir, look));
-  return b.r;
-}
-
-function inactiveImage(horizontal, t) {
-  const along = 2 * (t - 1) + 3;
-  const b = barRaster(horizontal, t, along);
-  paintTrack(b, t, along, SB.inactive);
-  b.fill(0, along - 1, t, 1, SB.inactive.line);
-  return b.r;
-}
+/** The whole watch stands on the vertical bar; the horizontal bar is only tall enough for its face. */
+const WATCH = { vertical: { crop: [0, 0, 15, 20], along: 22 }, horizontal: { crop: [0, 5, 15, 15], along: 17 } };
 
 /**
- * The pocket watch: a gold case with flat ends along the bar and a round
- * white face at midnight (ticks at 12, 3, 6 and 9, both hands on 12). Opaque,
- * with the track painted under it. The face is drawn upright in screen space
- * so it reads the same on both bars. Ghost (drag outline): the case only.
+ * The pocket watch. Opaque, with the track painted under it, and upright in
+ * screen space on both bars. Ghost (drag outline): the case only.
  */
 function thumbImage(horizontal, t, pressed, ghost = false) {
   const small = t <= 11;
-  const along = small ? 16 : 31;
+  const { crop, along: full } = WATCH[horizontal ? 'horizontal' : 'vertical'];
+  const along = small ? 16 : full;
   const b = barRaster(horizontal, t, along);
   paintTrack(b, t, along);
-  if (!small && !ghost) {
-    const size = 21, x = Math.floor((b.r.width - size) / 2), y = Math.floor((b.r.height - size) / 2);
-    const p = { ...C.active, face: pressed ? SB.pressedFace : SB.face, gold: pressed ? SB.pressedCase : SB.case };
-    clockFace(b.r, x, y, size, p);
-    if (y >= 4) {
-      const cx = x + (size - 1) / 2;
-      b.r.strokeRect(cx - 2, y - 4, 5, 4, SB.case).hline(cx - 1, y - 1, 3, SB.rim);
-    }
-    return b.r;
-  }
+  if (!small && !ghost) return place(b.r, 'watch', 1, 1 - (horizontal ? 1 : 0), pressed ? 'pressed' : 'active', crop);
   const u0 = 2, u1 = t - 1;                     // the case's span [u0, u1), clear of the hairline
   const v0 = 1, v1 = along - 1;                 // [v0, v1)
   const span = (v) => {
@@ -144,19 +100,12 @@ function thumbImage(horizontal, t, pressed, ghost = false) {
   // The face, in screen coordinates: a disc centred on the case.
   const r = b.r, W = r.width, H = r.height;
   const cx = horizontal ? (W - 1) / 2 : (u0 + u1 - 1) / 2, cy = horizontal ? (u0 + u1 - 1) / 2 : (H - 1) / 2;
-  const R = small ? 3.6 : 5.2;
+  const R = 3.6;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const d = Math.hypot(x - cx, y - cy);
     if (d <= R) r.set(x, y, d > R - 1 ? SB.rim : pressed ? SB.pressedFace : SB.face);
   }
-  const ix = Math.round(cx), iy = Math.round(cy), k = Math.floor(R) - 1;
-  if (!small) {
-    for (const [dx, dy] of [[k, 0], [-k, 0], [0, k]]) r.set(ix + dx, iy + dy, SB.tick);
-    r.vline(ix, iy - k, k + 1, SB.hand);            // both hands on 12
-    r.set(ix + 1, iy - 1, SB.hand);                  // the hour hand is the thicker one
-  } else {
-    r.vline(ix, iy - k, k + 1, SB.hand);
-  }
+  r.vline(Math.round(cx), Math.round(cy) - 2, 3, SB.hand); // the hands, on 12
   return r;
 }
 
@@ -186,29 +135,7 @@ function littleArrows(look, part = 'both') {
 }
 
 export function build(add) {
-  const orient = [['Horizontal', true, -8288], ['Vertical', false, -8280]];
-  for (const [label, horizontal, base] of orient) {
-    for (const [size, t, off, dbl] of [['', 24, 0, 4], ['Small ', 11, 18, 22]]) {
-      add('cicn', base + off, encodeCicn(inactiveImage(horizontal, t)), `Inactive ${size}${label} Scroll Bar`);
-      for (const [tier, look, what] of [[1, 'off', 'Nothing To Scroll'], [2, 'normal', ''], [3, 'pressed', 'Pressed']]) {
-        const name = (pre) => `${what ? `${what} ` : ''}${size}${pre}${label} Scroll Bar`;
-        add('cicn', base + off + tier, encodeCicn(trackImage(horizontal, t, look, false)), name(''));
-        add('cicn', base + dbl + tier, encodeCicn(trackImage(horizontal, t, look, true)), name('Double-Headed '));
-      }
-    }
-  }
-  for (const [id, horizontal, pressed] of [[-10208, false, false], [-10207, false, true], [-10206, true, false], [-10205, true, true]]) {
-    const label = `${pressed ? 'Pressed ' : ''}${horizontal ? 'Horizontal' : 'Vertical'} Thumb`;
-    add('cicn', id, encodeCicn(thumbImage(horizontal, 24, pressed)), label);
-    add('cicn', id + 1956, encodeCicn(thumbImage(horizontal, 11, pressed)), `Small ${label}`);
-  }
-  for (const [id, horizontal] of [[-8272, false], [-8271, true]]) {
-    const label = `${horizontal ? 'Horizontal' : 'Vertical'} Ghost Thumb`;
-    add('cicn', id, encodeCicn(thumbImage(horizontal, 24, false, true)), label);
-    add('cicn', id + 18, encodeCicn(thumbImage(horizontal, 11, false, true)), `Small ${label}`);
-  }
-  add('cicn', -10048, encodeCicn(littleArrows('inactive')), 'Inactive Little Arrows');
-  add('cicn', -10047, encodeCicn(littleArrows('normal')), 'Little Arrows');
-  add('cicn', -10046, encodeCicn(littleArrows('pressed', 'up')), 'Pressed Up Little Arrow');
-  add('cicn', -10045, encodeCicn(littleArrows('pressed', 'down')), 'Pressed Down Little Arrow');
+  addScrollbars(add, {
+    tracks: scrollTracks({ paintTrack, paintArrow, inactive: SB.inactive }), thumb: thumbImage, littleArrows,
+  });
 }

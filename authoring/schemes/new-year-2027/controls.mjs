@@ -1,6 +1,6 @@
 // Midnight 2027 push buttons (navy faces in gold foil), the default-button
 // ring (a gold band), and checkboxes / radio buttons (navy boxes and discs
-// with gold rims). Re-themed from Castle's controls.mjs.
+// with gold rims).
 //
 // Push faces (docs/authoring-a-scheme.md §6.1): the engine copies the four
 // cornerSize corners 1:1, stretches the sideThickness bands, and fills the
@@ -9,7 +9,7 @@
 // hard-edged: corners are a 1-2 pixel stair, not a blended arc.
 //
 // Pressed inverts (visual design §2.6): a gold face with a navy label.
-import { Raster, encodeCicn, encodeCinf } from '../../../tools/theme-author/index.js';
+import { Raster, addPushButtons, addCheckables } from '../../../tools/theme-author/index.js';
 import { C } from './palette.mjs';
 
 const B = C.button;
@@ -29,11 +29,6 @@ function pushFace(look) {
   return r;
 }
 
-const pushCinf = () => encodeCinf({
-  cornerSize: BTN.corner, sideThickness: BTN.side, tileSides: 0, patternAnchor: 0, bgPatternId: 0,
-  bgPixel: { x: 10, y: 10 }, textPixel: { x: BTN.size - 1, y: 0 }, embossPixel: { x: 0, y: 0 },
-});
-
 // Default ring: drawn 4px outside the face, after it; corners copied 1:1, so
 // everything inside the band must be transparent. A bronze edge, a 2px gold
 // band, a 1px bronze under-edge against the button. Stepped like the face.
@@ -45,10 +40,6 @@ function ringFace(gold, lo, edge) {
     .fillRoundRect(3, 3, S - 6, S - 6, 3.5, lo)
     .fillRoundRect(4, 4, S - 8, S - 8, 2.5, null);
 }
-const ringCinf = () => encodeCinf({
-  cornerSize: 9, sideThickness: 4, tileSides: 0, patternAnchor: 0, bgPatternId: 0,
-  bgPixel: { x: 14, y: 14 }, textPixel: { x: 14, y: 14 }, embossPixel: { x: 0, y: 0 },
-});
 
 // Checkboxes and radios: id = -9504 + 12·kind + 3·value + tier.
 // 13×13: a dark edge, a 1px gold rim, a navy face; checked is a bold gold
@@ -93,24 +84,19 @@ function checkable(kind, value, tier) {
   return r.sprite(3, 3, TICK, { '#': ink });
 }
 
-export function build(add) {
-  const faces = [
-    [-10240, 'Inactive Push Button', { face: B.disabledFace, lit: B.disabledLit, rimHi: B.disabledRim, rimLo: B.disabledRim, edge: B.disabledEdge, text: B.disabledText }],
-    [-10239, 'Push Button', { face: B.face, lit: B.lit, rimHi: B.rim, rimLo: B.rimLo, edge: B.edge, text: B.text }],
-    [-10238, 'Pressed Push Button', { face: B.pressedFace, lit: B.pressedLit, rimHi: B.pressedRim, rimLo: B.pressedRim, edge: B.edge, text: B.pressedText }],
-  ];
-  for (const [id, name, look] of faces) {
-    add('cicn', id, encodeCicn(pushFace(look)), name);
-    add('cinf', id, pushCinf(), name);
-  }
-  const R = C.ring;
-  add('cicn', -10232, encodeCicn(ringFace(R.inactive, R.inactiveLo, R.inactiveEdge)), 'Inactive Default Ring');
-  add('cinf', -10232, ringCinf(), 'Inactive Default Ring');
-  add('cicn', -10231, encodeCicn(ringFace(R.gold, R.lo, R.edge)), 'Default Ring');
-  add('cinf', -10231, ringCinf(), 'Default Ring');
+const PUSH = {
+  inactive: { face: B.disabledFace, lit: B.disabledLit, rimHi: B.disabledRim, rimLo: B.disabledRim, edge: B.disabledEdge, text: B.disabledText },
+  normal: { face: B.face, lit: B.lit, rimHi: B.rim, rimLo: B.rimLo, edge: B.edge, text: B.text },
+  pressed: { face: B.pressedFace, lit: B.pressedLit, rimHi: B.pressedRim, rimLo: B.pressedRim, edge: B.edge, text: B.pressedText },
+};
+const R = C.ring;
 
-  const kinds = ['Checkbox', 'Radio Button'], values = ['Off', 'On', 'Mixed'], tiers = ['Disabled', 'Normal', 'Pressed'];
-  for (let kind = 0; kind < 2; kind++) for (let value = 0; value < 3; value++) for (let tier = 0; tier < 3; tier++) {
-    add('cicn', -9504 + 12 * kind + 3 * value + tier, encodeCicn(checkable(kind, value, tier)), `${tiers[tier]} ${values[value]} ${kinds[kind]}`);
-  }
+export function build(add) {
+  addPushButtons(add, {
+    face: (tier) => pushFace(PUSH[tier]),
+    faceCinf: () => ({ cornerSize: BTN.corner, sideThickness: BTN.side, bgPixel: { x: 10, y: 10 }, textPixel: { x: BTN.size - 1, y: 0 } }),
+    ring: (tier) => (tier === 'normal' ? ringFace(R.gold, R.lo, R.edge) : ringFace(R.inactive, R.inactiveLo, R.inactiveEdge)),
+    ringCinf: { cornerSize: 9, sideThickness: 4, bgPixel: { x: 14, y: 14 }, textPixel: { x: 14, y: 14 } },
+  });
+  addCheckables(add, checkable);
 }
