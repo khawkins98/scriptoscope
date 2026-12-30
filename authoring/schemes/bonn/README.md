@@ -22,3 +22,18 @@ npm run capture:authoring -- authoring/schemes/bonn
 This is an original, unofficial scheme with no connection to the City of Bonn
 or the institutions depicted. Its shield is a stylised emblem inspired by the
 city's arms. The buildings are concept-derived pixel art, not traced photographs.
+
+## About this theme
+
+- **Made for Scriptoscope in 2026.** It is new work, not a conversion of an existing
+  Kaleidoscope scheme.
+- **Kaleidoscope-compatible.** `scheme.rsrc` is a real scheme file. It has been opened
+  in Kaleidoscope 2.3.1 on an emulated System 7.5.5; the [native checks](classic/README.md)
+  say what was tested. Scriptoscope is not affiliated with Kaleidoscope or its authors.
+- **How it was made.** An AI image model generated the [concept](concept/brief.md) from
+  the prompt saved beside it. The landmarks, cherry bough and bridge are that image's
+  own pixels; everything else, including Beethoven, is drawn in code. See [the sprites](sprites/README.md).
+  The code was written with AI coding agents and reviewed against the concept, in a
+  browser and in Kaleidoscope.
+- **Free to use.** Use it, share it or change it, at no cost, under the repository's
+  [MIT license](../../../LICENSE).

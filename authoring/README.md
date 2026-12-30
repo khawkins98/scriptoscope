@@ -32,6 +32,10 @@ crash [real Kaleidoscope](../docs/authoring-a-scheme.md#48-test-in-real-kaleidos
 or VM proof. Update identity and credits, regenerate previews and validate your
 own final bytes.
 
+End each scheme's README with an "About this theme" section, as
+[Castle's](schemes/castle/README.md#about-this-theme) does: who it was made for, whether it
+was tested in Kaleidoscope, how the art was made (including any AI tools) and its license.
+
 Use the [reference scheme folder](./schemes/scriptoscope/README.md) to locate its frame and control art.
 Resource ids and slicing come from the [shared builders](../docs/authoring-a-scheme.md#64-shared-control-family-builders). `preview-layouts/` holds HTML fragments for `?layout=`, including the
 narrow/wide stress layout.
@@ -40,6 +44,8 @@ narrow/wide stress layout.
 
 These schemes build on the same toolkit and native reference. Each includes
 source art, a concept brief, browser previews and exact-build native observations.
+They are original, Kaleidoscope-compatible and free to use under the
+[MIT license](../LICENSE).
 
 | Scheme | Useful example |
 |---|---|

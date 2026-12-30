@@ -7,7 +7,7 @@
   "origin": {
     "kind": "first-party-authored",
     "originalFormat": "rsrc",
-    "originalLicense": "Same license as the Scriptoscope repository. An original design; no artwork from any game, film or shipping operating system.",
+    "originalLicense": "MIT, the same license as the Scriptoscope repository. Free to use, share and change. An original design; no artwork from any game, film or shipping operating system.",
     "sourceUrl": "https://github.com/khawkins98/scriptoscope/tree/main/authoring/schemes/castle"
   }
 }
