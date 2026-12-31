@@ -7,6 +7,16 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-31
+
+This release lets a page draw a scheme's menus and pop-up buttons.
+
+Check two things when you upgrade from 0.12.0. The details are under “Changed”
+below.
+
+- Themed `<select>` elements look different and no longer stretch to a set width.
+- `renderWindow` with `collapsed: true` can return a frame of a different size.
+
 ### Added
 
 - Experimental: `readMenuAppearance(theme)` returns a scheme’s menu bar,
@@ -64,7 +74,15 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
   even if the scheme has another shaded type with a similar name (#711).
 - The package can now open StuffIt archives in Node, for example with
   `loadOwnedKaleidoscopeScheme`. Before, it failed with `t is not a function`.
-  Drawing text still needs a browser.
+  Drawing text still needs a browser (#717).
+
+Runtime size versus v0.12.0 (`npm run loc:src -- HEAD --base v0.12.0`)
+
+| src/ lines (non-test .ts) | v0.12.0 | 0.13.0 | delta |
+|---|---:|---:|---:|
+| logic (all src except engine tables) | 18329 | 18813 | +484 |
+| engine tables (cited data) | 2386 | 2445 | +59 |
+| total | 20715 | 21258 | +543 |
 
 ## [0.12.0] — 2026-12-28
 
@@ -1805,7 +1823,9 @@ consumers can `npm install scriptoscope` and start integrating.
   (`loadTheme()`, `renderWindow()`, `WindowManager`) is also stable but may grow.
 - 0.0.x cadence intentional — see `LEARNINGS.md` for the prototype-mode commit-cadence rule.
 
-[Unreleased]: https://github.com/khawkins98/scriptoscope/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/khawkins98/scriptoscope/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/khawkins98/scriptoscope/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/khawkins98/scriptoscope/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/khawkins98/scriptoscope/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/khawkins98/scriptoscope/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/khawkins98/scriptoscope/compare/v0.8.0...v0.9.0
