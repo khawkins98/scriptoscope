@@ -85,8 +85,9 @@ jobs:
             exit 1
           fi
 
-  # Chromium DPR 1 and 2, Firefox and WebKit, every spec, 3 shards each, plus the
-  # coverage parity job (#583).
+  # Chromium DPR 1 and 2, Firefox and WebKit, split as listed in extended-jobs.mjs,
+  # plus the coverage parity job (#583). Every run gates HPT36's timing in WebKit;
+  # the weekly run adds Chromium and Firefox, which only report it (DECISIONS #19).
   extended:
     name: Extended
     needs: [scope]
@@ -95,15 +96,17 @@ jobs:
     uses: ./.github/workflows/rendering-extended.yml
     with:
       browsers: all
+      report_only_timing: ${{ github.event_name == 'schedule' }}
 
   # Firefox/WebKit interaction contracts (#598, DECISIONS #14): the specs where
   # engines genuinely differ on pointer capture, sub-pixel pointer coordinates and
   # focus, listed in tests/rendering-options/interaction-specs.mjs. The extended
-  # matrix above already runs every spec, in source and built modes, in firefox-dpr1
+  # matrix above already runs these specs, in source and built modes, in firefox-dpr1
   # and webkit-dpr1, so this job runs no browser. It reads those engines' extended
   # shard reports and requires that every listed spec file listed and ran at least
-  # one test in each engine, so a renamed or emptied spec fails rather than passing
-  # as "nothing listed, nothing ran". A separate interaction run used to repeat the
+  # one test in each engine (Firefox runs the HPT36 timing trials only weekly), so
+  # a renamed or emptied spec fails rather than passing as "nothing listed,
+  # nothing ran". A separate interaction run used to repeat the
   # same specs in both engines (about 25 minutes of WebKit per release run).
   interaction-coverage:
     name: Interaction contract coverage (firefox, webkit)
@@ -127,16 +130,23 @@ jobs:
           path: test-results/extended-reports
       - name: Interaction specs ran in Firefox and WebKit
         shell: bash
+        env:
+          # The same choice as the extended job above.
+          SCRIPTOSCOPE_RENDERING_REPORT_ONLY: ${{ github.event_name == 'schedule' && '1' || '' }}
         run: |
           set -euo pipefail
           mkdir -p test-results
-          SCRIPTOSCOPE_RENDERING_PROFILE=extended SCRIPTOSCOPE_RENDERING_BROWSERS=firefox,webkit \
-            npx playwright test --config tests/rendering-options/playwright.config.mjs --list --reporter=json > test-results/interaction-list.json
-          files="$(node --input-type=module -e "import { INTERACTION_SPECS } from './tests/rendering-options/interaction-specs.mjs'; console.log(INTERACTION_SPECS.join(','))")"
-          mapfile -t reports < <(find test-results/extended-reports -path '*extended-shard-report-firefox-dpr1-*' -name report.json -o -path '*extended-shard-report-webkit-dpr1-*' -name report.json | sort)
-          # 2 engines × EXTENDED_SHARDS (3, rendering-extended.yml).
-          node tests/rendering-options/shards.mjs parity --list test-results/interaction-list.json --expect-reports 6 \
-            --require-projects firefox-dpr1,webkit-dpr1 --require-files "$files" "${reports[@]}"
+          failed=0
+          for engine in firefox webkit; do
+            SCRIPTOSCOPE_RENDERING_PROFILE=extended SCRIPTOSCOPE_RENDERING_BROWSERS="$engine" \
+              npx playwright test --config tests/rendering-options/playwright.config.mjs --list --reporter=json > "test-results/interaction-list-$engine.json"
+            files="$(node --input-type=module -e "import { requiredInteractionSpecs } from './tests/rendering-options/interaction-specs.mjs'; console.log(requiredInteractionSpecs('$engine').join(','))")"
+            expected="$(node tests/rendering-options/extended-jobs.mjs count "$engine-dpr1")"
+            mapfile -t reports < <(find test-results/extended-reports -path "*extended-shard-report-$engine-dpr1-*" -name report.json | sort)
+            node tests/rendering-options/shards.mjs parity --list "test-results/interaction-list-$engine.json" --expect-reports "$expected" --expect-jobs "$engine" \
+              --require-projects "$engine-dpr1" --require-files "$files" "${reports[@]}" || failed=1
+          done
+          exit "$failed"
 
   goldens:
     name: Pinned-container golden verify

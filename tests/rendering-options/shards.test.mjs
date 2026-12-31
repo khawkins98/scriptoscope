@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { extendedJobs } from './extended-jobs.mjs';
 import { compareParity, mergeEvidence, mergeExecutions } from './shards.mjs';
 
 const execution = (assertions, extra = {}) => ({ schemaVersion: 1, evidence: 'observed-assertion-execution', executionCommit: 'abc', workingTreeDirty: false,
@@ -54,4 +57,27 @@ test('a subset suite requires every listed project and spec file to list and run
   assert.match(compareParity(list, [ran], { requireFiles: ['a.spec.mjs', 'c.spec.mjs'] }).errors.join('\n'), /required spec lists no tests: firefox-dpr1 c\.spec\.mjs/);
   assert.match(compareParity(list, [ran], { requireProjects: ['firefox-dpr1', 'webkit-dpr1'], requireFiles: ['a.spec.mjs'] }).errors.join('\n'), /required project not listed: webkit-dpr1/);
   assert.match(compareParity(list, [{ suites: [at('firefox-dpr1', 'a.spec.mjs', 't', true)] }], { requireFiles: ['b.spec.mjs'] }).errors.join('\n'), /required spec ran no tests: firefox-dpr1 b\.spec\.mjs/);
+});
+
+test('parity names empty, incomplete and missing reports before the missing tests', () => {
+  const root = mkdtempSync(join(tmpdir(), 'shards-'));
+  const write = (name, value) => { const path = join(root, name, 'report.json'); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, JSON.stringify(value)); return path; };
+  const jobs = extendedJobs('webkit').map(job => `extended-shard-report-${job.project}-${job.part}-${job.shard}`);
+  const titles = jobs.map((_, i) => `t${i}`), list = write('list', report(...titles.map(title => [title, false])));
+  const parity = (...reports) => spawnSync(process.execPath, [fileURLToPath(new URL('./shards.mjs', import.meta.url)), 'parity', '--list', list, '--expect-jobs', 'webkit', ...reports], { encoding: 'utf8' });
+  const good = jobs.map((job, i) => write(job, report([titles[i], true])));
+
+  const passed = parity(...good);
+  assert.equal(passed.status, 0, passed.stderr);
+  assert.equal(passed.stderr, '');
+
+  const missing = parity(...good.slice(0, -1));
+  assert.equal(missing.status, 1);
+  assert.deepEqual(missing.stderr.trim().split('\n').map(line => line.replace(/ › .*/, '')), [`shards: ${jobs.at(-1)}: no report`, 'shards: listed but not run: chromium-dpr1']);
+
+  write(jobs[0], { suites: [] }); // as uploaded after a failed launch preflight
+  write(jobs[1], report([titles[1], true], [titles[0], false]));
+  const broken = parity(...good);
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, new RegExp(`^shards: ${jobs[0]}: the report has no tests.*\\nshards: ${jobs[1]}: 1 of 2 tests did not run\\nshards: listed but not run: .*t0\\n$`));
 });

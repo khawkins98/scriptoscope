@@ -24,7 +24,10 @@ npm run test:rendering:extended
 
 `SCRIPTOSCOPE_RENDERING_BROWSERS=chromium` narrows local extended runs. The
 **Extended rendering matrix** workflow accepts `browsers=all` (default), `chromium`,
-`firefox` or `webkit` for diagnostic reruns. Global setup launches each configured
+`firefox` or `webkit` for diagnostic reruns. Extended runs measure HPT36 timing
+only in WebKit, which gates it. `SCRIPTOSCOPE_RENDERING_REPORT_ONLY=1` locally, or
+the workflow's `report_only_timing` input, adds the Chromium and Firefox numbers.
+Global setup launches each configured
 engine before tests; a broken browser environment fails rather than dropping it.
 The extended container uses UID 1001 so Firefox can use the Actions-mounted home.
 
@@ -83,17 +86,35 @@ once with no extras, merges observations and assertion executions under one comm
 and runs `test:requirements -- --check-issues --require-execution`. Missing,
 stale or failed registered source/built assertions do not count as execution.
 
-Extended CI shards each project three ways with the same parity check. Sharding
-changes execution scheduling, not the required denominator. Check durations before
-changing shard layout; a file's shared-worker tests form one shard group. WebKit's
-Mesa shader cache is a timing optimization keyed to the image digest, not a pixel
+[`extended-jobs.mjs`](./extended-jobs.mjs) is the one list of extended jobs. The
+workflow, the parity check and the release gate's report count all follow it.
+Sharding changes execution scheduling, not the required denominator.
+
+Playwright puts neighbouring tests in the same shard and balances test counts, not
+minutes. A file's tests stay together unless the file runs in parallel mode, and
+even then its tests stay next to each other. So the slow `chromium-dpr1` corpus
+matrix needs its own jobs. Measure before changing the layout: `--list --shard=i/n`
+shows which tests a shard gets, and the shard JSON reports hold their durations. In
+run 52855801155 the longest extended job took 23 minutes, against 42 before. Slow
+runners and the weekly run may take up to about 28. Playwright 1.64 has no
+documented way to weight shards. Each job runs one worker, because timing trials
+and pointer tests share the machine. More workers would need their own experiment.
+
+Five browser crashes in a row stop a run early
+([`crash-stop-reporter.mjs`](./crash-stop-reporter.mjs)). The job fails with
+"Browser keeps crashing" and still uploads its evidence. The parity check then
+fails too, and first names each job whose report is missing, empty or incomplete.
+Assertion failures and timeouts never stop a run.
+
+WebKit's Mesa shader cache is a timing optimization keyed to the image digest, not a pixel
 baseline or reason to relax coverage.
 
 ## What the PR tier leaves to the release tier
 
 [`pr-tier.mjs`](./pr-tier.mjs) is authoritative for bounded-profile exclusions.
 Most built-mode twins and WebKit-gated HPT36 timing trials run only in the
-extended tier. Specs registering fidelity assertions retain required modes;
+extended tier. Chromium and Firefox only report HPT36, so they run it in the weekly
+release gate and not in other extended runs (DECISIONS #19). Specs registering fidelity assertions retain required modes;
 `BUILT_SMOKE_SPECS` and the all-theme matrix retain production coverage. HP20's
 functional region-path check still runs on PRs. A renamed or missing registered
 spec fails configuration rather than silently shrinking coverage.
@@ -118,7 +139,8 @@ different commit.
 list shared by configuration and CI. Release **Interaction contract coverage
 (firefox, webkit)** validates extended shard reports: every listed test ran once,
 and every interaction file listed and executed at least one test in both
-`firefox-dpr1` and `webkit-dpr1`, with source/built coverage. Renamed/empty specs
+`firefox-dpr1` and `webkit-dpr1`, with source/built coverage. Firefox needs the
+report-only HPT36 file only in the weekly run. Renamed/empty specs
 fail. The extended timeout is 180 seconds per test versus bounded 90 seconds.
 
 For focused local diagnosis, `npm run test:rendering:interaction` builds the

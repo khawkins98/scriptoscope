@@ -7,6 +7,10 @@ on:
         type: choice
         default: all
         options: [all, chromium, firefox, webkit]
+      report_only_timing:
+        description: Also run the HPT36 timing trials in Chromium and Firefox, where they only report numbers
+        type: boolean
+        default: false
   # The release tier (release-gate.yml) calls this matrix rather than copying it.
   workflow_call:
     inputs:
@@ -14,6 +18,10 @@ on:
         description: Browser coverage (all, chromium, firefox or webkit)
         type: string
         default: all
+      report_only_timing:
+        description: Also run the HPT36 timing trials where they only report numbers
+        type: boolean
+        default: false
 # Deliberately explicit: the bounded Chromium suite runs on every code PR in CI.
 # When called, github.workflow is the caller's name, so a manual run of this
 # file and a release-gate run on the same ref never cancel each other.
@@ -22,35 +30,52 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
-# Sharded since #576: serially the four projects (3876 tests) ran far past the
-# former 40-minute limit. Each project is split into EXTENDED_SHARDS jobs by
-# Playwright's test-count sharding, which keeps a file's tests that share a
-# worker in one shard. The chromium-dpr1 extended matrix.spec.mjs (18 themes,
-# about 40 min in total) was one such group, so the shard holding it took about
-# 53 min in run 41182899675, hence the 90-minute per-job limit. Since #653 the
-# matrix runs in parallel describe mode, so its per-theme tests spread across
-# shards; the limit is kept until runs show the new balance. The parity job
-# proves that the union of the shards ran exactly the unsharded inventory for
-# the selected browsers.
+# Split into jobs since #576: one job per entry in extended-jobs.mjs, which also
+# explains the balance. The longest took 23 minutes in run 52855801155 (42 before).
+# Slow runners and the weekly run may take up to about 28. The limit leaves room
+# for that and still ends a hung job. The parity job proves that the jobs
+# together ran exactly the unsharded inventory for the selected browsers.
 env:
-  EXTENDED_SHARDS: 3
   SCRIPTOSCOPE_RENDERING_BROWSERS: ${{ inputs.browsers == 'all' && 'chromium,firefox,webkit' || inputs.browsers }}
+  # Read by every job, so the parity inventory matches what the shards ran.
+  SCRIPTOSCOPE_RENDERING_REPORT_ONLY: ${{ inputs.report_only_timing && '1' || '' }}
 jobs:
+  plan:
+    name: Extended job list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.jobs.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      # Node built-ins only, so there is nothing to install or cache.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: jobs
+        shell: bash
+        env:
+          BROWSERS: ${{ inputs.browsers }}
+        run: |
+          set -euo pipefail
+          matrix="$(node tests/rendering-options/extended-jobs.mjs matrix "$BROWSERS")"
+          echo "$matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   rendering:
-    name: Extended ${{ matrix.project }} (shard ${{ matrix.shard }}/3)
+    name: Extended ${{ matrix.project }} (${{ matrix.part }} ${{ matrix.shard }}/${{ matrix.of }})
+    needs: [plan]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
       # Match the Actions-mounted home owner, as in Playwright's CI example.
       # Firefox refuses a root process with a non-root-owned home directory.
       options: --ipc=host --user 1001
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        project: ${{ fromJSON(inputs.browsers == 'all' && '["chromium-dpr1","chromium-dpr2","firefox-dpr1","webkit-dpr1"]' || inputs.browsers == 'chromium' && '["chromium-dpr1","chromium-dpr2"]' || format('["{0}-dpr1"]', inputs.browsers)) }}
-        # Keep in step with EXTENDED_SHARDS above.
-        shard: [1, 2, 3]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,31 +92,34 @@ jobs:
       # each new theme, stalled (LEARNINGS 2026-11-05). Carry the cache across runs.
       # It changes timing only, never pixels. The key names the image digest so a
       # new image (new Mesa) starts clean; each run saves under a fresh key and
-      # restores the newest one for its project and shard.
+      # restores the newest one for its project, part and shard.
       - name: Mesa shader cache (WebKit)
         if: startsWith(matrix.project, 'webkit')
         uses: actions/cache@v6
         with:
           path: ~/.cache/mesa_shader_cache*
-          key: mesa-shaders-06a9939e-${{ matrix.project }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: mesa-shaders-06a9939e-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            mesa-shaders-06a9939e-${{ matrix.project }}-${{ matrix.shard }}-
+            mesa-shaders-06a9939e-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}-
             mesa-shaders-06a9939e-${{ matrix.project }}-
       # Global setup still launches every selected browser before the slice runs.
-      - run: |
+      # A browser that keeps crashing ends the run early (crash-stop-reporter.mjs).
+      - env:
+          SCRIPTOSCOPE_RENDERING_PART: ${{ matrix.part }}
+        run: |
           export SCRIPTOSCOPE_RENDERING_JSON_REPORT="$GITHUB_WORKSPACE/test-results/rendering-shard-report/report.json"
-          npm run test:rendering:extended -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ env.EXTENDED_SHARDS }}
+          npm run test:rendering:extended -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.of }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: extended-rendering-observations-${{ matrix.project }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: extended-rendering-observations-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test-results/rendering-evidence/
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: extended-shard-report-${{ matrix.project }}-${{ matrix.shard }}
+          name: extended-shard-report-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}
           path: test-results/rendering-shard-report/report.json
           if-no-files-found: ignore
           overwrite: true
@@ -100,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
-          name: extended-rendering-${{ matrix.project }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: extended-rendering-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
             test-results/rendering-options/
             playwright-report/rendering-options/
@@ -150,11 +178,13 @@ jobs:
           path: test-results/shard-reports
       - name: Shards vs unsharded list
         shell: bash
+        env:
+          BROWSERS: ${{ inputs.browsers }}
         run: |
           set -euo pipefail
           SCRIPTOSCOPE_RENDERING_PROFILE=extended npx playwright test --config tests/rendering-options/playwright.config.mjs --list --reporter=json > test-results/rendering-list.json
           mapfile -t reports < <(find test-results/shard-reports -name report.json | sort)
-          node tests/rendering-options/shards.mjs parity --list test-results/rendering-list.json "${reports[@]}"
+          node tests/rendering-options/shards.mjs parity --list test-results/rendering-list.json --expect-jobs "$BROWSERS" "${reports[@]}"
       - name: All shards passed
         if: always()
         run: test "${{ needs.rendering.result }}" = success

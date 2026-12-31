@@ -13,14 +13,18 @@
 //     Compare `playwright test --list --reporter=json` for the unsharded config
 //     with the union of the shard JSON reports: every listed test must have run
 //     exactly once in exactly one shard, and nothing else may have run.
+//     Reports with no tests or with unrun tests are named first, so a broken job
+//     is obvious. --expect-jobs <all|chromium|firefox|webkit> also names extended
+//     jobs (extended-jobs.mjs) that left no report. Their tests already fail parity.
 //     A subset suite (the #598 interaction job) adds
 //     --require-projects <p,...> and --require-files <f,...>: each required
 //     project must be listed, and each required spec file must have listed and
 //     run at least one test in it, so a renamed or emptied spec cannot pass as
 //     "nothing listed, nothing ran".
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { extendedJobs } from './extended-jobs.mjs';
 
 const EXECUTION = join('requirements', 'execution.json');
 const SAME_ACROSS_SHARDS = ['schemaVersion', 'evidence', 'executionCommit', 'identitySource', 'platform', 'arch'];
@@ -121,6 +125,21 @@ export function compareParity(list, shards, { requireProjects = [], requireFiles
   return { listed: listed.length, ran: ran.size, files: perFile.size, perFile, perShard, statuses, required, errors };
 }
 
+/** Lines naming jobs whose report is missing, empty or incomplete. Explains a parity failure; adds none. */
+export function brokenReports(reports, jobs = []) {
+  const lines = reports.flatMap(({ name, report }) => {
+    const rows = reportTests(report), unrun = rows.filter(row => !row.results.length).length;
+    if (!rows.length) return [`${name}: the report has no tests, so the job failed before its first test`];
+    return unrun ? [`${name}: ${unrun} of ${rows.length} tests did not run`] : [];
+  });
+  const names = new Set(reports.map(({ name }) => name));
+  for (const { project, part, shard } of jobs) {
+    const name = `extended-shard-report-${project}-${part}-${shard}`;
+    if (!names.has(name)) lines.push(`${name}: no report`);
+  }
+  return lines;
+}
+
 function main(argv) {
   const [command, ...rest] = argv;
   const options = {}, positional = [];
@@ -134,10 +153,11 @@ function main(argv) {
     return 0;
   }
   if (command === 'parity') {
-    if (!options.list || !positional.length) throw new Error('usage: shards.mjs parity --list <list.json> [--expect-reports N] [--require-projects p,...] [--require-files f,...] <report.json>...');
+    if (!options.list || !positional.length) throw new Error('usage: shards.mjs parity --list <list.json> [--expect-reports N] [--expect-jobs browsers] [--require-projects p,...] [--require-files f,...] <report.json>...');
     const read = path => JSON.parse(readFileSync(path, 'utf8'));
     const split = value => value ? value.split(',').map(item => item.trim()).filter(Boolean) : [];
-    const result = compareParity(read(options.list), positional.map(read),
+    const reports = positional.map(path => ({ name: basename(dirname(resolve(path))), report: read(path) }));
+    const result = compareParity(read(options.list), reports.map(({ report }) => report),
       { requireProjects: split(options['require-projects']), requireFiles: split(options['require-files']) });
     if (options['expect-reports'] !== undefined && positional.length !== Number(options['expect-reports']))
       result.errors.unshift(`expected ${options['expect-reports']} shard reports, found ${positional.length}`);
@@ -145,6 +165,7 @@ function main(argv) {
     console.log(`shards: statuses ${JSON.stringify(result.statuses)}`);
     for (const [file, { listed, ran }] of [...result.perFile].sort()) if (listed !== ran) console.log(`shards: ${file}: listed ${listed}, ran ${ran}`);
     for (const { project, file, listed, ran } of result.required) console.log(`shards: required ${project} ${file}: listed ${listed}, ran ${ran}`);
+    for (const line of brokenReports(reports, options['expect-jobs'] ? extendedJobs(options['expect-jobs']) : [])) console.error(`shards: ${line}`);
     for (const error of result.errors.slice(0, 50)) console.error(`shards: ${error}`);
     if (result.errors.length > 50) console.error(`shards: ... ${result.errors.length - 50} more`);
     return result.errors.length ? 1 : 0;

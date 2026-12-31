@@ -1,6 +1,7 @@
 // What the bounded PR profile (`npm run test:rendering`, ci.yml) leaves to the
 // release tier. The extended matrix (release-gate.yml, rendering-extended.yml)
-// still runs every spec in every mode, so nothing here is dropped outright.
+// runs every built twin, and every gated test in the engines that gate it, so
+// nothing here is dropped outright.
 //
 // 1. Built-mode twins. Most specs run each test twice, against the source
 //    modules and the built bundle. Both paths share the same decoder, resolver
@@ -19,7 +20,10 @@
 //    spends 5+ minutes on timing trials whose ceilings apply only in WebKit. Its
 //    functional HP20 check (the region clip is a path at 1280 × 800, no size
 //    fallback) also runs on every PR in frame-pass-through.spec.mjs. The skip
-//    applies only when WebKit is not among the selected browsers.
+//    applies only when WebKit is not among the selected browsers. The extended
+//    profile skips it in Chromium and Firefox too, where it only reports numbers
+//    (DECISIONS #19). SCRIPTOSCOPE_RENDERING_REPORT_ONLY=1 adds those back; the
+//    weekly release gate sets it.
 //
 // Set SCRIPTOSCOPE_RENDERING_BUILT=all to run the full bounded inventory locally.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -49,6 +53,11 @@ function assertListed(names, specs) {
 export function releaseOnlySpecs(browsers) {
   assertListed(RELEASE_ONLY_SPECS, specFiles());
   return browsers.includes('webkit') ? [] : [...RELEASE_ONLY_SPECS];
+}
+
+/** Spec files one extended project ignores: timing trials its engine only reports. */
+export function extendedIgnoredSpecs(browser, reportOnly = process.env.SCRIPTOSCOPE_RENDERING_REPORT_ONLY === '1') {
+  return reportOnly ? [] : releaseOnlySpecs([browser]);
 }
 
 /** Spec files whose built twins still run on PRs. */
