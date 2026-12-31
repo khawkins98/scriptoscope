@@ -10,6 +10,9 @@ test('font-delayed showcase refreshes retain one live keyboard and ARIA scrollba
   await page.goto(`${demo}/showcase.html?theme=crayon-os`);
   const hosts = page.locator('[data-scriptoscope-window-host]');
   await expect(hosts).toHaveCount(8);
+  // The page stays inert until it is ready, so an earlier focus() does nothing. It also
+  // refreshes the scrollbars just before that, which can remove one counted too soon.
+  await expect(page.locator('#powers.scriptoscope-ready')).toHaveCount(1);
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => setTimeout(resolve, 700)); });
   for (const phase of ['initial', 'retheme']) {
     if (phase === 'retheme') {
