@@ -7,6 +7,18 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-31
+
+This release lets a page draw a scheme's menus and pop-up buttons.
+
+Check two things when you upgrade from 0.12.0. The details are under “Changed”
+below.
+
+- Themed `<select>` elements look different, and a stylesheet `width` no longer
+  affects them.
+- `renderWindow` with only `collapsed: true` can return a frame of a different
+  size.
+
 ### Added
 
 - Experimental: `readMenuAppearance(theme)` returns a scheme’s menu bar,
@@ -33,14 +45,15 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
   button with “▾”. The native select still handles all input. A state without
   usable pop-up art looks the same as before (#705). Check pages with themed selects:
   - The artwork is 20 px tall in a 24 px space, and as wide as its label needs.
-    It no longer stretches, so center it with `align-items` or `justify-items`,
+    The select no longer stretches to fill its space, so center it with `align-items` or `justify-items`,
     and give neighbors a `gap`. A stylesheet `width` on `.scriptoscope-select`
     has no effect. Use `min-width` for a wider click area.
   - Platinum 8, Slimes, Black Platinum, Apple Platinum 2 and System 7 Nostalgia
     Silver had a plain HTML button here. Their selects no longer wrap a long
     option or follow forced colors, like those of the other schemes.
-  - Disabled text follows the scheme. In Windows 95 it can’t be seen, and in
-    Windows 3.1 it looks enabled, both as in the original.
+  - Text colors follow the scheme, as in the original. Disabled text can’t be
+    seen in Windows 95 and looks enabled in Windows 3.1. Enabled text in
+    Platinum 8 is gray and looks disabled.
 - The showcase finds first-party schemes from their folders, and its picker loads
   a small icon-only file for each instead of the whole scheme (#626).
 - `renderWindow` with `collapsed: true` now draws the scheme's shaded frame for
@@ -58,13 +71,21 @@ declarative front door, theme schema, and consumer-facing class names stabilize.
 
 - Schemes built with the authoring toolkit now load into the classic system heap,
   as original schemes do. Before, schemes with large frames could crash classic
-  Kaleidoscope while dragging a window, or stop the Finder with error 25. All five
-  first-party schemes are rebuilt; their artwork is unchanged (#626).
+  Kaleidoscope while dragging a window, or stop the Finder with error 25. The
+  first-party Scriptoscope scheme is rebuilt; its artwork is unchanged (#626).
 - A managed window that names a custom shaded type keeps that type when shaded,
   even if the scheme has another shaded type with a similar name (#711).
 - The package can now open StuffIt archives in Node, for example with
   `loadOwnedKaleidoscopeScheme`. Before, it failed with `t is not a function`.
-  Drawing text still needs a browser.
+  Drawing text still needs a browser (#717).
+
+Runtime size versus v0.12.0 (`npm run loc:src -- HEAD --base v0.12.0`)
+
+| src/ lines (non-test .ts) | v0.12.0 | 0.13.0 | delta |
+|---|---:|---:|---:|
+| logic (all src except engine tables) | 18329 | 18813 | +484 |
+| engine tables (cited data) | 2386 | 2445 | +59 |
+| total | 20715 | 21258 | +543 |
 
 ## [0.12.0] — 2026-12-28
 
@@ -1805,7 +1826,9 @@ consumers can `npm install scriptoscope` and start integrating.
   (`loadTheme()`, `renderWindow()`, `WindowManager`) is also stable but may grow.
 - 0.0.x cadence intentional — see `LEARNINGS.md` for the prototype-mode commit-cadence rule.
 
-[Unreleased]: https://github.com/khawkins98/scriptoscope/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/khawkins98/scriptoscope/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/khawkins98/scriptoscope/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/khawkins98/scriptoscope/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/khawkins98/scriptoscope/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/khawkins98/scriptoscope/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/khawkins98/scriptoscope/compare/v0.8.0...v0.9.0
