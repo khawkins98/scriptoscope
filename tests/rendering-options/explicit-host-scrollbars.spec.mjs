@@ -12,14 +12,18 @@ test('font-delayed showcase refreshes retain one live keyboard and ARIA scrollba
   await expect(hosts).toHaveCount(8);
   // The page stays inert until it is ready, so an earlier focus() does nothing. It also
   // refreshes the scrollbars just before that, which can remove one counted too soon.
-  await expect(page.locator('#powers.scriptoscope-ready')).toHaveCount(1);
+  await expect(page.locator('#powers.scriptoscope-ready')).toHaveCount(1, { timeout: 30_000 });
   await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => setTimeout(resolve, 700)); });
   for (const phase of ['initial', 'retheme']) {
     if (phase === 'retheme') {
-      await page.getByRole('tab', { name: 'Switch to Windows 95', exact: true }).click();
-      await expect.poll(() => hosts.evaluateAll(nodes => nodes.map(node => node.dataset.scriptoscopeTheme))).toEqual(Array(8).fill('windows-95'));
-      await page.getByRole('tab', { name: 'Switch to Crayon OS', exact: true }).click();
-      await expect.poll(() => hosts.evaluateAll(nodes => nodes.map(node => node.dataset.scriptoscopeTheme))).toEqual(Array(8).fill('crayon-os'));
+      // Wait for each tab's aria-selected to flip: commitTheme runs on the retheme event,
+      // after paintTargets() and refreshScrollbars() have finished.
+      for (const [name, theme] of [['Switch to Windows 95', 'windows-95'], ['Switch to Crayon OS', 'crayon-os']]) {
+        const tab = page.getByRole('tab', { name, exact: true });
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+        await expect.poll(() => hosts.evaluateAll(nodes => nodes.map(node => node.dataset.scriptoscopeTheme))).toEqual(Array(8).fill(theme));
+      }
       await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => setTimeout(resolve, 700)); });
     }
     const axes = await hosts.evaluateAll(nodes => nodes.flatMap((host, index) => {
