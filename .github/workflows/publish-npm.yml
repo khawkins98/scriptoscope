@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - name: Verify tag belongs to main and has a green release gate
         id: tag
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           RELEASE_TAG: ${{ inputs.tag }}
           PUBLISH: ${{ inputs.publish }}
@@ -139,7 +139,7 @@ jobs:
           name: npm-candidate-${{ github.run_id }}
           path: .tmp/npm-release
       - name: Recheck tag and exact-commit gate before publication
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         with:

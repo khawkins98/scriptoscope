@@ -35,7 +35,7 @@ jobs:
           cache: 'npm'
       - name: Hold docs until npm latest has a successful registry smoke
         id: registry
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const { readFile } = await import('node:fs/promises');
